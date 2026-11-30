@@ -94,8 +94,10 @@ html[data-zoron] .zoron-login-link:focus-visible {
   }
 }
 
+/* an entrance (the greeting, Studio's section) plays as the page changes, never on a load: not while
+   `data-zoron-landing` holds, nor on the ones on screen when it ended (`data-zoron-landed`, lib/store.ts) */
 @media (prefers-reduced-motion: no-preference) {
-  .zoron-pop {
+  html:not([data-zoron-landing]) .zoron-pop:not([data-zoron-landed]) {
     animation: zoron-pop 360ms var(--zoron-ease, ease-out) both;
   }
 }

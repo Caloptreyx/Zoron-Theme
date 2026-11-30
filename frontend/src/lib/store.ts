@@ -234,19 +234,19 @@ function dropTheme() {
 
 /** What ends a load's hold on the page transitions: the visitor's first act. */
 const LANDING_END = ['pointerdown', 'keydown', 'popstate'] as const;
-/** The routed page elements core.css's transitions animate. */
-const PAGES = ':is(#dashboard-root, #server-root, #admin-root) > div > div:first-child > *';
+/** What enters with an animation: the routed pages (core.css's transitions) and the entrances (pieces.css). */
+const ENTERING = ':is(#dashboard-root, #server-root, #admin-root) > div > div:first-child > *, .zoron-pop';
 
 /**
- * A load shows its page without a transition (core.css): nothing animates until the visitor first acts, and the pages
- * on screen then are marked as landed, so only the next page plays one.
+ * A load shows its page without a transition or entrance: nothing animates until the visitor first acts, and what is
+ * on screen then is marked as landed, so only what mounts next plays one.
  */
 function holdTransitions() {
   const root = document.documentElement;
   root.dataset.zoronLanding = '';
   const end = () => {
     for (const type of LANDING_END) window.removeEventListener(type, end, true);
-    for (const page of document.querySelectorAll(PAGES)) page.setAttribute('data-zoron-landed', '');
+    for (const el of document.querySelectorAll(ENTERING)) el.setAttribute('data-zoron-landed', '');
     delete root.dataset.zoronLanding;
   };
   for (const type of LANDING_END) window.addEventListener(type, end, { capture: true, passive: true });

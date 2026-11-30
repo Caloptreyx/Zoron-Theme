@@ -96,8 +96,8 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   moves under the pointer. Core centres it and widens it 24px a side.
 - Page transitions animate the routed page element inside core's Container (`#…-root > div > div:first-child`),
   without fill mode; the editor (fixed, full screen) is excluded because a transform would pin it to the column. A
-  load plays none: `data-zoron-landing` holds them until the visitor's first pointer, key or history event, which
-  marks the pages then on screen `data-zoron-landed`.
+  load plays none, nor the `.zoron-pop` entrances (the greeting, Studio's section): `data-zoron-landing` holds them
+  until the visitor's first pointer, key or history event, which marks what is then on screen `data-zoron-landed`.
 - A first visit whose boot stylesheet failed and has no cached theme hides the page (`data-zoron-pending`) until the
   fetch settles, at most 1.5s.
 - The look paints before core mounts. Core's entry awaits its startup requests (settings, and icons from 1.2.7)
