@@ -95,7 +95,7 @@ fn int(theme: &Value, key: &str, min: f64, max: f64, fallback: f64) -> f64 {
 fn choice<'a>(theme: &Value, key: &str, list: &[&'a str], fallback: &'a str) -> &'a str {
     theme[key]
         .as_str()
-        .and_then(|v| list.iter().find(|item| **item == *v).copied())
+        .and_then(|v| list.iter().copied().find(|item| *item == v))
         .unwrap_or(fallback)
 }
 
