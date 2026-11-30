@@ -9,7 +9,7 @@ html[data-zoron-pending] body {
 
 /* core's boot spinner (index.html's, until the app mounts) spins before Mantine defines its primary colour */
 html[data-zoron] #root > div > .spinner:not([data-testid]) {
-  --loader-color: var(--zoron-accent);
+  --loader-color: var(--zoron-accent-ui, var(--zoron-accent));
 }
 
 /* The frame the browser may paint before core's script runs, when no theme is known yet: the default look's
@@ -147,9 +147,9 @@ html[data-zoron] ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* core resets the outline on buttons and inputs; keyboard focus gets a visible accent ring back */
+/* core resets the outline on buttons and inputs; keyboard focus gets a visible accent ring back (3:1 on the page) */
 html[data-zoron] :is(a, button, [role='button'], [role='tab'], [role='switch']):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--zoron-accent) 75%, transparent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -205,6 +205,13 @@ html[data-zoron]
 html[data-zoron] .mantine-Card-root .mantine-Card-root {
   background-color: color-mix(in srgb, var(--mantine-color-text) 3%, transparent);
   box-shadow: none;
+}
+
+/* core's settings grids (server Settings and Startup, Account) stretch every titled card to its row, so a card with
+   one field shows its Save far below it: each card ends after its own content instead */
+html[data-zoron] :is(#dashboard-root, #server-root) .grid > .mantine-Card-root.h-full:has(> #title-card-header) {
+  align-self: start;
+  height: auto;
 }
 
 /* blur only the outermost glass blocks: nested backdrop filters cost a lot and add nothing */
@@ -338,10 +345,13 @@ html[data-zoron-nav='glow'] #sidebar-content a > .mantine-Button-root.active {
     0 0 26px -6px var(--zoron-glow-color);
 }
 
+/* the edge bar runs straight down the link's left side: those corners are square, so the radius cannot clip it */
 html[data-zoron-nav='bar'] #sidebar-content a > .mantine-Button-root.active {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
   background: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
   color: var(--mantine-color-bright);
-  box-shadow: inset 3px 0 0 var(--zoron-accent);
+  box-shadow: inset 3px 0 0 var(--zoron-accent-ui);
 }
 
 html[data-zoron-nav='subtle'] #sidebar-content a > .mantine-Button-root.active {

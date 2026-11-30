@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  coreCount,
   EMPTY_TELEMETRY,
+  type HistoryPoint,
+  historySeed,
+  limitSize,
   pushSample,
   ratesOf,
   SAMPLES,
   type StatsReading,
+  seedTelemetry,
   sparkBars,
   sparkPath,
   withReading,
@@ -69,15 +74,23 @@ describe('console telemetry', () => {
 
   test('a sparkline puts the newest sample at the right edge and scales to the larger of max and the samples', () => {
     assert.deepEqual(sparkPath([], 60, 20), { line: '', area: '' });
-    // 3 slots across 10 wide: 5 apart; max 10 maps 0 to the bottom pixel row and 10 to the top one
+    // 3 slots across 10 wide: 5 apart; max 10 maps 0 to the bottom pixel row and 10 to the top one, and 5 sits
+    // linearly between the lift (15%) and the top
     assert.deepEqual(sparkPath([0, 5, 10], 10, 12, 10, 3), {
-      line: 'M0 11L5 6L10 1',
-      area: 'M0 11L5 6L10 1L10 12L0 12Z',
+      line: 'M0 11L5 5.25L10 1',
+      area: 'M0 11L5 5.25L10 1L10 12L0 12Z',
     });
     // a short history starts part way across
     assert.equal(sparkPath([10, 10], 10, 12, 0, 3).line, 'M5 1L10 1');
     // a sample over max raises the scale instead of clipping
-    assert.equal(sparkPath([20, 10], 10, 12, 10, 3).line, 'M5 1L10 6');
+    assert.equal(sparkPath([20, 10], 10, 12, 10, 3).line, 'M5 1L10 5.25');
+  });
+
+  test('a sample just above nothing is lifted off the floor, nothing stays on it', () => {
+    // 0.1% of a 100% scale is drawn 15% up, not as a hairline on the bottom row
+    assert.equal(sparkPath([0.1, 0.1], 10, 12, 100, 3).line, 'M5 9.49L10 9.49');
+    assert.equal(sparkPath([0, 0.1], 10, 12, 100, 3).line, 'M5 11L10 9.49');
+    assert.equal(sparkBars([0.1], 12, 12, 100, 3, 3), 'M9 9.49H11V12H9Z');
   });
 
   test('a sparkline of one sample, of nothing but zeros, or of bad values stays drawable', () => {
@@ -91,12 +104,71 @@ describe('console telemetry', () => {
   test('bars: half slot wide columns from the right, each the highest of its group, a stub for nothing', () => {
     assert.equal(sparkBars([], 60, 20), '');
     // 3 slots across 12 wide: columns 2 wide in the middle of each 4 wide slot; same scale as the line
-    assert.equal(sparkBars([0, 5, 10], 12, 12, 10, 3, 3), 'M1 11H3V12H1ZM5 6H7V12H5ZM9 1H11V12H9Z');
+    assert.equal(sparkBars([0, 5, 10], 12, 12, 10, 3, 3), 'M1 11H3V12H1ZM5 5.25H7V12H5ZM9 1H11V12H9Z');
     // a short history fills in from the right
     assert.equal(sparkBars([10], 12, 12, 0, 3, 3), 'M9 1H11V12H9Z');
     // six samples in three columns: pairs from the newest back, each column its pair's highest
-    assert.equal(sparkBars([1, 4, 2, 2, 0, 8], 12, 12, 8, 6, 3), 'M1 6H3V12H1ZM5 8.5H7V12H5ZM9 1H11V12H9Z');
+    assert.equal(sparkBars([1, 4, 2, 2, 0, 8], 12, 12, 8, 6, 3), 'M1 5.25H3V12H1ZM5 7.38H7V12H5ZM9 1H11V12H9Z');
     // nothing at all still draws a row of stubs, and bad values count as nothing
     assert.equal(sparkBars([0, Number.NaN, -1], 12, 12, 0, 3, 3), 'M1 11H3V12H1ZM5 11H7V12H5ZM9 11H11V12H9Z');
+  });
+
+  test("core's history seeds the curves from its first sampled point to its last, the network as rates", () => {
+    const point = (over: Partial<HistoryPoint> = {}): HistoryPoint => ({
+      sampled_seconds: 2,
+      cpu_average: 10,
+      memory_average_bytes: 2048,
+      disk_bytes: 4096,
+      network_rx_bytes: 400,
+      network_tx_bytes: 200,
+      ...over,
+    });
+    const none = point({
+      sampled_seconds: null,
+      cpu_average: null,
+      memory_average_bytes: null,
+      disk_bytes: null,
+      network_rx_bytes: null,
+      network_tx_bytes: null,
+    });
+    // before the history starts, a point the server was off for (sampled, nothing running), and points the node
+    // has not written down yet
+    const off = point({ sampled_seconds: 0, cpu_average: null, memory_average_bytes: null, disk_bytes: null });
+    const seed = historySeed([none, point(), off, point({ cpu_average: 30 }), off, none], 2);
+    assert.deepEqual(seed, {
+      cpu: [10, 0, 30],
+      memory: [2048, 0, 2048],
+      disk: [4096, 4096, 4096],
+      rx: [200, 200, 200],
+      tx: [100, 100, 100],
+    });
+    assert.equal(historySeed([none, off], 1), null);
+    assert.equal(historySeed([], 1), null);
+  });
+
+  test('a seed goes before the live samples, the newest kept', () => {
+    const live = { ...EMPTY_TELEMETRY, cpu: [3, 4], memory: [5], counters: { rx: 1, tx: 1, uptime: 1, at: 1 } };
+    const seeded = seedTelemetry(live, { cpu: [1, 2], memory: [9], disk: [7], rx: [], tx: [] }, 3);
+    assert.deepEqual(seeded.cpu, [2, 3, 4]);
+    assert.deepEqual(seeded.memory, [9, 5]);
+    assert.deepEqual(seeded.disk, [7]);
+    assert.deepEqual(seeded.counters, live.counters);
+  });
+
+  test('a plan limit shows to one decimal in its largest unit, never rounded down to a smaller plan', () => {
+    const mib = 1024 * 1024;
+    assert.deepEqual(limitSize(1280 * mib), { value: 1.3, unit: 'GiB' });
+    assert.deepEqual(limitSize(1024 * mib), { value: 1, unit: 'GiB' });
+    assert.deepEqual(limitSize(1536 * mib), { value: 1.5, unit: 'GiB' });
+    assert.deepEqual(limitSize(1000 * mib), { value: 1000, unit: 'MiB' });
+    assert.deepEqual(limitSize(20 * 1024 * mib), { value: 20, unit: 'GiB' });
+    assert.deepEqual(limitSize(0), { value: 0, unit: 'B' });
+  });
+
+  test('a CPU limit reads as cores', () => {
+    assert.equal(coreCount(100), 1);
+    assert.equal(coreCount(250), 2.5);
+    assert.equal(coreCount(50), 0.5);
+    assert.equal(coreCount(400), 4);
   });
 });

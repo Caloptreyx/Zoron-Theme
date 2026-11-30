@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { contrastRatio, mix } from '../frontend/src/lib/color.ts';
 import {
   cleanTileName,
   initialsOf,
@@ -102,8 +103,37 @@ describe('server tiles', () => {
 
   test('initials keep a leading emoji whole; the lists are sane', () => {
     assert.equal(initialsOf('🐉 dragons'), '🐉D');
+    assert.equal(initialsOf('🐉'), '🐉');
     assert.equal(initialsOf(''), '?');
+    assert.equal(initialsOf(' - '), '?');
     assert.equal(new Set(TILE_ICONS).size, TILE_ICONS.length);
     assert.ok(TILE_SWATCHES.every((swatch) => /^#[0-9a-f]{6}$/.test(swatch)));
+  });
+
+  test('a one-word name keeps two characters, so names that start alike stay apart', () => {
+    assert.equal(initialsOf('Survival'), 'Su');
+    assert.equal(initialsOf('SMP'), 'SM');
+    assert.equal(initialsOf('skyblock'), 'Sk');
+    assert.equal(initialsOf('a'), 'A');
+    // only a letter or digit is second: no stray symbol or emoji half
+    assert.equal(initialsOf('X!'), 'X');
+    assert.equal(serverTile('Survival').initials, 'Su');
+    assert.equal(serverTile('Survival', { name: 'Lobby two' }).initials, 'LT');
+  });
+
+  test('the glyph ink reads at 4.5:1 on the middle of every tile, default or custom', () => {
+    const middle = (background: string) => {
+      const [from, to] = background.match(/#[0-9a-f]{6}/g) ?? [];
+      return mix(from, to, 0.5);
+    };
+    const names = Array.from({ length: 400 }, (_, i) => `server ${i}`);
+    const colors = [...TILE_SWATCHES, '#ffffff', '#000000', '#ffff00', '#00ffff', '#777777', '#3d99b8'];
+    const tiles = [...names.map((name) => serverTile(name)), ...colors.map((color) => serverTile('x', { color }))];
+    for (const tile of tiles) {
+      assert.ok(contrastRatio(tile.ink, middle(tile.background)) >= 4.5, `${tile.ink} on ${tile.background}`);
+    }
+    // dark tiles keep white letters, light ones turn dark
+    assert.equal(serverTile('x', { color: '#3d3db8' }).ink, '#ffffff');
+    assert.equal(serverTile('x', { color: '#b8993d' }).ink, '#000000');
   });
 });

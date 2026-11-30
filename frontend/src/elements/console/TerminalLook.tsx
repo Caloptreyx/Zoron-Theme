@@ -1,8 +1,16 @@
-import { faPalette } from '@fortawesome/free-solid-svg-icons';
+import { faMinus, faPalette, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useComputedColorScheme } from '@mantine/core';
 import { type ReactNode, useState } from 'react';
-import { ActionIcon, Popover, SegmentedControl, Tooltip } from '../../lib/core.ts';
+import { z } from 'zod';
+import {
+  ActionIcon,
+  Popover,
+  SegmentedControl,
+  Tooltip,
+  UserSettingScopeMenu,
+  useUserSetting,
+} from '../../lib/core.ts';
 import { inPreviewFrame, setTerminalPrefs, useBaseTheme, useTerminalPrefs, useZoronTheme } from '../../lib/store.ts';
 import {
   lightBase,
@@ -61,10 +69,57 @@ function LookOption({
   );
 }
 
+/** Core's console text size: its user setting, default and bounds (its terminal header's, the same since 1.2.2). */
+const FONT_SIZE_KEY = 'console::font_size';
+const fontSizeSchema = z.number();
+const FONT_SIZE = { min: 10, max: 24, fallback: 14 };
+
+/**
+ * Core's text size control (smaller, the size with core's account or device scope menu, larger), moved here from the
+ * terminal's toolbar, which hides core's own while this popover is there (terminal.css). The same setting, so core's
+ * keyboard zoom and every console follow it.
+ */
+function TextSize() {
+  const { t } = useExtTranslations();
+  const [size, setSize] = useUserSetting(FONT_SIZE_KEY, fontSizeSchema, FONT_SIZE.fallback);
+  return (
+    <div className='zoron-look-size'>
+      <span className='zoron-look-caption'>{t('terminalLook.textSize', {})}</span>
+      <div className='zoron-look-stepper'>
+        <ActionIcon
+          variant='subtle'
+          color='gray'
+          size='md'
+          aria-label={t('terminalLook.smaller', {})}
+          disabled={size <= FONT_SIZE.min}
+          onClick={() => setSize((current) => Math.max(FONT_SIZE.min, current - 1))}
+        >
+          <FontAwesomeIcon icon={faMinus} />
+        </ActionIcon>
+        {/* in the popover, so a pick in its menu is not a press outside the popover */}
+        <UserSettingScopeMenu settingKey={FONT_SIZE_KEY} value={size} withinPortal={false}>
+          <span className='zoron-look-size-value'>{t('terminalLook.size', { size: `${size}` })}</span>
+        </UserSettingScopeMenu>
+        <ActionIcon
+          variant='subtle'
+          color='gray'
+          size='md'
+          aria-label={t('terminalLook.larger', {})}
+          disabled={size >= FONT_SIZE.max}
+          onClick={() => setSize((current) => Math.min(FONT_SIZE.max, current + 1))}
+        >
+          <FontAwesomeIcon icon={faPlus} />
+        </ActionIcon>
+      </div>
+    </div>
+  );
+}
+
 /**
  * A palette button in core's terminal header (every console, the popout included) while the theme lets visitors
- * choose (`terminalUserChoice`): a popover with the colour schemes and the frames, "Site default" first in each. The
- * choice is this browser's (lib/store.ts) and applies at once, to the popout too.
+ * choose (`terminalUserChoice`): a popover with core's text size (TextSize), then the colour schemes and the frames,
+ * "Site default" first in each. The look is this browser's (lib/store.ts) and applies at once, to the popout too.
+ * Without it core's own text size control stays in the toolbar.
  */
 export default function TerminalLook() {
   const { t } = useExtTranslations();
@@ -86,7 +141,7 @@ export default function TerminalLook() {
       <Popover.Target>
         <Tooltip label={t('terminalLook.button', {})}>
           <ActionIcon
-            className='group'
+            className='group zoron-look-button'
             size='xs'
             radius={0}
             variant='transparent'
@@ -103,6 +158,7 @@ export default function TerminalLook() {
       </Popover.Target>
       <Popover.Dropdown p='xs'>
         <div className='zoron-look'>
+          <TextSize />
           <SegmentedControl
             fullWidth
             size='xs'

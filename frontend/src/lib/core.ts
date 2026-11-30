@@ -60,10 +60,11 @@ export { default as Menu } from '@/elements/overlays/Menu.tsx';
 export { default as Popover } from '@/elements/overlays/Popover.tsx';
 export { default as Tooltip } from '@/elements/overlays/Tooltip.tsx';
 export { default as QuickActionsTrigger } from '@/elements/quickActions/QuickActionsTrigger.tsx';
+export { default as UserSettingScopeMenu } from '@/elements/UserSettingScopeMenu.tsx';
 export { isAdmin } from '@/lib/auth/permissions.ts';
 export { isConflictingState } from '@/lib/domain/server.ts';
 export { downloadTextFile } from '@/lib/download/download.ts';
-export { bytesToString, mbToBytes } from '@/lib/format/size.ts';
+export { bytesToString, mapUnitToLocale, mbToBytes } from '@/lib/format/size.ts';
 export { formatMilliseconds } from '@/lib/format/time.ts';
 export { queryKeys } from '@/lib/queryKeys.ts';
 export {

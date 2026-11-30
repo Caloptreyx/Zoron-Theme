@@ -42,7 +42,7 @@ html[data-zoron] .zoron-chip {
 }
 
 html[data-zoron] .zoron-chip:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -52,9 +52,9 @@ html[data-zoron] .zoron-chip:active {
 
 /* the current chip: an accent tint and outline, so a row of them never turns into a gradient strip */
 html[data-zoron] .zoron-chip[data-active] {
-  border-color: color-mix(in srgb, var(--zoron-accent) 55%, transparent);
+  border-color: color-mix(in srgb, var(--zoron-accent-ui) 55%, transparent);
   background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
-  color: color-mix(in srgb, var(--zoron-accent) 70%, var(--mantine-color-text));
+  color: color-mix(in srgb, var(--zoron-accent-ui) 70%, var(--mantine-color-text));
 }
 
 html[data-zoron] .zoron-chip-dot {
@@ -103,9 +103,9 @@ html[data-zoron] .zoron-home-card {
 }
 
 html[data-zoron] .zoron-home-card[data-selected] {
-  border-color: var(--zoron-accent);
+  border-color: var(--zoron-accent-ui);
   box-shadow:
-    0 0 0 1px var(--zoron-accent),
+    0 0 0 1px var(--zoron-accent-ui),
     var(--zoron-shadow);
 }
 
@@ -153,13 +153,65 @@ html[data-zoron] .zoron-home-card-link:focus-visible {
 }
 
 html[data-zoron] .zoron-home-card-link:focus-visible::after {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: -2px;
 }
 
 html[data-zoron] .zoron-home-raise {
   position: relative;
   z-index: 1;
+}
+
+/* a card's stop is quiet until meant: grey like restart, red under the pointer or a press */
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-stop:not(:disabled):hover {
+    color: var(--mantine-color-red-text);
+  }
+}
+
+html[data-zoron] .zoron-home-stop:not(:disabled):active {
+  background-color: color-mix(in srgb, var(--mantine-color-red-filled) 16%, transparent);
+  color: var(--mantine-color-red-text);
+}
+
+/*
+ * Touch: the power buttons, the menu, the chips and the layout switch get 44px targets, and the power buttons more
+ * room between them, so a thumb scrolling past a card doesn't land on Stop.
+ */
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-home-power {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  html[data-zoron] :is(.zoron-home-card-foot, .zoron-home-row-power) {
+    gap: 8px;
+  }
+
+  /* the chip row clips sideways, so it makes room above and below for the chips' taller targets */
+  html[data-zoron] .zoron-chips {
+    padding-block: 6px;
+  }
+
+  html[data-zoron] .zoron-chip {
+    position: relative;
+  }
+
+  html[data-zoron] .zoron-chip::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  html[data-zoron] .zoron-home-views {
+    height: 44px;
+  }
+
+  html[data-zoron] .zoron-home-view {
+    width: 40px;
+  }
 }
 
 /* the server's tile, as in the rail; it turns into a check box while selecting or hovered */
@@ -170,7 +222,7 @@ html[data-zoron] .zoron-home-tile {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  color: #fff;
+  color: var(--zoron-tile-ink, #fff);
   font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
@@ -363,11 +415,11 @@ html[data-zoron] .zoron-home-view {
 
 html[data-zoron] .zoron-home-view[aria-pressed='true'] {
   background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
-  color: color-mix(in srgb, var(--zoron-accent) 70%, var(--mantine-color-text));
+  color: color-mix(in srgb, var(--zoron-accent-ui) 70%, var(--mantine-color-text));
 }
 
 html[data-zoron] .zoron-home-view:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 1px;
 }
 
@@ -379,7 +431,7 @@ html[data-zoron] .zoron-server-tile {
   width: var(--zoron-tile-size, 40px);
   height: var(--zoron-tile-size, 40px);
   border-radius: calc(var(--zoron-tile-size, 40px) * 0.28);
-  color: #fff;
+  color: var(--zoron-tile-ink, #fff);
   font-size: calc(var(--zoron-tile-size, 40px) * 0.36);
   font-weight: 700;
   line-height: 1;
@@ -398,7 +450,7 @@ html[data-zoron] .zoron-server-tile-button {
 }
 
 html[data-zoron] .zoron-server-tile-button:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -437,7 +489,7 @@ html[data-zoron] .zoron-server-tile-pick {
 }
 
 html[data-zoron] .zoron-server-tile-pick[aria-pressed='true'] {
-  border-color: var(--zoron-accent);
+  border-color: var(--zoron-accent-ui);
   background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
 }
 
@@ -452,11 +504,11 @@ html[data-zoron] .zoron-server-tile-swatch {
 html[data-zoron] .zoron-server-tile-swatch[aria-pressed='true'] {
   box-shadow:
     0 0 0 2px var(--mantine-color-body),
-    0 0 0 4px var(--zoron-accent);
+    0 0 0 4px var(--zoron-accent-ui);
 }
 
 html[data-zoron] :is(.zoron-server-tile-pick, .zoron-server-tile-swatch):focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -490,7 +542,8 @@ html[data-zoron]
     [data-phase='restoring'],
     [data-phase='transferring']
   ) {
-  --zoron-status: var(--mantine-color-blue-filled);
+  /* the text shade, which reads on the chip's tint in both schemes */
+  --zoron-status: var(--mantine-color-blue-text);
 }
 
 html[data-zoron] :is(.zoron-status, .zoron-con-state):is([data-phase='failed'], [data-phase='suspended']) {
@@ -545,7 +598,7 @@ html[data-zoron] .zoron-home-address {
 
 @media (hover: hover) {
   html[data-zoron] button.zoron-home-address:hover {
-    border-color: color-mix(in srgb, var(--zoron-accent) 45%, var(--zoron-hairline));
+    border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--zoron-hairline));
     color: var(--mantine-color-text);
   }
 }
@@ -572,6 +625,6 @@ html[data-zoron] .zoron-home-empty-icon {
   margin-bottom: 6px;
   border-radius: 16px;
   background-color: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
-  color: var(--zoron-accent);
+  color: var(--zoron-accent-ui);
   font-size: 1.25rem;
 }

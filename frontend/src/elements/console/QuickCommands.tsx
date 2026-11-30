@@ -1,10 +1,11 @@
 import { faAngleRight, faPen, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import {
   ActionIcon,
   Button,
+  ConfirmationModal,
   getUserSetting,
   httpErrorToHuman,
   Popover,
@@ -19,7 +20,7 @@ import {
   useUserSetting,
   useUserSettingsLoaded,
 } from '../../lib/core.ts';
-import { useZoronTheme } from '../../lib/store.ts';
+import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import {
   COMMANDS_KEY,
@@ -135,21 +136,41 @@ function useQuickCommands(uuid: string) {
   return [commands, (next: readonly string[]) => save(uuid, next)] as const;
 }
 
+type CommandSender = { ready: boolean; reason: string | null; send: (command: string) => void; dialog: ReactNode };
+
 /**
  * Sends a command over the server's websocket; `ready` while it is connected and the server is not offline, with
- * `reason` saying why not otherwise.
+ * `reason` saying why not otherwise. In Studio's preview frame, which is the live panel, a command is sent only once
+ * the admin confirms it (`dialog`, rendered by the caller), since it runs on the real server.
  */
-function useCommandSender() {
+function useCommandSender(): CommandSender {
   const { t } = useExtTranslations();
   const state = useServerStore((state) => state.state);
+  const name = useServerStore((state) => state.server.name);
   const socketConnected = useServerStore((state) => state.socketConnected);
   const socketInstance = useServerStore((state) => state.socketInstance);
+  const [asked, setAsked] = useState<string | null>(null);
   const connected = socketConnected && socketInstance !== null;
   const ready = connected && state !== 'offline';
+  const sendNow = (command: string) => socketInstance?.send(SocketRequest.SEND_COMMAND, command);
   return {
     ready,
     reason: ready ? null : connected ? t('console.offline', {}) : t('console.connecting', {}),
-    send: (command: string) => socketInstance?.send(SocketRequest.SEND_COMMAND, command),
+    send: inPreviewFrame ? setAsked : sendNow,
+    dialog: inPreviewFrame && (
+      <ConfirmationModal
+        opened={asked !== null}
+        onClose={() => setAsked(null)}
+        title={t('console.previewSendTitle', { command: asked ?? '' })}
+        confirm={t('console.previewSend', {})}
+        onConfirmed={() => {
+          if (asked !== null) sendNow(asked);
+          setAsked(null);
+        }}
+      >
+        {t('console.previewSendBody', { name })}
+      </ConfirmationModal>
+    ),
   };
 }
 
@@ -168,7 +189,8 @@ export function CommandChips({ onEdit }: { onEdit?: () => void }) {
   const uuid = useServerStore((state) => state.server.uuid);
   const canConsole = useServerCan('control.console');
   const [saved] = useQuickCommands(uuid);
-  const { ready, reason, send } = useCommandSender();
+  const sender = useCommandSender();
+  const { ready, reason, send } = sender;
   const [editing, setEditing] = useState(false);
 
   const site = theme.consoleCommands;
@@ -224,10 +246,12 @@ export function CommandChips({ onEdit }: { onEdit?: () => void }) {
         >
           <Popover.Target>{edit}</Popover.Target>
           <Popover.Dropdown p='sm'>
-            <CommandsEditor key={uuid} />
+            {/* the chips' sender, so its preview confirmation outlives the popover closing under it */}
+            <CommandsEditor key={uuid} sender={sender} />
           </Popover.Dropdown>
         </Popover>
       )}
+      {sender.dialog}
     </div>
   );
 }
@@ -256,13 +280,15 @@ function CommandRow({
  * The inspector's list of quick commands: the site's first (under their own heading, no remove button), then the
  * visitor's own, each with a remove button; each one sends on a click (same rules as the chips) and the field under
  * them adds one (not one the site already has). Keyed by the server, so a half typed command stays with its server.
+ * In the chips' popover it sends through the chips' `sender`.
  */
-export function CommandsEditor() {
+export function CommandsEditor({ sender }: { sender?: CommandSender }) {
   const { t } = useExtTranslations();
   const theme = useZoronTheme();
   const uuid = useServerStore((state) => state.server.uuid);
   const [commands, save] = useQuickCommands(uuid);
-  const { ready, reason, send } = useCommandSender();
+  const ownSender = useCommandSender();
+  const { ready, reason, send } = sender ?? ownSender;
   const [draft, setDraft] = useState('');
 
   const site = theme.consoleCommands;
@@ -345,6 +371,7 @@ export function CommandsEditor() {
           </Button>
         </form>
       )}
+      {!sender && ownSender.dialog}
     </div>
   );
 }

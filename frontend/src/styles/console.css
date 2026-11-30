@@ -70,16 +70,28 @@ html[data-zoron] .zoron-con[data-density='spacious'] {
   --zoron-con-prompt: 3.25rem;
 }
 
+/* a coarse pointer (a tablet, or a touch screen at desktop width; phones have their own sizes below): the bar's
+   controls, the chips and the prompt at least 40px to the touch at every density */
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-con,
+  html[data-zoron] .zoron-con[data-density] {
+    --zoron-con-control: 2.5rem;
+    --zoron-con-tool: 2.75rem;
+    --zoron-con-chips-y: 6px;
+    --zoron-con-chip: 2.5rem;
+    --zoron-con-prompt: 3rem;
+  }
+}
+
 html[data-zoron] .zoron-con[data-keyboard] {
   height: max(8rem, min(var(--zoron-con-fill), calc(100dvh - var(--zoron-con-inset, 0px) - 7rem)));
 }
 
-/* a named scheme's text and lines for what core and Mantine draw on it (inputs, subtle buttons, dimmed text), so a
-   dark scheme in light mode, or a light one in dark mode, still reads; overlays are portalled out and keep the page's */
+/* a named scheme's text and lines for what core and Mantine draw on it (inputs, subtle buttons), so a dark scheme in
+   light mode, or a light one in dark mode, still reads; its dimmed and placeholder text are set on the workspace by
+   Console.tsx (schemeInk: mixes kept at 4.5:1 or more); overlays are portalled out and keep the page's */
 html[data-zoron-terminal='custom'] .zoron-con {
   --mantine-color-text: var(--zoron-term-fg);
-  --mantine-color-dimmed: color-mix(in srgb, var(--zoron-term-fg) 60%, var(--zoron-term-bg));
-  --mantine-color-placeholder: color-mix(in srgb, var(--zoron-term-fg) 45%, var(--zoron-term-bg));
   --mantine-color-body: var(--zoron-term-bg);
   --mantine-color-default: color-mix(in srgb, var(--zoron-term-fg) 5%, var(--zoron-term-bg));
   --mantine-color-default-hover: color-mix(in srgb, var(--zoron-term-fg) 10%, var(--zoron-term-bg));
@@ -205,28 +217,31 @@ html[data-zoron] .zoron-con-meter-value {
   white-space: nowrap;
 }
 
+/* each sparkline on a faint full width track, so a minute still filling in reads as a chart, not a stray mark */
 html[data-zoron] .zoron-con-spark {
   grid-area: spark;
   width: 100%;
   height: 1.5rem;
   overflow: visible;
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--zoron-con-fg) 5%, transparent);
 }
 
 html[data-zoron] .zoron-con-spark-line {
   fill: none;
-  stroke: var(--zoron-accent);
+  stroke: var(--zoron-accent-ui);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.25;
 }
 
 html[data-zoron] .zoron-con-spark-area {
-  fill: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
+  fill: color-mix(in srgb, var(--zoron-accent-ui) 16%, transparent);
 }
 
 /* the 'bars' style: thin columns in the accent, a little softer than the line */
 html[data-zoron] .zoron-con-spark-bars {
-  fill: color-mix(in srgb, var(--zoron-accent) 75%, transparent);
+  fill: color-mix(in srgb, var(--zoron-accent-ui) 75%, transparent);
 }
 
 /* the 'none' style: the label over the value, nothing beside them (more specific than the phone's columns) */
@@ -387,11 +402,10 @@ html[data-zoron] .zoron-con-term > .mantine-Card-root > :first-child > :last-chi
   scrollbar-width: none;
 }
 
-/* core's connection dot: smaller, and still (no looping animation on idle content) */
+/* core's connection dot: smaller here (terminal.css keeps it still on every console) */
 html[data-zoron] .zoron-con-term > .mantine-Card-root > :first-child .rounded-full {
   width: 6px;
   height: 6px;
-  animation: none;
 }
 
 /* the output, inset from the workspace's edges */
@@ -436,7 +450,7 @@ html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child {
 html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child::before {
   content: '›';
   flex-shrink: 0;
-  color: var(--zoron-accent);
+  color: var(--zoron-accent-ui);
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1;
@@ -452,7 +466,7 @@ html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child:has(:disable
 
 html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child:focus-within {
   background-color: var(--zoron-con-step);
-  box-shadow: inset 2px 0 0 var(--zoron-accent);
+  box-shadow: inset 2px 0 0 var(--zoron-accent-ui);
 }
 
 html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-input {
@@ -536,11 +550,11 @@ html[data-zoron] .zoron-con-chip-cue {
 
 /* the site's commands (Studio's `consoleCommands`): a faint accent edge and cue, so they read as the site's, quietly */
 html[data-zoron] .zoron-con-chip[data-site] {
-  border-color: color-mix(in srgb, var(--zoron-accent) 28%, var(--zoron-con-line));
+  border-color: color-mix(in srgb, var(--zoron-accent-ui) 28%, var(--zoron-con-line));
 }
 
 html[data-zoron] .zoron-con-chip[data-site] .zoron-con-chip-cue {
-  color: var(--zoron-accent);
+  color: var(--zoron-accent-ui);
   opacity: 0.8;
 }
 
@@ -553,7 +567,7 @@ html[data-zoron] .zoron-con-chip[data-edit] {
 
 @media (hover: hover) {
   html[data-zoron] .zoron-con-chip:not(:disabled):hover {
-    border-color: color-mix(in srgb, var(--zoron-accent) 50%, var(--zoron-con-line));
+    border-color: color-mix(in srgb, var(--zoron-accent-ui) 50%, var(--zoron-con-line));
     color: var(--zoron-con-fg);
   }
 }
@@ -563,7 +577,7 @@ html[data-zoron] .zoron-con-chip:not(:disabled):active {
 }
 
 html[data-zoron] .zoron-con-chip:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 1px;
 }
 
@@ -769,7 +783,7 @@ html[data-zoron] .zoron-con-command {
 
 @media (hover: hover) {
   html[data-zoron] .zoron-con-command:not(:disabled):hover {
-    border-color: color-mix(in srgb, var(--zoron-accent) 45%, var(--zoron-hairline));
+    border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--zoron-hairline));
   }
 }
 
@@ -778,7 +792,7 @@ html[data-zoron] .zoron-con-command:not(:disabled):active {
 }
 
 html[data-zoron] .zoron-con-command:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -787,11 +801,35 @@ html[data-zoron] .zoron-con-command:disabled {
   opacity: 0.55;
 }
 
+/* a coarse pointer: the inspector's tabs and command rows, its remove buttons and core's prompt prefix button at
+   least 40px to the touch (the bar, chips and toolbar follow the variables above and terminal.css) */
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-con-tab {
+    height: 2.5rem;
+  }
+
+  html[data-zoron] .zoron-con-command {
+    min-height: 2.5rem;
+  }
+
+  html[data-zoron] .zoron-con-commands .mantine-ActionIcon-root {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  /* as wide as core lets its section be (an inline width), as tall as the prompt's field */
+  html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-section .mantine-ActionIcon-root {
+    min-width: 2.25rem;
+    min-height: 2.5rem;
+  }
+}
+
 /*
  * Phones (Console.tsx's `usePageSize` sets data-phone under 64rem, measured as the shell's container query is): the
  * workspace out to the canvas's edges (core's `px-4` and `mb-4`), each bar a row per piece (identity beside the
- * inspector button, the power buttons as a full width row, the figures as one line scrolling sideways); touch
- * targets 40px or more. With the keyboard up only the identity, the terminal and the prompt stay.
+ * inspector button, the power buttons as a full width row, the figures as a grid of two or three columns, each
+ * sparkline under its value, so every figure shows); touch targets 40px or more. With the keyboard up only the
+ * identity, the terminal and the prompt stay.
  */
 html[data-zoron] .zoron-con[data-phone] {
   --zoron-con-fill: calc(100dvh - var(--zoron-con-top, 10rem) - 8px);
@@ -844,21 +882,35 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-power .mantine-Button-root {
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-meters {
-  gap: 18px;
-  margin: 0 -8px 0 -16px;
-  padding-inline: 16px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  align-items: start;
+  gap: 12px 16px;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-meter {
-  flex: 0 0 auto;
-  grid-template-columns: max-content 2.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'label'
+    'value'
+    'spark';
+  row-gap: 2px;
+}
+
+html[data-zoron] .zoron-con[data-phone] .zoron-con-meter-value {
+  min-width: 0;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-spark {
-  height: 1.125rem;
+  height: 1.25rem;
+  margin-top: 4px;
+}
+
+/* the history link takes the next cell, at its start, no longer held at a scrolling row's end */
+html[data-zoron] .zoron-con[data-phone] .zoron-con-history {
+  position: static;
+  align-self: center;
+  background: none;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-history > a {

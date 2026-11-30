@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { NavLink } from 'react-router';
+import type { ZoronTheme } from '../../lib/theme.ts';
 import { AppIcon, QuickActionsTrigger, Sidebar } from '../../lib/core.ts';
 
 export type SidebarProps = ComponentProps<typeof Sidebar>;
@@ -72,4 +73,30 @@ export function panelNodes(header: ReactNode, children: ReactNode): PanelNodes {
     head: head.some(content) ? head : [],
     menu: kept.slice(fromHeader.length).filter((_, i) => shown[fromHeader.length + i]),
   };
+}
+
+/**
+ * Core's account card (`Sidebar.Footer`: the account, the colour scheme, address redaction, logging out) from its
+ * footer. The rail's avatar opens its menu, so the card itself stays hidden; the server switcher beside it is left
+ * out, the rail and quick search cover it.
+ */
+export function accountCards(footer: ReactNode): ReactNode[] {
+  return flatten(footer, 'f/').filter((node) => isValidElement(node) && node.type === Sidebar.Footer);
+}
+
+/**
+ * Whether the page has its own power controls, so the server block pinned in the panel leaves its out: the overview
+ * (its header) and the console, core's or Zoron's with power in one of its bars.
+ */
+export function pageOwnsPower(
+  pathname: string,
+  theme: Pick<ZoronTheme, 'serverOverview' | 'consolePage' | 'consoleBar' | 'consoleFooter'>,
+): boolean {
+  const page = /^\/server\/[^/]+(\/terminal)?\/?$/.exec(pathname);
+  if (!page) return false;
+  const terminal = page[1] !== undefined;
+  // `/` is the overview while it is on, else the console; `/terminal` is the console only while the overview is on
+  if (!terminal && theme.serverOverview) return true;
+  if (terminal && !theme.serverOverview) return false;
+  return !theme.consolePage || [...theme.consoleBar, ...theme.consoleFooter].includes('power');
 }

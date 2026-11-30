@@ -33,12 +33,12 @@ export type RailDropTarget =
 /** Which part of the target the pointer is over: its upper or lower half (a place in a list), or the target itself. */
 export type DropPart = 'before' | 'after' | 'onto';
 /**
- * What a drop does, Discord style. `create`: the two servers make a new folder. `move`: `to` gets `serverOrder`
- * (null `to`: the server leaves its folder), and a server leaving `from` for another place is taken out of it.
- * `groups`: the folders' new order.
+ * What a drop does, Discord style. `create`: the servers make a new folder (two from a drop, one from a menu).
+ * `move`: `to` gets `serverOrder` (null `to`: the server leaves its folder), and a server leaving `from` for another
+ * place is taken out of it. `groups`: the folders' new order.
  */
 export type RailDropAction =
-  | { kind: 'create'; serverOrder: [string, string]; serverUuid: string; from: string | null }
+  | { kind: 'create'; serverOrder: string[]; serverUuid: string; from: string | null }
   | { kind: 'move'; serverUuid: string; from: string | null; to: string | null; serverOrder: string[] }
   | { kind: 'groups'; order: string[] };
 
@@ -101,6 +101,26 @@ export function dropAction(
   }
   if (!serverOrder) return null;
   return { kind: 'move', serverUuid, from, to: group.uuid, serverOrder };
+}
+
+/**
+ * The rail menus' keyboard path for a drag one place up (`-1`) or down (`1`) the list the rail shows (`shown`, its
+ * uuids in order): a folder among the folders, or a server in its open folder. It is the action a drop just before
+ * the one above or just after the one below makes; null at either end and for a loose server, whose order is core's.
+ */
+export function stepAction(
+  drag: RailDrag,
+  shown: readonly string[],
+  step: -1 | 1,
+  groups: readonly RailGroup[],
+): RailDropAction | null {
+  const at = shown.indexOf(drag.kind === 'folder' ? drag.groupUuid : drag.serverUuid);
+  const other = at === -1 ? undefined : shown[at + step];
+  if (other === undefined) return null;
+  const part = step < 0 ? 'before' : 'after';
+  if (drag.kind === 'folder') return dropAction(drag, { kind: 'folder', groupUuid: other }, part, groups);
+  if (drag.from === null) return null;
+  return dropAction(drag, { kind: 'member', groupUuid: drag.from, serverUuid: other }, part, groups);
 }
 
 /**

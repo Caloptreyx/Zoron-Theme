@@ -1,12 +1,31 @@
 import { faClockRotateLeft } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { ConsoleGraph, ConsoleMetric } from '../../lib/theme.ts';
-import { bytesToString, mbToBytes, Tooltip, useServerStore, useServerStoreApi } from '../../lib/core.ts';
+import {
+  axiosInstance,
+  bytesToString,
+  mapUnitToLocale,
+  mbToBytes,
+  Tooltip,
+  useServerStore,
+  useServerStoreApi,
+} from '../../lib/core.ts';
 import { corePages } from '../../lib/routes.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { EMPTY_TELEMETRY, SAMPLES, sparkBars, sparkPath, withReading } from './telemetry.ts';
+import {
+  coreCount,
+  EMPTY_TELEMETRY,
+  type HistoryPoint,
+  historySeed,
+  limitSize,
+  SAMPLES,
+  seedTelemetry,
+  sparkBars,
+  sparkPath,
+  withReading,
+} from './telemetry.ts';
 
 /** The sparklines' drawing box; CSS sizes them, the stroke keeps its width (`non-scaling-stroke`). */
 const SPARK_WIDTH = 60;
@@ -22,11 +41,16 @@ const FLAT_BARS = sparkBars(IDLE, SPARK_WIDTH, SPARK_HEIGHT);
 
 /**
  * The last minute of the server's stats (telemetry.ts), from core's server store: every update the websocket brings
- * adds a sample. Mount it keyed by the server, so another server starts its own.
+ * adds a sample. With `seed`, where the panel has core's resource history (1.2.9), the minute before the page opened
+ * is fetched from it once and put before the samples, so the sparklines don't start empty; a node that keeps no
+ * history (off in its config) just leaves them to fill in. Mount it keyed by the server, so another server starts
+ * its own.
  */
-export function useTelemetry() {
+export function useTelemetry(seed: boolean) {
   const store = useServerStoreApi();
+  const uuid = useServerStore((state) => state.server.uuid);
   const [history, setHistory] = useState(() => withReading(EMPTY_TELEMETRY, store.getState().stats, performance.now()));
+  const seeded = useRef(false);
   useEffect(
     () =>
       store.subscribe((state, previous) => {
@@ -35,7 +59,60 @@ export function useTelemetry() {
       }),
     [store],
   );
+  useEffect(() => {
+    if (!seed || !corePages.history || seeded.current) return;
+    let cancelled = false;
+    // a minute of whole seconds up to the last one, a point a second
+    const end = Math.floor(Date.now() / 1000) * 1000;
+    axiosInstance
+      .get<{ history: { points: HistoryPoint[] } }>(`/api/client/servers/${uuid}/resources/history`, {
+        params: {
+          start: new Date(end - SAMPLES * 1000).toISOString(),
+          end: new Date(end).toISOString(),
+          points: SAMPLES,
+        },
+      })
+      .then(({ data }) => {
+        // an offline server's curves started over; its past minute is not what they show
+        if (cancelled || store.getState().stats?.state === 'offline') return;
+        const points = historySeed(data.history.points, 1);
+        seeded.current = true;
+        if (points) setHistory((current) => seedTelemetry(current, points));
+      })
+      .catch(() => {
+        // no history on this node (switched off in its config, or unreachable): the curves fill in as they come
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [seed, store, uuid]);
   return history;
+}
+
+/** A plan's memory or disk limit as both server pages show it (limitSize: 1280 MiB is "1.3 GiB"). */
+export function formatLimit(bytes: number): string {
+  const { value, unit } = limitSize(bytes);
+  return `${value} ${mapUnitToLocale(unit)}`;
+}
+
+/**
+ * The server's limits, each the scale its figure is drawn against (null without one: core's 0 is unlimited) and the
+ * limit as text: CPU in cores ("1 core", "2.5 cores"), memory and disk by formatLimit.
+ */
+export function useLimits() {
+  const { t } = useExtTranslations();
+  const limits = useServerStore((state) => state.server.limits);
+  const cores = coreCount(limits.cpu);
+  const memory = limits.memory > 0 ? mbToBytes(limits.memory) : null;
+  const disk = limits.disk > 0 ? mbToBytes(limits.disk) : null;
+  return {
+    cpu: {
+      max: limits.cpu > 0 ? limits.cpu : null,
+      text: limits.cpu > 0 ? t(cores === 1 ? 'overview.core' : 'overview.cores', { count: `${cores}` }) : null,
+    },
+    memory: { max: memory, text: memory === null ? null : formatLimit(memory) },
+    disk: { max: disk, text: disk === null ? null : formatLimit(disk) },
+  };
 }
 
 /**
@@ -96,9 +173,10 @@ function Meter({
 
 /**
  * A command bar's live figures, those of `metrics` in its order (the theme's `consoleMetrics`, of CPU, memory, disk,
- * and the network's traffic each way as a rate), each with a sparkline of its last minute in the `graph` style
- * against the server's limit where it has one. A stopped server's figures read zero (the disk excepted) over a flat,
- * muted line. Where the panel has core's resource history (1.2.9), a link to it ends them.
+ * and the network's traffic each way as a rate), each with a sparkline of its last minute in the `graph` style (the
+ * minute before the page opened seeded from core's history where the panel has it) against the server's limit where
+ * it has one. A stopped server's figures read zero (the disk excepted) over a flat, muted line. Where the panel has
+ * core's resource history (1.2.9), a link to it ends them.
  */
 export function Telemetry({
   live,
@@ -110,17 +188,15 @@ export function Telemetry({
   graph: ConsoleGraph;
 }) {
   const { t } = useExtTranslations();
-  const server = useServerStore((state) => state.server);
+  const uuidShort = useServerStore((state) => state.server.uuidShort);
   const stats = useServerStore((state) => state.stats);
-  const history = useTelemetry();
+  const history = useTelemetry(graph !== 'none');
+  const limits = useLimits();
 
   const bytes = (value: number) => bytesToString(value, 1, true);
   const titled = (label: string, value: string, limit: string | null) =>
     limit === null ? t('console.noLimit', { label, value }) : t('console.ofLimit', { label, value, limit });
 
-  const cpuLimit = server.limits.cpu > 0 ? server.limits.cpu : null;
-  const memoryLimit = server.limits.memory > 0 ? mbToBytes(server.limits.memory) : null;
-  const diskLimit = server.limits.disk > 0 ? mbToBytes(server.limits.disk) : null;
   const cpu = `${(live ? (stats?.cpuAbsolute ?? 0) : 0).toFixed(1)}%`;
   const memory = bytes(live ? (stats?.memoryBytes ?? 0) : 0);
   const disk = bytes(stats?.diskBytes ?? 0);
@@ -132,23 +208,23 @@ export function Telemetry({
       cpu: {
         label: t('overview.cpu', {}),
         value: cpu,
-        title: titled(t('overview.cpu', {}), cpu, cpuLimit === null ? null : `${cpuLimit}%`),
+        title: titled(t('overview.cpu', {}), cpu, limits.cpu.text),
         samples: history.cpu,
-        max: cpuLimit ?? 100,
+        max: limits.cpu.max ?? 100,
       },
       memory: {
         label: t('overview.memory', {}),
         value: memory,
-        title: titled(t('overview.memory', {}), memory, memoryLimit === null ? null : bytes(memoryLimit)),
+        title: titled(t('overview.memory', {}), memory, limits.memory.text),
         samples: history.memory,
-        max: memoryLimit ?? 0,
+        max: limits.memory.max ?? 0,
       },
       disk: {
         label: t('overview.disk', {}),
         value: disk,
-        title: titled(t('overview.disk', {}), disk, diskLimit === null ? null : bytes(diskLimit)),
+        title: titled(t('overview.disk', {}), disk, limits.disk.text),
         samples: history.disk,
-        max: diskLimit ?? 0,
+        max: limits.disk.max ?? 0,
       },
       netIn: {
         label: t('console.netIn', {}),
@@ -181,7 +257,7 @@ export function Telemetry({
       ))}
       {corePages.history && (
         <Tooltip label={t('console.history', {})} innerClassName='zoron-con-history'>
-          <Link to={`/server/${server.uuidShort}/console/history`} aria-label={t('console.history', {})}>
+          <Link to={`/server/${uuidShort}/console/history`} aria-label={t('console.history', {})}>
             <FontAwesomeIcon icon={faClockRotateLeft} />
           </Link>
         </Tooltip>

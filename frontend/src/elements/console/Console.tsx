@@ -1,6 +1,6 @@
 import { faCircleInfo, faTableColumns } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Drawer } from '@mantine/core';
+import { Drawer, useComputedColorScheme } from '@mantine/core';
 import {
   type CSSProperties,
   type FC,
@@ -24,12 +24,12 @@ import {
   useVisualViewportBottomInset,
 } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
-import { type ConsoleBarItem, DETAILS_OPEN, type DetailsOpen } from '../../lib/theme.ts';
+import { type ConsoleBarItem, DETAILS_OPEN, type DetailsOpen, terminalPalette } from '../../lib/theme.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { phaseOf } from '../home/home.ts';
 import { TileHeading } from '../tiles/TileFace.tsx';
 import { useServerTile } from '../tiles/useTiles.ts';
-import { barLayout, shownBarItems, toggleBar } from './console.ts';
+import { barLayout, schemeInk, shownBarItems, toggleBar } from './console.ts';
 import { Inspector, type InspectorTab, useInspectorTabs } from './Inspector.tsx';
 import { CommandChips } from './QuickCommands.tsx';
 import { Telemetry } from './Telemetry.tsx';
@@ -208,6 +208,7 @@ function ConsolePage() {
   const root = useRef<HTMLElement>(null);
   const aside = useRef<HTMLElement>(null);
   const size = usePageSize(root);
+  const dark = useComputedColorScheme('dark') === 'dark';
   // the visitor's own choice, applied while the theme's default is the one they toggled against
   const [choice, setChoice] = useState(readPanel);
   // the sliding panel and the phone's sheet open on demand, never on load, and only at the size they were opened
@@ -271,6 +272,7 @@ function ConsolePage() {
   const top = shownBarItems(theme.consoleBar, theme.consoleMetrics);
   const bottom = shownBarItems(theme.consoleFooter, theme.consoleMetrics);
   const togglePlace = toggleBar(top, bottom, inspector);
+  const ink = schemeInk(terminalPalette(theme, dark));
 
   const piece = (item: ConsoleBarItem) => {
     if (item === 'identity') {
@@ -341,7 +343,13 @@ function ConsolePage() {
         data-density={theme.consoleDensity}
         data-chips={theme.consoleChips}
         data-keyboard={keyboardInset > 0 || undefined}
-        style={{ '--zoron-con-inset': `${keyboardInset}px` } as CSSProperties}
+        style={
+          {
+            '--zoron-con-inset': `${keyboardInset}px`,
+            '--mantine-color-dimmed': ink?.dimmed,
+            '--mantine-color-placeholder': ink?.placeholder,
+          } as CSSProperties
+        }
       >
         {(top.length > 0 || togglePlace === 'top') && (
           <CommandBar place='top' items={top} toggle={togglePlace === 'top'}>

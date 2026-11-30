@@ -4,6 +4,7 @@
  */
 
 import type { ConsoleBarItem, ConsoleMetric, ZoronTheme } from '../../lib/theme.ts';
+import { mix, readable } from '../../lib/color.ts';
 import { UUID } from '../../lib/tiles.ts';
 
 /**
@@ -249,4 +250,19 @@ export function barLayout(items: readonly ConsoleBarItem[], toggle: boolean, dot
   const phone = barGrid(rows, toggle ? ['minmax(0, 1fr)', 'auto'] : ['minmax(0, 1fr)'], dots);
 
   return { wide, narrow, phone };
+}
+
+/**
+ * Dimmed and placeholder text on a named terminal scheme's background, for the workspace (Console.tsx): the scheme's
+ * text mixed into its background (60% and 45% text), pulled back toward the text where that falls under 4.5:1, so the
+ * figures' labels and the prompt's placeholder read on every scheme (a scheme whose own text fails gets its text).
+ * Null with the panel's own colours, where the page's tokens apply.
+ */
+export function schemeInk(palette: { foreground: string; background: string } | null) {
+  if (!palette) return null;
+  const { foreground, background } = palette;
+  return {
+    dimmed: readable(mix(foreground, background, 0.6), foreground, background),
+    placeholder: readable(mix(foreground, background, 0.45), foreground, background),
+  };
 }

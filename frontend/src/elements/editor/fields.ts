@@ -7,10 +7,12 @@ export const SECTION_IDS = [
   'colors',
   'backdrop',
   'surfaces',
-  'layout',
   'typography',
+  'layout',
+  'pages',
   'server',
   'terminal',
+  'signin',
   'motion',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
@@ -18,10 +20,11 @@ export type SectionId = (typeof SECTION_IDS)[number];
 type Field = keyof ZoronTheme;
 
 /**
- * Each section's theme fields, with the label the settings search shows for them (the control's own label, or its
- * group's title when the control has none). The changed dots, "Reset section" and the search all read this; every
- * control carries its field as `data-zoron-setting`, which the search scrolls to. Every ZoronTheme field belongs to
- * exactly one section (tests/fields.test.ts).
+ * Each section's theme fields, with the label the settings search shows for them (one that reads on its own after the
+ * tab's name, "Type › Body font"). The changed dots, "Revert to saved", "Default values", the save review and the
+ * search all read this; every control carries its field as `data-zoron-setting`, which the search scrolls to. Every
+ * ZoronTheme field belongs to exactly one section (tests/fields.test.ts), and has search keywords
+ * (`search.keywords.<field>` in translations.ts).
  */
 export const SECTION_FIELDS = {
   presets: {
@@ -30,9 +33,9 @@ export const SECTION_FIELDS = {
   colors: {
     accent: 'colors.accent',
     accent2: 'colors.accent2',
-    background: 'colors.background',
-    surface: 'colors.surface',
-    text: 'colors.text',
+    background: 'search.backgroundColour',
+    surface: 'search.surfaceColour',
+    text: 'search.textColour',
     success: 'colors.success',
     warning: 'colors.warning',
     danger: 'colors.danger',
@@ -41,8 +44,8 @@ export const SECTION_FIELDS = {
     lightText: 'colors.lightText',
   },
   backdrop: {
-    backdrop: 'backdrop.style',
-    backdropIntensity: 'backdrop.intensity',
+    backdrop: 'search.backdropStyle',
+    backdropIntensity: 'search.backdropIntensity',
     backdropAnimate: 'backdrop.animate',
     pattern: 'backdrop.pattern',
     patternOpacity: 'backdrop.patternOpacity',
@@ -51,68 +54,72 @@ export const SECTION_FIELDS = {
   },
   surfaces: {
     surfaceStyle: 'surfaces.material',
-    surfaceOpacity: 'surfaces.opacity',
-    blur: 'surfaces.blur',
+    surfaceOpacity: 'search.surfaceOpacity',
+    blur: 'search.glassBlur',
     borderStrength: 'surfaces.border',
     shadow: 'surfaces.shadow',
     radius: 'surfaces.radius',
     controlRadius: 'surfaces.controlRadius',
   },
+  typography: {
+    font: 'search.bodyFont',
+    headingFont: 'search.headingFont',
+    headingWeight: 'typography.weight',
+    gradientTitles: 'typography.gradientTitles',
+    monoFont: 'search.codeFont',
+  },
   layout: {
     sidebar: 'layout.sidebar',
+    navStyle: 'layout.nav',
+    buttonStyle: 'search.buttonStyle',
+    glow: 'search.buttonGlow',
+    density: 'layout.density',
+    uiScale: 'layout.scale',
+  },
+  pages: {
     homePage: 'layout.homePage',
     homeLayout: 'layout.homeLayout',
     homeGroups: 'layout.homeGroups',
     homeLayoutChoice: 'layout.homeLayoutChoice',
-    navStyle: 'layout.nav',
-    buttonStyle: 'layout.buttons',
-    glow: 'layout.glowStrength',
-    density: 'layout.density',
-    uiScale: 'layout.scale',
-    loginLinks: 'layout.login',
-    emailTemplates: 'layout.emailTemplates',
-    emailSync: 'layout.emailSync',
-    emailLogo: 'layout.emailLogo',
-    emailFooter: 'layout.emailFooter',
-  },
-  typography: {
-    font: 'typography.body',
-    headingFont: 'typography.headings',
-    headingWeight: 'typography.weight',
-    gradientTitles: 'typography.gradientTitles',
-    monoFont: 'typography.mono',
+    greeting: 'layout.greeting',
   },
   server: {
     serverOverview: 'overviewSection.opensOn',
-    consoleDetailsOpen: 'consoleSection.detailsOpen',
+    consoleDetailsOpen: 'search.detailsOpen',
     overviewUsage: 'overviewSection.usageStyle',
-    overviewHeader: 'overviewSection.header',
+    overviewHeader: 'search.overviewHeader',
     consolePage: 'consoleSection.consolePage',
-    consoleDensity: 'consoleSection.density',
-    consoleBar: 'consoleSection.bar',
-    consoleFooter: 'consoleSection.footer',
+    consoleDensity: 'search.consoleSpacing',
+    consoleBar: 'search.consoleBar',
+    consoleFooter: 'search.consoleFooter',
     consoleInspector: 'consoleSection.inspector',
     consoleChips: 'consoleSection.chips',
-    consoleMetrics: 'consoleSection.metrics',
-    consoleGraphs: 'consoleSection.graphs',
+    consoleMetrics: 'search.consoleFigures',
+    consoleGraphs: 'search.consoleGraphs',
     consoleCommands: 'consoleSection.siteCommands',
-    overviewGrid: 'overviewSection.arrange',
+    overviewGrid: 'search.overviewArrange',
     overviewExtensions: 'overviewSection.extensions',
     overviewActivityCount: 'overviewSection.activityCount',
     overviewDescription: 'overviewSection.description',
   },
   terminal: {
     terminalScheme: 'consoleSection.scheme',
-    terminalSkin: 'consoleSection.frame',
-    terminalUserChoice: 'consoleSection.userChoice',
+    terminalSkin: 'search.terminalFrame',
+    terminalUserChoice: 'search.terminalChoice',
     terminalLineHeight: 'consoleSection.lineHeight',
     consoleHighlight: 'consoleSection.highlight',
   },
+  signin: {
+    loginLinks: 'layout.login',
+    emailTemplates: 'layout.emailTemplates',
+    emailSync: 'layout.emailSync',
+    emailLogo: 'layout.emailLogo',
+    emailFooter: 'layout.emailFooter',
+  },
   motion: {
-    motion: 'motion.level',
+    motion: 'search.motionLevel',
     pageTransition: 'motion.transition',
     hoverLift: 'motion.lift',
-    greeting: 'motion.greeting',
   },
 } as const satisfies Record<SectionId, Partial<Record<Field, ExtTranslationKey>>>;
 
@@ -133,3 +140,19 @@ export const withSection = (theme: ZoronTheme, id: SectionId, from: ZoronTheme):
 /** Whether any of section `id`'s fields differ between `theme` and `base`. */
 export const sectionChanged = (id: SectionId, theme: ZoronTheme, base: ZoronTheme) =>
   !sameTheme(withSection(base, id, theme), base);
+
+/** Section `id`'s settings whose value differs between `theme` and `base`, with their search labels. */
+export const changedSettings = (id: SectionId, theme: ZoronTheme, base: ZoronTheme) =>
+  sectionSettings(id).filter(([field]) => !sameTheme({ ...base, [field]: theme[field] }, base));
+
+/**
+ * Whether `haystack` (a setting's label, tab and keywords, lower case) holds every word of the search `query`; `null`
+ * for no match, else a rank (lower first): a label starting with the query, a label holding it, the rest.
+ */
+export function searchRank(query: string, label: string, haystack: string): number | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return 2;
+  if (!q.split(/\s+/).every((word) => haystack.includes(word))) return null;
+  const l = label.toLowerCase();
+  return l.startsWith(q) ? 0 : l.includes(q) ? 1 : 2;
+}

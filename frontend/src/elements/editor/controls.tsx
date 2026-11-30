@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
 import { faCheck, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Chip, ColorInput, Slider } from '@mantine/core';
+import { createContext, type KeyboardEvent, type ReactNode, useContext, useId } from 'react';
 import { HEX, toHexColor } from '../../lib/color.ts';
 import { ActionIcon, Switch } from '../../lib/core.ts';
 import { PRESETS, type ZoronTheme } from '../../lib/theme.ts';
@@ -15,6 +15,9 @@ export const Setting = ({ field, children }: { field: keyof ZoronTheme; children
   <div data-zoron-setting={field}>{children}</div>
 );
 
+/** The id of the enclosing `Group`'s heading, so a control without a label of its own is named by it. */
+const GroupHeading = createContext<string | undefined>(undefined);
+
 /** A titled block of settings inside a section. */
 export function Group({
   title,
@@ -27,18 +30,19 @@ export function Group({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const headingId = useId();
   return (
     <section className='flex flex-col gap-3'>
       <header className='flex items-start justify-between gap-2'>
         <div className='min-w-0'>
-          <h3 className='text-[0.6875rem] font-semibold uppercase tracking-[0.09em] text-(--mantine-color-dimmed)'>
+          <h3 id={headingId} className='text-[0.8125rem] font-semibold text-(--mantine-color-text)'>
             {title}
           </h3>
           {hint && <p className='mt-0.5 text-xs text-(--mantine-color-placeholder)'>{hint}</p>}
         </div>
         {action}
       </header>
-      {children}
+      <GroupHeading value={headingId}>{children}</GroupHeading>
     </section>
   );
 }
@@ -144,7 +148,7 @@ export function SliderField({
         value={value}
         label={null}
         onChange={onChange}
-        aria-label={label}
+        thumbLabel={label}
       />
     </div>
   );
@@ -221,7 +225,19 @@ export interface Tile<T extends string> {
   preview: ReactNode;
 }
 
-/** A row of picture buttons, one per choice. */
+/** The radio a key moves to among `count` of them from `index`, or null for a key that doesn't move. */
+function rovedIndex(key: string, index: number, count: number): number | null {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (index + 1) % count;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
+/**
+ * A row of picture buttons, one per choice: a radio group with one tab stop (the picked tile, or the first), arrows
+ * moving and picking, Home and End the first and last. A group without `label` is named by its `Group`'s heading.
+ */
 export function ChoiceTiles<T extends string>({
   field,
   label,
@@ -238,30 +254,50 @@ export function ChoiceTiles<T extends string>({
   columns?: 2 | 3 | 4;
   onChange: (value: T) => void;
 }) {
+  const headingId = useContext(GroupHeading);
   const grid = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }[columns];
+  const picked = options.findIndex((option) => option.value === value);
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const next = rovedIndex(event.key, index, options.length);
+    if (next === null) return;
+    event.preventDefault();
+    const tiles = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    tiles?.[next]?.focus();
+    onChange(options[next].value);
+  };
   return (
-    <div className='flex flex-col gap-1.5' role='radiogroup' aria-label={label} data-zoron-setting={field}>
+    <div
+      className='flex flex-col gap-1.5'
+      role='radiogroup'
+      aria-label={label}
+      aria-labelledby={label ? undefined : headingId}
+      data-zoron-setting={field}
+    >
       {label && <span className='text-sm'>{label}</span>}
       <div className={`grid ${grid} gap-2`}>
-        {options.map((option) => {
-          const selected = option.value === value;
+        {options.map((option, index) => {
+          const selected = index === picked;
           return (
             <button
               key={option.value}
               type='button'
               role='radio'
               aria-checked={selected}
+              tabIndex={selected || (picked === -1 && index === 0) ? 0 : -1}
               onClick={() => onChange(option.value)}
+              onKeyDown={(event) => onKeyDown(event, index)}
               className={`zoron-tile group relative flex cursor-pointer flex-col gap-1 rounded-xl border p-1 text-left transition-[border-color,background-color,box-shadow] duration-200 ${
                 selected
-                  ? 'border-(--zoron-accent) bg-(--mantine-color-default-hover) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
+                  ? 'border-(--zoron-accent-ui) bg-(--mantine-color-default-hover) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
                   : 'border-(--mantine-color-default-border) bg-(--mantine-color-default) hover:border-(--mantine-color-placeholder)'
               }`}
             >
-              <div className='h-12 w-full overflow-hidden rounded-lg'>{option.preview}</div>
+              <div className='h-12 w-full overflow-hidden rounded-lg' aria-hidden>
+                {option.preview}
+              </div>
               <span className='flex items-center justify-between gap-1 px-1 pb-0.5 text-xs font-medium'>
                 <span className='truncate'>{option.label}</span>
-                {selected && <FontAwesomeIcon icon={faCheck} className='text-[0.625rem] text-(--zoron-accent)' />}
+                {selected && <FontAwesomeIcon icon={faCheck} className='text-[0.625rem] text-(--zoron-accent-ui)' />}
               </span>
             </button>
           );

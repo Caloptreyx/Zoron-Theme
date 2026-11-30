@@ -18,6 +18,7 @@ import {
   type OverviewSection,
   type OverviewTemplate,
   overviewTemplate,
+  type ZoronTheme,
 } from '../../lib/theme.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { BLOCK_SIZE, dropGrid, nudgeItem, snapCell, snapSize } from '../server/overview.ts';
@@ -34,6 +35,12 @@ export function templateOf(grid: readonly OverviewItem[]): OverviewTemplate | nu
   return OVERVIEW_TEMPLATES.find((template) => JSON.stringify(templateGrid(grid, template)) === current) ?? null;
 }
 
+/** The overview's grid and the flag that keeps the extensions block in step with it: one change, one undo step. */
+export const gridPatch = (overviewGrid: OverviewItem[]): Partial<ZoronTheme> => ({
+  overviewGrid,
+  overviewExtensions: overviewGrid.some((item) => item.block === 'extensions'),
+});
+
 /**
  * Studio's arrange canvas for the server overview (`overviewGrid`): the blocks on the twelve column snap grid
  * (lib/grid.ts), drawn at a fixed row height so a block's height in rows shows. A block's body drags to move it, its
@@ -44,7 +51,10 @@ export function templateOf(grid: readonly OverviewItem[]): OverviewTemplate | nu
  * does not move past THRESHOLD stays a click.
  */
 
-/** A canvas row's height in pixels; the page's rows are as tall as their content, the canvas's all alike. */
+/**
+ * A canvas row's height in pixels in the settings column; the page's rows are as tall as their content, the canvas's
+ * all alike. Studio's Arrange mode draws the canvas at the stage's width with taller rows (`rowHeight`).
+ */
 const ROW = 44;
 /** How far a press moves before it becomes a drag, in pixels. */
 const THRESHOLD = 5;
@@ -111,9 +121,11 @@ function outcome(grid: readonly OverviewItem[], gesture: Gesture | null): Overvi
 export function OverviewArrange({
   grid,
   onChange,
+  rowHeight = ROW,
 }: {
   grid: readonly OverviewItem[];
   onChange: (grid: OverviewItem[]) => void;
+  rowHeight?: number;
 }) {
   const { t } = useExtTranslations();
   const keysId = useId();
@@ -204,7 +216,7 @@ export function OverviewArrange({
 
     if (held.kind === 'resize') {
       if (!item) return;
-      const size = snapSize(item, e.clientX - held.startX, e.clientY - held.startY, cellWidth, ROW);
+      const size = snapSize(item, e.clientX - held.startX, e.clientY - held.startY, cellWidth, rowHeight);
       show({ kind: 'resize', block: held.block, ...size });
       return;
     }
@@ -218,7 +230,7 @@ export function OverviewArrange({
     let target: Target = null;
     if (trayRef.current?.contains(under)) target = held.from === 'grid' ? 'hide' : null;
     else if (held.from === 'grid' || gridRef.current?.contains(under))
-      target = snapCell(left - canvas.left, top - canvas.top, cellWidth, ROW, size.w, gridRows(others));
+      target = snapCell(left - canvas.left, top - canvas.top, cellWidth, rowHeight, size.w, gridRows(others));
     show({
       kind: 'move',
       block: held.block,
@@ -226,7 +238,7 @@ export function OverviewArrange({
       left: left - root.left,
       top: top - root.top,
       width: size.w * cellWidth,
-      height: size.h * ROW,
+      height: size.h * rowHeight,
       target,
     });
   };
@@ -294,7 +306,7 @@ export function OverviewArrange({
           className={`relative outline-none transition-colors duration-150 ${
             moving ? 'bg-[color-mix(in_srgb,var(--zoron-accent)_5%,transparent)]' : ''
           }`}
-          style={{ height: rows * ROW }}
+          style={{ height: rows * rowHeight }}
         >
           <div className='pointer-events-none absolute inset-0 grid grid-cols-12' aria-hidden>
             {Array.from({ length: GRID_COLUMNS }, (_, i) => (
@@ -306,7 +318,7 @@ export function OverviewArrange({
               key={i}
               aria-hidden
               className='pointer-events-none absolute inset-x-0 border-t border-(--mantine-color-default-border) opacity-40'
-              style={{ top: (i + 1) * ROW }}
+              style={{ top: (i + 1) * rowHeight }}
             />
           ))}
 
@@ -321,22 +333,22 @@ export function OverviewArrange({
                 className={`absolute p-[3px] motion-safe:transition-[left,top,width,height] motion-safe:duration-150 ${gone ? 'invisible' : ''}`}
                 style={{
                   left: `${(item.x / GRID_COLUMNS) * 100}%`,
-                  top: item.y * ROW,
+                  top: item.y * rowHeight,
                   width: `${(item.w / GRID_COLUMNS) * 100}%`,
-                  height: item.h * ROW,
+                  height: item.h * rowHeight,
                 }}
               >
                 {/* the dragged block stays mounted (it holds the pointer capture) and is drawn as the ghost */}
                 <div
                   className={`relative h-full rounded-md ${
                     ghost
-                      ? 'border-2 border-dashed border-(--zoron-accent) bg-[color-mix(in_srgb,var(--zoron-accent)_6%,transparent)]'
-                      : `border ${TINT} ${resizing ? 'border-(--zoron-accent)' : EDGE}`
+                      ? 'border-2 border-dashed border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_6%,transparent)]'
+                      : `border ${TINT} ${resizing ? 'border-(--zoron-accent-ui)' : EDGE}`
                   }`}
                 >
                   <button
                     type='button'
-                    className='absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-between rounded-md px-2 py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--zoron-accent) active:cursor-grabbing'
+                    className='absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-between rounded-md px-2 py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui) active:cursor-grabbing'
                     aria-label={t('overviewSection.block', {
                       name,
                       w: `${item.w}`,
@@ -377,7 +389,7 @@ export function OverviewArrange({
                         className='absolute right-0 bottom-0 size-5 cursor-nwse-resize touch-none'
                         {...pointer('resize', item.block, 'grid')}
                       >
-                        <span className='absolute right-1 bottom-1 size-1.5 rounded-br-[2px] border-r-2 border-b-2 border-(--zoron-accent) opacity-70' />
+                        <span className='absolute right-1 bottom-1 size-1.5 rounded-br-[2px] border-r-2 border-b-2 border-(--zoron-accent-ui) opacity-70' />
                       </span>
                     </>
                   )}
@@ -393,7 +405,7 @@ export function OverviewArrange({
         className={`flex flex-col gap-2 rounded-lg border border-dashed p-2.5 transition-colors duration-150 ${
           moving?.from === 'grid'
             ? moving.target === 'hide'
-              ? 'border-(--zoron-accent) bg-[color-mix(in_srgb,var(--zoron-accent)_10%,transparent)]'
+              ? 'border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_10%,transparent)]'
               : 'border-[color-mix(in_srgb,var(--zoron-accent)_45%,transparent)] bg-[color-mix(in_srgb,var(--zoron-accent)_4%,transparent)]'
             : 'border-(--mantine-color-default-border)'
         }`}
@@ -437,7 +449,7 @@ export function OverviewArrange({
       {moving && (
         <div
           aria-hidden
-          className='pointer-events-none absolute z-10 flex items-start gap-1.5 rounded-md border border-(--zoron-accent) bg-[color-mix(in_srgb,var(--zoron-accent)_22%,var(--mantine-color-body))] px-2 py-1 text-xs font-medium opacity-90 shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--zoron-accent)_55%,transparent)]'
+          className='pointer-events-none absolute z-10 flex items-start gap-1.5 rounded-md border border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_22%,var(--mantine-color-body))] px-2 py-1 text-xs font-medium opacity-90 shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--zoron-accent)_55%,transparent)]'
           style={{ left: moving.left + 3, top: moving.top + 3, width: moving.width - 6, height: moving.height - 6 }}
         >
           <FontAwesomeIcon icon={ICONS[moving.block]} className='mt-0.5 shrink-0 text-[0.625rem] opacity-70' />

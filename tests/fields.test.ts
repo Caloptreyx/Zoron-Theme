@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { SECTION_IDS, sectionChanged, sectionFields, withSection } from '../frontend/src/elements/editor/fields.ts';
+import {
+  changedSettings,
+  SECTION_IDS,
+  searchRank,
+  sectionChanged,
+  sectionFields,
+  withSection,
+} from '../frontend/src/elements/editor/fields.ts';
 import { DEFAULT_THEME, PRESETS, pickLook } from '../frontend/src/lib/theme.ts';
 
 describe('SECTION_FIELDS', () => {
@@ -24,6 +31,27 @@ describe('sectionChanged', () => {
     const b = { ...DEFAULT_THEME, customPresets: [{ ...preset, look: { ...preset.look } }] };
     assert.equal(sectionChanged('presets', a, b), false);
     assert.equal(sectionChanged('presets', a, DEFAULT_THEME), true);
+  });
+});
+
+describe('changedSettings', () => {
+  test('lists only the settings that differ, list fields by value', () => {
+    const theme = { ...DEFAULT_THEME, accent: '#123456', consoleMetrics: [...DEFAULT_THEME.consoleMetrics] };
+    assert.deepEqual(changedSettings('colors', theme, DEFAULT_THEME).map(([field]) => field), ['accent']);
+    assert.deepEqual(changedSettings('server', theme, DEFAULT_THEME), []);
+  });
+});
+
+describe('searchRank', () => {
+  test('needs every word somewhere in the haystack', () => {
+    assert.equal(searchRank('font', 'Body font', 'type body font typeface family text'), 1);
+    assert.equal(searchRank('rounded card', 'Card corners', 'surfaces card corners rounded round'), 2);
+    assert.equal(searchRank('rounded button', 'Card corners', 'surfaces card corners rounded round'), null);
+  });
+
+  test('ranks a label starting with the query first, ignoring case and spaces around it', () => {
+    assert.equal(searchRank('  Body ', 'Body font', 'type body font'), 0);
+    assert.equal(searchRank('', 'Body font', 'type body font'), 2);
   });
 });
 

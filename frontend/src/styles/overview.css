@@ -4,7 +4,9 @@
 
 /* the blocks on the theme's snap grid (lib/grid.ts): each cell carries its column, span, row and row span as whole
    numbers, and rows are as tall as their content. Narrow pages show one column, the cells in reading order. Every
-   card grows to fill its cell, so neighbours share their edges. */
+   card grows to fill its cell, so neighbours share their edges, except Recent activity: it ends after its rows and
+   its "All activity" link, so a server with one entry shows a short card, not a tall empty well; with entries enough
+   it is what sets the row's height anyway. */
 html[data-zoron] .zoron-ov-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -19,6 +21,10 @@ html[data-zoron] .zoron-ov-cell {
 
 html[data-zoron] .zoron-ov-cell > * {
   flex-grow: 1;
+}
+
+html[data-zoron] .zoron-ov-cell[data-block='activity'] > * {
+  flex-grow: 0;
 }
 
 /* other extensions' cards (core's console statCards and statBlocks): side by side, wrapping, each at least 14rem */
@@ -72,24 +78,27 @@ html[data-zoron] .zoron-stats[data-usage='numbers'] .zoron-stat-value {
   }
 }
 
-/* the 'graphs' usage style: each figure's last minute as a line over a faint fill, flat and muted while stopped */
+/* the 'graphs' usage style: each figure's last minute as a line over a faint fill on a faint full width track, so a
+   minute still filling in reads as a chart; flat and muted while stopped */
 html[data-zoron] .zoron-stat-spark {
   width: 100%;
   height: 2rem;
   margin-top: 8px;
   overflow: visible;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--mantine-color-text) 4%, transparent);
 }
 
 html[data-zoron] .zoron-stat-spark-line {
   fill: none;
-  stroke: var(--zoron-accent);
+  stroke: var(--zoron-accent-ui);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
 }
 
 html[data-zoron] .zoron-stat-spark-area {
-  fill: color-mix(in srgb, var(--zoron-accent) 14%, transparent);
+  fill: color-mix(in srgb, var(--zoron-accent-ui) 14%, transparent);
 }
 
 html[data-zoron] .zoron-stat-spark:not([data-live]) .zoron-stat-spark-line {
@@ -105,7 +114,7 @@ html[data-zoron] .zoron-ov-section {
 }
 
 html[data-zoron] .zoron-ov-link {
-  color: var(--zoron-accent);
+  color: var(--zoron-accent-ui);
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -114,6 +123,27 @@ html[data-zoron] .zoron-ov-link {
   html[data-zoron] .zoron-ov-link:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+}
+
+/* a card's closing row (Recent activity's "All activity"): under a hairline, after the last entry's */
+html[data-zoron] .zoron-ov-foot {
+  display: flex;
+  margin-top: -6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--zoron-hairline);
+}
+
+html[data-zoron] .zoron-ov-foot > .zoron-ov-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 1.75rem;
+}
+
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-ov-foot > .zoron-ov-link {
+    min-height: 2.75rem;
   }
 }
 
@@ -179,7 +209,7 @@ html[data-zoron] .zoron-ov-copy {
 
 @media (hover: hover) {
   html[data-zoron] .zoron-ov-copy:hover {
-    border-color: color-mix(in srgb, var(--zoron-accent) 45%, var(--zoron-hairline));
+    border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--zoron-hairline));
   }
 }
 

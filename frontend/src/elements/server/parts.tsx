@@ -6,15 +6,14 @@ import {
   bytesToString,
   Card,
   CopyOnClick,
-  mbToBytes,
   useAuth,
   useRedactAddresses,
   useRedactedAddress,
   useServerStore,
 } from '../../lib/core.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { SAMPLES, sparkPath, type Telemetry } from '../console/telemetry.ts';
-import { NETWORK_FLOOR, useTelemetry } from '../console/Telemetry.tsx';
+import { SAMPLES, sparkPath } from '../console/telemetry.ts';
+import { NETWORK_FLOOR, useLimits, useTelemetry } from '../console/Telemetry.tsx';
 import { addressOf, type Phase, phaseOf } from '../home/home.ts';
 import { levelOf, percentOf } from './overview.ts';
 
@@ -31,15 +30,13 @@ export function StatusChip({ phase }: { phase: Phase }) {
   );
 }
 
-/** A card with a heading and an optional link on the right of it. */
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** A card with a heading and an optional footer row after its content. */
+export function Section({ title, footer, children }: { title: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <Card className='zoron-ov-section'>
-      <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-base font-semibold tracking-tight'>{title}</h2>
-        {action}
-      </div>
+      <h2 className='text-base font-semibold tracking-tight'>{title}</h2>
       {children}
+      {footer && <div className='zoron-ov-foot'>{footer}</div>}
     </Card>
   );
 }
@@ -142,7 +139,7 @@ function Stat({
       {percent !== undefined && (
         <div className='zoron-meter' data-level={levelOf(percent)}>
           <div className='zoron-meter-track'>
-            <div className='zoron-meter-fill' style={{ width: `${percent ?? 0}%` }} />
+            <div className='zoron-meter-fill' style={{ transform: `scaleX(${(percent ?? 0) / 100})` }} />
           </div>
         </div>
       )}
@@ -153,36 +150,27 @@ function Stat({
 /**
  * Live CPU, memory, disk and network against the server's limits, from its websocket, in one card split by
  * hairlines, in the theme's `overviewUsage` style: a bar against each limit, a sparkline of each figure's last
- * minute (the network then as rates), or the figures alone.
+ * minute (seeded from core's history where the panel has it), or the figures alone. The network is a rate in every
+ * style, as the console shows it, so one word never means two things.
  */
 export function UsageStrip({ usage }: { usage: OverviewUsage }) {
-  return usage === 'graphs' ? <UsageGraphs /> : <UsageCard usage={usage} history={null} />;
-}
-
-/** The graphs style: the console's history hook, mounted only while the graphs show. */
-function UsageGraphs() {
-  const history = useTelemetry();
-  return <UsageCard usage='graphs' history={history} />;
-}
-
-function UsageCard({ usage, history }: { usage: OverviewUsage; history: Telemetry | null }) {
   const { t } = useExtTranslations();
   const server = useServerStore((state) => state.server);
   const state = useServerStore((state) => state.state);
   const stats = useServerStore((state) => state.stats);
+  const history = useTelemetry(usage === 'graphs');
+  const limits = useLimits();
 
   const phase = phaseOf(server, { state });
   const live = phase === 'running' || phase === 'starting';
-  const ofLimit = (limit: number | null, format: (value: number) => string) =>
-    limit === null ? t('overview.noLimit', {}) : t('overview.of', { total: format(limit) });
+  const ofLimit = (text: string | null) =>
+    text === null ? t('overview.noLimit', {}) : t('overview.of', { total: text });
 
   const cpu = live ? (stats?.cpuAbsolute ?? 0) : 0;
   const memory = live ? (stats?.memoryBytes ?? 0) : 0;
   const disk = stats?.diskBytes ?? 0;
-  const cpuLimit = server.limits.cpu > 0 ? server.limits.cpu : null;
-  const memoryLimit = server.limits.memory > 0 ? mbToBytes(server.limits.memory) : null;
-  const diskLimit = server.limits.disk > 0 ? mbToBytes(server.limits.disk) : null;
   const bars = usage === 'bars';
+  const graphs = usage === 'graphs';
   const rate = (samples: number[]) => t('console.rate', { amount: bytesToString(live ? (samples.at(-1) ?? 0) : 0, 1) });
 
   return (
@@ -190,39 +178,31 @@ function UsageCard({ usage, history }: { usage: OverviewUsage; history: Telemetr
       <Stat
         label={t('overview.cpu', {})}
         value={`${cpu.toFixed(1)}%`}
-        detail={ofLimit(cpuLimit, (value) => `${value}%`)}
-        percent={bars ? percentOf(cpu, cpuLimit) : undefined}
-        chart={history && <Spark samples={history.cpu} max={cpuLimit ?? 100} live={live} />}
+        detail={ofLimit(limits.cpu.text)}
+        percent={bars ? percentOf(cpu, limits.cpu.max) : undefined}
+        chart={graphs && <Spark samples={history.cpu} max={limits.cpu.max ?? 100} live={live} />}
       />
       <Stat
         label={t('overview.memory', {})}
         value={bytesToString(memory, 1)}
-        detail={ofLimit(memoryLimit, (value) => bytesToString(value, 0))}
-        percent={bars ? percentOf(memory, memoryLimit) : undefined}
-        chart={history && <Spark samples={history.memory} max={memoryLimit ?? 0} live={live} />}
+        detail={ofLimit(limits.memory.text)}
+        percent={bars ? percentOf(memory, limits.memory.max) : undefined}
+        chart={graphs && <Spark samples={history.memory} max={limits.memory.max ?? 0} live={live} />}
       />
       <Stat
         label={t('overview.disk', {})}
         value={bytesToString(disk, 1)}
-        detail={ofLimit(diskLimit, (value) => bytesToString(value, 0))}
-        percent={bars ? percentOf(disk, diskLimit) : undefined}
+        detail={ofLimit(limits.disk.text)}
+        percent={bars ? percentOf(disk, limits.disk.max) : undefined}
         // the disk is there while the server is stopped, so its line keeps going
-        chart={history && <Spark samples={history.disk} max={diskLimit ?? 0} live />}
+        chart={graphs && <Spark samples={history.disk} max={limits.disk.max ?? 0} live />}
       />
-      {history ? (
-        <Stat
-          label={t('overview.network', {})}
-          value={`↓ ${rate(history.rx)}`}
-          detail={t('overview.sending', { amount: rate(history.tx) })}
-          chart={<Spark samples={history.rx} max={NETWORK_FLOOR} live={live} />}
-        />
-      ) : (
-        <Stat
-          label={t('overview.network', {})}
-          value={`↓ ${bytesToString(live ? (stats?.network.rxBytes ?? 0) : 0, 1)}`}
-          detail={t('overview.sent', { amount: bytesToString(live ? (stats?.network.txBytes ?? 0) : 0, 1) })}
-        />
-      )}
+      <Stat
+        label={t('overview.network', {})}
+        value={`↓ ${rate(history.rx)}`}
+        detail={t('overview.sending', { amount: rate(history.tx) })}
+        chart={graphs && <Spark samples={history.rx} max={NETWORK_FLOOR} live={live} />}
+      />
     </Card>
   );
 }

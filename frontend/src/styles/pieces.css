@@ -10,13 +10,46 @@ html[data-zoron-titles='gradient'] .zoron-greeting-title {
   color: transparent;
 }
 
-/* the sign in pages' links (elements/LoginLinks.tsx): quiet chips above the logo, wrapping on a phone */
+/*
+ * the sign in pages' links (elements/LoginLinks.tsx): quiet chips under the host's logo, as wide as the form. Core's
+ * slot puts them first in its column, so the order moves the logo (core's AppIcon) back above them. Aligned like the
+ * logo: to the start on a phone, where it spans the column, centred under it from sm.
+ */
 html[data-zoron] .zoron-login-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
-  margin-bottom: 20px;
+  order: 1;
+  width: 100%;
+  margin: -8px 0 24px;
+}
+
+html[data-zoron] .zoron-login-links ~ * {
+  order: 2;
+}
+
+html[data-zoron] .zoron-login-links ~ .mt-1.select-none:has(> img) {
+  order: 0;
+}
+
+@media (min-width: 40rem) {
+  html[data-zoron] .zoron-login-links {
+    justify-content: center;
+  }
+}
+
+/* three or more share their rows edge to edge, so a wrap leaves no chip alone under the others */
+html[data-zoron] .zoron-login-links[data-fill] > .zoron-login-link {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+/* core's sign in column sits 8px off a phone's edge; its text gets a real margin */
+@media (max-width: 47.99rem) {
+  html[data-zoron] :has(> :is(.zoron-login-links, .zoron-auth-mark)) {
+    padding-inline: 16px;
+  }
 }
 
 html[data-zoron] .zoron-login-link {
@@ -44,13 +77,13 @@ html[data-zoron] .zoron-login-link > svg {
 
 @media (hover: hover) {
   html[data-zoron] .zoron-login-link:hover {
-    border-color: color-mix(in srgb, var(--zoron-accent) 45%, var(--zoron-hairline));
+    border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--zoron-hairline));
     color: var(--mantine-color-text);
   }
 }
 
 html[data-zoron] .zoron-login-link:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }
 
@@ -68,7 +101,7 @@ html[data-zoron] .zoron-login-link:focus-visible {
 }
 
 /* the editor's preview stage and its option tiles (pages/ThemeEditor.tsx, elements/editor) */
-.zoron-stage {
+html[data-zoron] .zoron-stage {
   background-image: radial-gradient(
     color-mix(in srgb, var(--mantine-color-text) 9%, transparent) 1px,
     transparent 1.5px
@@ -76,16 +109,45 @@ html[data-zoron] .zoron-login-link:focus-visible {
   background-size: 18px 18px;
 }
 
+/* pick mode inside the preview frame (lib/store.ts): the part under the pointer outlined, nothing else reacting */
+html[data-zoron][data-zoron-picking],
+html[data-zoron][data-zoron-picking] * {
+  cursor: crosshair !important;
+}
+
+html[data-zoron] .zoron-pick-box {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  border: 2px solid var(--zoron-accent-ui);
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--zoron-accent) 10%, transparent);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .zoron-tile:hover .zoron-tile-anim-rise {
+  /* once when picked (and when the tab opens on it), then on hover or keyboard focus for as long as it lasts */
+  .zoron-tile[aria-checked='true'] .zoron-tile-anim-rise {
+    animation: zoron-rise 1100ms var(--zoron-ease, ease-out);
+  }
+
+  .zoron-tile[aria-checked='true'] .zoron-tile-anim-fade {
+    animation: zoron-fade 1100ms ease-out;
+  }
+
+  .zoron-tile[aria-checked='true'] .zoron-tile-anim-zoom {
+    animation: zoron-zoom 1100ms var(--zoron-ease, ease-out);
+  }
+
+  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-rise {
     animation: zoron-rise 1100ms var(--zoron-ease, ease-out) infinite;
   }
 
-  .zoron-tile:hover .zoron-tile-anim-fade {
+  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-fade {
     animation: zoron-fade 1100ms ease-out infinite;
   }
 
-  .zoron-tile:hover .zoron-tile-anim-zoom {
+  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-zoom {
     animation: zoron-zoom 1100ms var(--zoron-ease, ease-out) infinite;
   }
 }
@@ -160,11 +222,19 @@ html[data-zoron] .zoron-meter-track {
   background-color: color-mix(in srgb, var(--mantine-color-text) 9%, transparent);
 }
 
+/* the fill spans the track and is scaled from its start (parts.tsx sets the scaleX), so a stats tick moves no layout;
+   the track's clip rounds its start, and a scaled radius would squash, so its end is square. It glides only while
+   motion is on */
 html[data-zoron] .zoron-meter-fill {
   height: 100%;
-  border-radius: inherit;
-  background: var(--zoron-accent);
-  transition: width 600ms var(--zoron-ease);
+  background: var(--zoron-accent-ui);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-zoron]:not([data-zoron-motion='none']) .zoron-meter-fill {
+    transition: transform 600ms var(--zoron-ease);
+  }
 }
 
 html[data-zoron] .zoron-meter[data-level='warn'] .zoron-meter-fill {

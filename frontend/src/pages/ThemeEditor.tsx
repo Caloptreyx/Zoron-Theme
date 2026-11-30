@@ -1,6 +1,10 @@
 import {
+  faAnglesLeft,
+  faAnglesRight,
+  faArrowPointer,
   faArrowRotateLeft,
   faArrowRotateRight,
+  faCheck,
   faCodeCompare,
   faDesktop,
   faDownload,
@@ -8,13 +12,14 @@ import {
   faEllipsisVertical,
   faFont,
   faLayerGroup,
-  faMagnifyingGlass,
   faMobileScreen,
   faMoon,
   faRotateRight,
+  faRightToBracket,
   faServer,
   faSun,
   faSwatchbook,
+  faTableCellsLarge,
   faTableColumns,
   faTabletScreenButton,
   faTerminal,
@@ -27,27 +32,39 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Loader, Select, useComputedColorScheme } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { isAxiosError } from 'axios';
 import { type FC, useEffect, useReducer, useRef, useState } from 'react';
 import { useBeforeUnload, useNavigate } from 'react-router';
 import type { SectionProps } from '../elements/editor/sections/types.ts';
 import saveTheme from '../api/saveTheme.ts';
-import {
-  SECTION_IDS,
-  type SectionId,
-  sectionChanged,
-  sectionSettings,
-  withSection,
-} from '../elements/editor/fields.ts';
+import { SECTION_IDS, type SectionId, sectionChanged, sectionFields } from '../elements/editor/fields.ts';
+import { SaveReview } from '../elements/editor/SaveReview.tsx';
+import { SectionActions } from '../elements/editor/SectionActions.tsx';
 import { BackdropSection } from '../elements/editor/sections/Backdrop.tsx';
 import { ColorsSection } from '../elements/editor/sections/Colors.tsx';
 import { LayoutSection } from '../elements/editor/sections/Layout.tsx';
 import { MotionSection } from '../elements/editor/sections/Motion.tsx';
+import { PagesSection } from '../elements/editor/sections/Pages.tsx';
 import { PresetsSection } from '../elements/editor/sections/Presets.tsx';
 import { ServerSection } from '../elements/editor/sections/Server.tsx';
+import { SignInSection } from '../elements/editor/sections/SignIn.tsx';
 import { SurfacesSection } from '../elements/editor/sections/Surfaces.tsx';
 import { TerminalSection } from '../elements/editor/sections/Terminal.tsx';
 import { TypographySection } from '../elements/editor/sections/Typography.tsx';
+import { SettingsSearch } from '../elements/editor/SettingsSearch.tsx';
+import {
+  ARRANGE_PAGE,
+  type ArrangeTarget,
+  ArrangeStage,
+  PAGE_LABEL,
+  type PreviewPage,
+  readPref,
+  sectionPage,
+  StudioContext,
+  type StudioStage,
+  writePref,
+} from '../elements/editor/Stage.tsx';
 import {
   ActionIcon,
   Button,
@@ -63,7 +80,17 @@ import {
   useToast,
 } from '../lib/core.ts';
 import { useCanSaveTheme } from '../lib/permissions.ts';
-import { loadTheme, type PreviewScheme, READY_MSG, rememberTheme, savedTheme, sendPreview } from '../lib/store.ts';
+import {
+  loadTheme,
+  PICK_END_MSG,
+  PICK_MSG,
+  type PreviewScheme,
+  READY_MSG,
+  rememberTheme,
+  savedTheme,
+  sendPickMode,
+  sendPreview,
+} from '../lib/store.ts';
 import { DEFAULT_THEME, normalizeTheme, SAFE_URL, sameTheme, type ZoronTheme } from '../lib/theme.ts';
 import { useExtTranslations } from '../translations.ts';
 
@@ -75,16 +102,50 @@ const SECTIONS: Record<SectionId, { icon: IconDefinition; Component: FC<SectionP
   colors: { icon: faDroplet, Component: ColorsSection },
   backdrop: { icon: faWater, Component: BackdropSection },
   surfaces: { icon: faLayerGroup, Component: SurfacesSection },
-  layout: { icon: faTableColumns, Component: LayoutSection },
   typography: { icon: faFont, Component: TypographySection },
+  layout: { icon: faTableColumns, Component: LayoutSection },
+  pages: { icon: faTableCellsLarge, Component: PagesSection },
   server: { icon: faServer, Component: ServerSection },
   terminal: { icon: faTerminal, Component: TerminalSection },
+  signin: { icon: faRightToBracket, Component: SignInSection },
   motion: { icon: faWandMagicSparkles, Component: MotionSection },
 };
 
-type Device = 'desktop' | 'tablet' | 'phone';
+const DEVICES = ['desktop', 'tablet', 'phone'] as const;
+type Device = (typeof DEVICES)[number];
 const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 834, phone: 390 };
+const DEVICE_ICON: Record<Device, IconDefinition> = {
+  desktop: faDesktop,
+  tablet: faTabletScreenButton,
+  phone: faMobileScreen,
+};
+/**
+ * The frame's height as a share of its width, at least and at most: as tall as the stage allows, within the
+ * proportions a real screen of the kind has (a 16:9 to 5:4 desktop, a portrait tablet, a phone).
+ */
+const DEVICE_ASPECT: Record<Device, readonly [number, number]> = {
+  desktop: [0.5625, 0.8],
+  tablet: [0.75, 1.432],
+  phone: [1.6, 2.164],
+};
+/** Below this scale a device's text is too small to judge, so with none picked the preview takes a smaller one. */
+const MIN_SCALE = 0.55;
+const ZOOMS = ['fit', 'actual'] as const;
+type Zoom = (typeof ZOOMS)[number];
 const STAGE_PADDING = 28;
+const STAGE_PADDING_NARROW = 12;
+/** The row above the frame (the live panel chip, the scale) and its gap. */
+const STAGE_BAR = 40;
+/** Below this Studio is one column: the settings or the preview, switched at the bottom of the screen. */
+const NARROW = '(max-width: 899.98px)';
+const PAGE_PATH = { servers: '/', account: '/account', admin: '/admin', login: LOGIN_PREVIEW_PATH } as const;
+
+/** The Navigation API (Chromium, Safari 26, Firefox 147): this window's own history entries, never its frames'. */
+interface NavigationHistory {
+  currentEntry: { index: number } | null;
+  entries(): { key: string; url: string | null }[];
+  traverseTo(key: string): unknown;
+}
 const HISTORY = 60;
 
 /** Debounced undo and redo over whole drafts: a burst of edits (a slider drag) is one step. */
@@ -164,11 +225,24 @@ export default function ThemeEditor() {
   const [conflict, setConflict] = useState<ZoronTheme | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [section, setSection] = useState<SectionId>('presets');
-  const [device, setDevice] = useState<Device>('desktop');
+  // the device picked by hand, kept in this browser (on a phone only while Studio is open); else the largest that fits
+  const [devicePick, setDevicePick] = useState<Device | null>(() => readPref('device', DEVICES));
+  const [phoneDevice, setPhoneDevice] = useState<Device | null>(null);
+  const [zoom, setZoom] = useState<Zoom>(() => readPref('zoom', ZOOMS) ?? 'fit');
+  const [settingsHidden, setSettingsHidden] = useState(() => readPref('settings', ['hidden'] as const) !== null);
   // the preview starts in the admin's own scheme; the toggle only ever touches the frame
   const adminScheme = useComputedColorScheme('dark', { getInitialValueInEffect: false });
   const [scheme, setScheme] = useState<PreviewScheme>(adminScheme);
-  const [page, setPage] = useState('/');
+  // a page picked by hand (the picker, a "Show" link) holds in the tab it was picked in; elsewhere a tab shows its own
+  // page (sectionPage()), and a tab without one keeps the page last shown
+  const [pagePick, setPagePick] = useState<{ page: PreviewPage; section: SectionId } | null>(null);
+  const [lastPage, setLastPage] = useState<PreviewPage>('servers');
+  const [arrangeTarget, setArrangeTarget] = useState<ArrangeTarget | null>(null);
+  // pick mode: a click in the frame opens the setting behind what was clicked
+  const [picking, setPicking] = useState(false);
+  // one column (NARROW): the settings or the preview
+  const narrow = useMediaQuery(NARROW, false, { getInitialValueInEffect: false });
+  const [view, setView] = useState<'settings' | 'preview'>('settings');
   const [frameKey, setFrameKey] = useState(0);
   const [serverId, setServerId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -177,14 +251,15 @@ export default function ThemeEditor() {
   const [valid, setValid] = useState(draft);
   // held down on the compare button: the frame shows the saved theme until it is let go
   const [holding, setHolding] = useState(false);
-  const [query, setQuery] = useState('');
-  // a setting picked in the search; a fresh object each time, so picking the same one again scrolls again
-  const [jump, setJump] = useState<{ field: keyof ZoronTheme } | null>(null);
+  // a setting picked in the search (a theme field, or another `data-zoron-setting` mark such as Colours' "brand");
+  // a fresh object each time, so picking the same one again scrolls again
+  const [jump, setJump] = useState<{ field: string } | null>(null);
 
   const frame = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const asideRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const shown = useRef(draft);
   // what the frame shows: the valid draft, or the saved theme while comparing; re-sent when the frame reloads
   const onScreen = useRef(draft);
@@ -198,6 +273,32 @@ export default function ThemeEditor() {
   const canSave = dirty && load === 'ok' && !badUrl && canSaveTheme;
   // a role holding only the Zoron permission reaches the admin area, not necessarily its extensions page
   const closeTo = useAdminCan('extensions.*') ? '/admin/extensions' : '/admin';
+
+  /** Back to the panel page the admin came from (not a sign in page), else to closeTo. */
+  const close = () => {
+    // typed here: the DOM types of the oldest panel this builds against predate the Navigation API
+    const { navigation: nav } = window as unknown as { navigation?: NavigationHistory };
+    const index = nav?.currentEntry?.index ?? 0;
+    const previous = index > 0 ? nav?.entries()[index - 1] : undefined;
+    const from = previous?.url ? new URL(previous.url) : null;
+    if (nav && previous && from?.origin === window.location.origin && !from.pathname.startsWith('/auth'))
+      nav.traverseTo(previous.key);
+    else navigate(closeTo);
+  };
+
+  const showSettings = () => {
+    setSettingsHidden(false);
+    writePref('settings', null);
+  };
+
+  /** Opens setting `field` in tab `target` (pick mode's path; the search's does the same). */
+  const openSetting = (target: SectionId, field: string) => {
+    setSection(target);
+    setJump({ field });
+    setPicking(false);
+    setView('settings');
+    showSettings();
+  };
 
   const blocker = useBlocker(dirty);
   useBeforeUnload((e) => {
@@ -257,16 +358,42 @@ export default function ThemeEditor() {
     return () => clearTimeout(id);
   }, [valid, saved, comparing, scheme]);
 
-  // the frame announces itself once Zoron runs in it (after every navigation inside it)
+  // the frame announces itself once Zoron runs in it (after every load); in pick mode it names the setting clicked
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      if ((event.data as { type?: string } | null)?.type === READY_MSG)
+      const msg = event.data as { type?: string; field?: unknown } | null;
+      if (msg?.type === READY_MSG) {
         sendPreview(frame.current, onScreen.current, scheme);
+        sendPickMode(frame.current, picking);
+      } else if (msg?.type === PICK_MSG && typeof msg.field === 'string') {
+        const field = msg.field;
+        const target = SECTION_IDS.find((id) => sectionFields(id).some((other) => other === field));
+        if (target) openSetting(target, field);
+      } else if (msg?.type === PICK_END_MSG) {
+        setPicking(false);
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [scheme]);
+  }, [scheme, picking]);
+
+  useEffect(() => {
+    sendPickMode(frame.current, picking);
+    if (!picking) return;
+    // Escape here leaves pick mode too (inside the frame, the frame reports it)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPicking(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [picking]);
+
+  // the one column layout's section row keeps the open section in view
+  useEffect(() => {
+    if (narrow)
+      navRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [narrow, section]);
 
   // a setting picked in the search: scrolled into view in its (now open) section and briefly lit, once; a setting in
   // a closed disclosure (the Server page tab's Customize) opens it first
@@ -343,29 +470,115 @@ export default function ThemeEditor() {
       .catch(() => addToast(t('editor.importFailed', {}), 'error'));
 
   const serverPath = serverId ? `/server/${serverId}` : null;
-  const pages = [
-    { value: '/', label: t('preview.servers', {}) },
-    // with the overview on, a server opens on it and its console moves to /terminal (index.ts)
-    ...(serverPath && valid.serverOverview ? [{ value: serverPath, label: t('preview.server', {}) }] : []),
-    ...(serverPath
-      ? [{ value: valid.serverOverview ? `${serverPath}/terminal` : serverPath, label: t('preview.console', {}) }]
-      : []),
-    { value: '/account', label: t('preview.account', {}) },
-    { value: '/admin', label: t('preview.admin', {}) },
-    { value: LOGIN_PREVIEW_PATH, label: t('preview.login', {}) },
+  // with the overview on, a server opens on it and its console moves to /terminal (index.ts)
+  const pageList: PreviewPage[] = [
+    'servers',
+    ...(serverPath && valid.serverOverview ? (['server'] as const) : []),
+    ...(serverPath ? (['console'] as const) : []),
+    'account',
+    'admin',
+    'login',
   ];
+  /** `wanted` as the preview can show it (a server's own page is its console while the overview is off), or null. */
+  const usable = (wanted: PreviewPage | null) => {
+    const shown = wanted === 'server' && !valid.serverOverview ? 'console' : wanted;
+    return shown && pageList.includes(shown) ? shown : null;
+  };
+  // Arrange mode draws a canvas on the stage, while the Server page tab is open and the page it edits is on
+  const arranging =
+    !narrow &&
+    section === 'server' &&
+    arrangeTarget &&
+    (arrangeTarget === 'console' ? valid.consolePage : valid.serverOverview)
+      ? arrangeTarget
+      : null;
+  const page =
+    usable(arranging && ARRANGE_PAGE[arranging]) ??
+    usable(pagePick?.section === section ? pagePick.page : null) ??
+    usable(sectionPage(section, valid)) ??
+    usable(lastPage) ??
+    'servers';
+  // what the next tab without a page of its own keeps showing
+  if (page !== lastPage) setLastPage(page);
+  const path =
+    page === 'server'
+      ? serverPath
+      : page === 'console'
+        ? valid.serverOverview
+          ? `${serverPath}/terminal`
+          : serverPath
+        : PAGE_PATH[page];
 
-  const searchData = SECTION_IDS.map((id) => ({
-    group: t(`section.${id}`, {}),
-    items: sectionSettings(id).map(([field, label]) => ({ value: field, label: t(label, {}) })),
-  }));
+  const showPage = (target: PreviewPage) => {
+    setPagePick({ page: target, section });
+    setArrangeTarget(null);
+    if (narrow) setView('preview');
+  };
+
+  const studio: StudioStage = {
+    page,
+    pages: pageList,
+    show: showPage,
+    arranging,
+    // a phone has no stage beside the settings: the canvas in the tab is scrolled to instead
+    arrange: (target) => {
+      if (narrow) openSetting('server', target === 'console' ? 'consoleBar' : 'overviewGrid');
+      else setArrangeTarget(arranging === target ? null : target);
+    },
+  };
+
   const changed = SECTION_IDS.filter((id) => sectionChanged(id, valid, saved));
 
-  const available = Math.max(320, stage.width - STAGE_PADDING * 2);
+  const pad = narrow ? STAGE_PADDING_NARROW : STAGE_PADDING;
+  const available = Math.max(280, stage.width - pad * 2);
   // the desktop preview is at least 1280px wide (the panel's sidebar layout), scaled down on a narrower stage
-  const logicalWidth = device === 'desktop' ? Math.max(available, DEVICE_WIDTH.desktop) : DEVICE_WIDTH[device];
-  const scale = Math.min(1, available / logicalWidth);
-  const logicalHeight = Math.max(320, stage.height - STAGE_PADDING * 2) / scale;
+  const widthOf = (of: Device) => (of === 'desktop' ? Math.max(available, DEVICE_WIDTH.desktop) : DEVICE_WIDTH[of]);
+  const fitScale = (of: Device) => Math.min(1, available / widthOf(of));
+  // none picked: the largest device still drawn big enough to read (the desktop until the stage is measured)
+  const autoDevice: Device =
+    stage.width === 0 || fitScale('desktop') >= MIN_SCALE
+      ? 'desktop'
+      : fitScale('tablet') >= MIN_SCALE
+        ? 'tablet'
+        : 'phone';
+  const device = (narrow ? phoneDevice : devicePick) ?? autoDevice;
+  const logicalWidth = widthOf(device);
+  // 100% shows the page at its real size, the stage scrolling around it; a phone always fits
+  const scale = zoom === 'actual' && !narrow ? 1 : fitScale(device);
+  const [shortest, tallest] = DEVICE_ASPECT[device];
+  const logicalHeight = Math.round(
+    Math.min(
+      logicalWidth * tallest,
+      Math.max(logicalWidth * shortest, Math.max(320, stage.height - pad * 2 - STAGE_BAR) / scale),
+    ),
+  );
+  const settingsShown = narrow ? view === 'settings' : !settingsHidden;
+  const stageShown = !narrow || view === 'preview';
+
+  const chooseDevice = (next: Device) => {
+    if (narrow) {
+      setPhoneDevice(next);
+      return;
+    }
+    setDevicePick(next);
+    writePref('device', next);
+  };
+  const chooseZoom = (next: Zoom) => {
+    setZoom(next);
+    writePref('zoom', next === 'fit' ? null : next);
+  };
+  const hideSettings = () => {
+    setSettingsHidden(true);
+    writePref('settings', 'hidden');
+  };
+  const togglePick = () => {
+    if (!picking) setView('preview');
+    setPicking(!picking);
+  };
+  // the icon shows the preview's scheme now; the label names what a press does
+  const schemeLabel = scheme === 'dark' ? t('preview.toLight', {}) : t('preview.toDark', {});
+  const schemeIcon = scheme === 'dark' ? faMoon : faSun;
+  const flipScheme = () => setScheme(scheme === 'dark' ? 'light' : 'dark');
 
   const saveBlocked = !canSaveTheme
     ? t('editor.noPermission', {})
@@ -379,279 +592,463 @@ export default function ThemeEditor() {
 
   const iconButton = (label: string, icon: IconDefinition, onClick: () => void, disabled = false) => (
     <Tooltip label={label}>
-      <ActionIcon variant='subtle' color='gray' size='lg' aria-label={label} disabled={disabled} onClick={onClick}>
+      <ActionIcon
+        variant='subtle'
+        color='gray'
+        size={narrow ? 'xl' : 'lg'}
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+      >
         <FontAwesomeIcon icon={icon} />
       </ActionIcon>
     </Tooltip>
   );
 
+  const checkMark = (on: boolean) => (on ? <FontAwesomeIcon icon={faCheck} className='text-xs' /> : null);
+
+  // the title and the save state; a grid column of its own on a wide screen, so the controls beside never move
+  const status = (
+    <div className='flex min-w-0 flex-col leading-tight'>
+      <span className='truncate text-sm font-semibold'>{t('editor.title', {})}</span>
+      <span className='flex min-w-0 items-center gap-1.5 text-xs text-(--mantine-color-dimmed)'>
+        <span
+          aria-hidden
+          className={`size-1.5 shrink-0 rounded-full ${dirty ? 'bg-(--mantine-color-yellow-filled)' : 'bg-(--mantine-color-green-filled)'}`}
+        />
+        <span aria-live='polite' className='truncate'>
+          {dirty ? t('editor.unsaved', {}) : t('editor.upToDate', {})}
+        </span>
+      </span>
+    </div>
+  );
+
+  const saveButton = (
+    <SaveReview
+      valid={valid}
+      saved={saved}
+      disabled={!canSave}
+      saving={saving}
+      hint={saveBlocked ?? 'Ctrl / ⌘ + S'}
+      onSave={doSave}
+    />
+  );
+
+  const compareButton = (
+    <Tooltip label={t('editor.compare', {})}>
+      <ActionIcon
+        variant={comparing ? 'light' : 'subtle'}
+        color='gray'
+        size='lg'
+        className='touch-none'
+        aria-label={t('editor.compare', {})}
+        aria-pressed={comparing}
+        disabled={!dirty}
+        onPointerDown={(e) => {
+          if (e.button === 0) setHolding(true);
+        }}
+        onPointerUp={() => setHolding(false)}
+        onPointerLeave={() => setHolding(false)}
+        onPointerCancel={() => setHolding(false)}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+            e.preventDefault();
+            setHolding(true);
+          }
+        }}
+        onKeyUp={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') setHolding(false);
+        }}
+        onBlur={() => setHolding(false)}
+      >
+        <FontAwesomeIcon icon={faCodeCompare} />
+      </ActionIcon>
+    </Tooltip>
+  );
+
+  // on a wide screen: reload and the theme file actions; in one column the preview's controls and undo too
+  const moreMenu = (
+    <Menu position='bottom-end' zIndex={400}>
+      <Menu.Target>
+        <ActionIcon variant='subtle' color='gray' size={narrow ? 'xl' : 'lg'} aria-label={t('editor.more', {})}>
+          <FontAwesomeIcon icon={faEllipsisVertical} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown className='max-h-[calc(100dvh-5rem)] overflow-y-auto'>
+        {narrow && (
+          <>
+            <Menu.Item
+              leftSection={<FontAwesomeIcon icon={faArrowRotateLeft} />}
+              disabled={!history.canUndo}
+              onClick={history.undo}
+            >
+              {t('editor.undo', {})}
+            </Menu.Item>
+            <Menu.Item
+              leftSection={<FontAwesomeIcon icon={faArrowRotateRight} />}
+              disabled={!history.canRedo}
+              onClick={history.redo}
+            >
+              {t('editor.redo', {})}
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Label>{t('preview.page', {})}</Menu.Label>
+            {pageList.map((option) => (
+              <Menu.Item key={option} rightSection={checkMark(option === page)} onClick={() => showPage(option)}>
+                {t(PAGE_LABEL[option], {})}
+              </Menu.Item>
+            ))}
+            <Menu.Divider />
+            <Menu.Label>{t('preview.device', {})}</Menu.Label>
+            {DEVICES.map((option) => (
+              <Menu.Item
+                key={option}
+                leftSection={<FontAwesomeIcon icon={DEVICE_ICON[option]} />}
+                rightSection={checkMark(option === device)}
+                onClick={() => chooseDevice(option)}
+              >
+                {t(`preview.${option}`, {})}
+              </Menu.Item>
+            ))}
+            <Menu.Divider />
+            <Menu.Item leftSection={<FontAwesomeIcon icon={schemeIcon} />} onClick={flipScheme}>
+              {schemeLabel}
+            </Menu.Item>
+            <Menu.Item
+              leftSection={<FontAwesomeIcon icon={faCodeCompare} />}
+              disabled={!dirty}
+              onClick={() => {
+                setHolding(!comparing);
+                setView('preview');
+              }}
+            >
+              {comparing ? t('preview.compareOff', {}) : t('preview.compareOn', {})}
+            </Menu.Item>
+            <Menu.Item leftSection={<FontAwesomeIcon icon={faArrowPointer} />} onClick={togglePick}>
+              {picking ? t('preview.pickStop', {}) : t('preview.pick', {})}
+            </Menu.Item>
+          </>
+        )}
+        <Menu.Item leftSection={<FontAwesomeIcon icon={faRotateRight} />} onClick={() => setFrameKey((k) => k + 1)}>
+          {t('preview.reload', {})}
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item leftSection={<FontAwesomeIcon icon={faUpload} />} onClick={() => importRef.current?.click()}>
+          {t('editor.import', {})}
+        </Menu.Item>
+        <Menu.Item leftSection={<FontAwesomeIcon icon={faDownload} />} onClick={doExport}>
+          {t('editor.export', {})}
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item
+          leftSection={<FontAwesomeIcon icon={faArrowRotateLeft} />}
+          disabled={!dirty}
+          onClick={() => setDraft(saved)}
+        >
+          {t('editor.discard', {})}
+        </Menu.Item>
+        <Menu.Item
+          color='red'
+          leftSection={<FontAwesomeIcon icon={faTrashArrowUp} />}
+          onClick={() => setConfirmReset(true)}
+        >
+          {t('editor.reset', {})}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+  );
+
+  const frameWidth = logicalWidth * scale;
+
   return (
     <div className='zoron-editor fixed inset-0 z-[120] flex flex-col bg-(--mantine-color-body) text-(--mantine-color-text)'>
-      <header className='flex h-14 shrink-0 items-center gap-3 border-b border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-3'>
-        {iconButton(t('editor.close', {}), faXmark, () => navigate(closeTo))}
-        <div className='flex min-w-0 items-center gap-2.5'>
-          <div
-            aria-hidden
-            className='grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold text-(--zoron-accent-ink) shadow-[0_6px_18px_-8px_var(--zoron-glow-color)]'
-            style={{ background: 'var(--zoron-gradient)' }}
-          >
-            Z
-          </div>
-          <div className='hidden min-w-0 flex-col leading-tight sm:flex'>
-            <span className='truncate text-sm font-semibold'>{t('editor.title', {})}</span>
-            <span className='flex items-center gap-1.5 text-xs text-(--mantine-color-dimmed)'>
-              <span
-                className={`size-1.5 rounded-full ${dirty ? 'bg-(--mantine-color-yellow-filled)' : 'bg-(--mantine-color-green-filled)'}`}
-              />
-              {dirty ? t('editor.unsaved', {}) : t('editor.upToDate', {})}
-            </span>
-          </div>
-        </div>
-
-        <div className='mx-auto flex min-w-0 items-center gap-2'>
-          <Select
-            size='xs'
-            w={150}
-            allowDeselect={false}
-            aria-label={t('preview.page', {})}
-            data={pages}
-            value={pages.some((p) => p.value === page) ? page : null}
-            onChange={(value) => value && setPage(value)}
-            comboboxProps={{ zIndex: 400 }}
-          />
-          <SegmentedControl
-            size='xs'
-            value={device}
-            onChange={(value) => setDevice(value as Device)}
-            data={(
-              [
-                ['desktop', faDesktop],
-                ['tablet', faTabletScreenButton],
-                ['phone', faMobileScreen],
-              ] as const
-            ).map(([value, icon]) => ({
-              value,
-              label: (
-                <Tooltip label={t(`preview.${value}`, {})}>
-                  <span className='flex items-center px-0.5' aria-label={t(`preview.${value}`, {})}>
-                    <FontAwesomeIcon icon={icon} />
-                  </span>
-                </Tooltip>
-              ),
-            }))}
-          />
-          {iconButton(
-            scheme === 'dark' ? t('preview.light', {}) : t('preview.dark', {}),
-            scheme === 'dark' ? faSun : faMoon,
-            () => setScheme(scheme === 'dark' ? 'light' : 'dark'),
-          )}
-          {iconButton(t('preview.reload', {}), faRotateRight, () => setFrameKey((k) => k + 1))}
-          <Tooltip label={t('editor.compare', {})}>
-            <ActionIcon
-              variant={comparing ? 'light' : 'subtle'}
-              color='gray'
-              size='lg'
-              className='touch-none'
-              aria-label={t('editor.compare', {})}
-              aria-pressed={comparing}
-              disabled={!dirty}
-              onPointerDown={(e) => {
-                if (e.button === 0) setHolding(true);
-              }}
-              onPointerUp={() => setHolding(false)}
-              onPointerLeave={() => setHolding(false)}
-              onPointerCancel={() => setHolding(false)}
-              onContextMenu={(e) => e.preventDefault()}
-              onKeyDown={(e) => {
-                if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-                  e.preventDefault();
-                  setHolding(true);
-                }
-              }}
-              onKeyUp={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') setHolding(false);
-              }}
-              onBlur={() => setHolding(false)}
-            >
-              <FontAwesomeIcon icon={faCodeCompare} />
-            </ActionIcon>
-          </Tooltip>
-        </div>
-
-        <div className='flex items-center gap-1'>
-          {iconButton(t('editor.undo', {}), faArrowRotateLeft, history.undo, !history.canUndo)}
-          {iconButton(t('editor.redo', {}), faArrowRotateRight, history.redo, !history.canRedo)}
-          <Menu position='bottom-end' zIndex={400}>
-            <Menu.Target>
-              <ActionIcon variant='subtle' color='gray' size='lg' aria-label={t('editor.more', {})}>
-                <FontAwesomeIcon icon={faEllipsisVertical} />
+      {narrow ? (
+        <header className='flex h-14 shrink-0 items-center gap-1.5 border-b border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-2'>
+          {iconButton(t('editor.close', {}), faXmark, close)}
+          <div className='min-w-0 flex-1'>{status}</div>
+          {saveButton}
+          {moreMenu}
+        </header>
+      ) : (
+        <header className='grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-3'>
+          <div className='flex min-w-0 items-center gap-2'>
+            {iconButton(t('editor.close', {}), faXmark, close)}
+            <Tooltip label={settingsHidden ? t('preview.showSettings', {}) : t('preview.hideSettings', {})}>
+              <ActionIcon
+                variant={settingsHidden ? 'light' : 'subtle'}
+                color='gray'
+                size='lg'
+                aria-label={t('preview.hideSettings', {})}
+                aria-pressed={settingsHidden}
+                onClick={settingsHidden ? showSettings : hideSettings}
+              >
+                <FontAwesomeIcon icon={settingsHidden ? faAnglesRight : faAnglesLeft} />
               </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item leftSection={<FontAwesomeIcon icon={faUpload} />} onClick={() => importRef.current?.click()}>
-                {t('editor.import', {})}
-              </Menu.Item>
-              <Menu.Item leftSection={<FontAwesomeIcon icon={faDownload} />} onClick={doExport}>
-                {t('editor.export', {})}
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Item
-                leftSection={<FontAwesomeIcon icon={faArrowRotateLeft} />}
-                disabled={!dirty}
-                onClick={() => setDraft(saved)}
-              >
-                {t('editor.discard', {})}
-              </Menu.Item>
-              <Menu.Item
-                color='red'
-                leftSection={<FontAwesomeIcon icon={faTrashArrowUp} />}
-                onClick={() => setConfirmReset(true)}
-              >
-                {t('editor.reset', {})}
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-          <input
-            ref={importRef}
-            type='file'
-            accept='application/json,.json'
-            className='hidden'
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = '';
-              if (file) void doImport(file);
-            }}
-          />
-          <Tooltip label={saveBlocked ?? 'Ctrl / ⌘ + S'}>
-            <Button className='ml-1' disabled={!canSave} loading={saving} onClick={doSave}>
-              {t('editor.save', {})}
-            </Button>
-          </Tooltip>
-        </div>
-      </header>
+            </Tooltip>
+            <div
+              aria-hidden
+              className='ml-1 grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold text-(--zoron-accent-ink) shadow-[0_6px_18px_-8px_var(--zoron-glow-color)] max-[1100px]:hidden'
+              style={{ background: 'var(--zoron-gradient)' }}
+            >
+              Z
+            </div>
+            {status}
+          </div>
 
-      <div className='flex min-h-0 flex-1'>
-        <nav className='flex w-[76px] shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-(--mantine-color-default-border) bg-(--zoron-card-solid) p-2'>
-          {SECTION_IDS.map((id) => {
-            const active = id === section;
-            return (
-              <button
-                key={id}
-                type='button'
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setSection(id)}
-                className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-xl px-1 py-2 text-[0.6875rem] font-medium transition-colors duration-200 ${
-                  active
-                    ? 'bg-(--mantine-color-blue-light) text-(--mantine-color-blue-light-color)'
-                    : 'text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
-                }`}
-              >
-                <FontAwesomeIcon icon={SECTIONS[id].icon} className='text-base' />
-                {t(`section.${id}`, {})}
-                {changed.includes(id) && (
-                  <>
-                    <span
-                      aria-hidden
-                      className='absolute top-1.5 right-2 size-1.5 rounded-full bg-(--mantine-color-yellow-filled)'
-                    />
-                    <span className='sr-only'>{t('editor.changed', {})}</span>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <aside className='flex w-[360px] shrink-0 flex-col border-r border-(--mantine-color-default-border) bg-(--zoron-card-solid)'>
-          <div className='border-b border-(--mantine-color-default-border) px-5 py-4'>
+          <div className='flex items-center gap-2'>
             <Select
               size='xs'
-              mb='md'
-              searchable
-              aria-label={t('editor.search', {})}
-              placeholder={t('editor.search', {})}
-              leftSection={<FontAwesomeIcon icon={faMagnifyingGlass} className='text-xs' />}
-              // a search field, not a picker: no chevron
-              rightSection={null}
-              nothingFoundMessage={t('editor.searchEmpty', {})}
-              data={searchData}
-              value={null}
-              searchValue={query}
-              onSearchChange={setQuery}
-              onChange={(value) => {
-                const field = value as keyof ZoronTheme | null;
-                const target = field && SECTION_IDS.find((id) => sectionSettings(id).some(([f]) => f === field));
-                if (field && target) {
-                  setSection(target);
-                  setJump({ field });
-                }
-                setQuery('');
-              }}
-              maxDropdownHeight={320}
+              w={136}
+              allowDeselect={false}
+              aria-label={t('preview.page', {})}
+              data={pageList.map((option) => ({ value: option, label: t(PAGE_LABEL[option], {}) }))}
+              value={page}
+              onChange={(value) => value && showPage(value as PreviewPage)}
               comboboxProps={{ zIndex: 400 }}
             />
-            <div className='flex items-start justify-between gap-3'>
-              <div className='min-w-0'>
-                <h2 className='text-lg font-semibold tracking-tight'>{t(`section.${section}`, {})}</h2>
-                <p className='mt-0.5 text-xs text-(--mantine-color-dimmed)'>{t(`section.${section}Hint`, {})}</p>
-              </div>
-              {/* presets are the admins' own saves, not settings with a default */}
-              {section !== 'presets' && (
-                <Tooltip label={t('editor.resetSectionHint', {})}>
-                  <Button
-                    size='compact-xs'
-                    variant='subtle'
-                    color='gray'
-                    className='mt-1 shrink-0'
-                    leftSection={<FontAwesomeIcon icon={faArrowRotateLeft} />}
-                    disabled={!sectionChanged(section, valid, DEFAULT_THEME)}
-                    onClick={() => setDraft((d) => withSection(d, section, DEFAULT_THEME))}
+            <SegmentedControl
+              size='xs'
+              value={device}
+              onChange={(value) => chooseDevice(value as Device)}
+              data={DEVICES.map((value) => ({
+                value,
+                label: (
+                  <Tooltip label={t(`preview.${value}`, {})}>
+                    <span className='flex items-center px-0.5' aria-label={t(`preview.${value}`, {})}>
+                      <FontAwesomeIcon icon={DEVICE_ICON[value]} />
+                    </span>
+                  </Tooltip>
+                ),
+              }))}
+            />
+            <SegmentedControl
+              size='xs'
+              aria-label={t('preview.zoom', {})}
+              value={zoom}
+              onChange={(value) => chooseZoom(value as Zoom)}
+              data={[
+                { value: 'fit', label: t('preview.zoomFit', {}) },
+                { value: 'actual', label: t('preview.zoomActual', {}) },
+              ]}
+            />
+            {iconButton(schemeLabel, schemeIcon, flipScheme)}
+            {compareButton}
+            <Tooltip label={picking ? t('preview.pickStop', {}) : t('preview.pick', {})}>
+              <ActionIcon
+                variant={picking ? 'light' : 'subtle'}
+                color='gray'
+                size='lg'
+                aria-label={t('preview.pick', {})}
+                aria-pressed={picking}
+                onClick={togglePick}
+              >
+                <FontAwesomeIcon icon={faArrowPointer} />
+              </ActionIcon>
+            </Tooltip>
+          </div>
+
+          <div className='flex items-center justify-end gap-1'>
+            {iconButton(t('editor.undo', {}), faArrowRotateLeft, history.undo, !history.canUndo)}
+            {iconButton(t('editor.redo', {}), faArrowRotateRight, history.redo, !history.canRedo)}
+            {moreMenu}
+            {saveButton}
+          </div>
+        </header>
+      )}
+      <input
+        ref={importRef}
+        type='file'
+        accept='application/json,.json'
+        className='hidden'
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (file) void doImport(file);
+        }}
+      />
+
+      <StudioContext.Provider value={studio}>
+        <div className={`flex min-h-0 flex-1 ${narrow ? 'flex-col' : ''}`}>
+          {(!narrow || view === 'settings') && (
+            <nav
+              ref={navRef}
+              className={
+                narrow
+                  ? 'flex shrink-0 gap-1.5 overflow-x-auto overscroll-x-contain border-b border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-3 py-2 [scrollbar-width:none]'
+                  : 'flex w-[76px] shrink-0 flex-col items-stretch gap-1 overflow-y-auto border-r border-(--mantine-color-default-border) bg-(--zoron-card-solid) p-2'
+              }
+            >
+              {SECTION_IDS.map((id) => {
+                const active = id === section;
+                return (
+                  <button
+                    key={id}
+                    type='button'
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      setSection(id);
+                      if (settingsHidden) showSettings();
+                    }}
+                    className={`relative flex shrink-0 cursor-pointer items-center font-medium transition-colors duration-200 ${
+                      narrow
+                        ? 'gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap pointer-coarse:min-h-11'
+                        : 'flex-col gap-1 rounded-xl px-0.5 py-2'
+                    } ${
+                      active
+                        ? 'bg-(--mantine-color-blue-light) text-(--mantine-color-blue-light-color)'
+                        : 'text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
+                    }`}
                   >
-                    {t('editor.resetSection', {})}
-                  </Button>
-                </Tooltip>
-              )}
-            </div>
-            {saveBlocked && load !== 'pending' && (
-              <div className='mt-2 flex flex-col items-start gap-1.5 text-xs text-(--mantine-color-yellow-text)'>
-                {saveBlocked}
-                {load === 'failed' && (
-                  <Button size='compact-xs' variant='default' onClick={() => fetchTheme(false)}>
-                    {t('editor.retry', {})}
-                  </Button>
+                    <FontAwesomeIcon icon={SECTIONS[id].icon} className={narrow ? 'text-xs' : 'text-base'} />
+                    {/* core's unlayered `button { font-size: inherit }` beats a utility on the button itself */}
+                    <span
+                      className={
+                        narrow
+                          ? 'text-[0.8125rem]'
+                          : 'block w-full text-center text-[0.6875rem] leading-tight text-balance break-words'
+                      }
+                    >
+                      {t(`section.${id}`, {})}
+                    </span>
+                    {changed.includes(id) && (
+                      <>
+                        <span
+                          aria-hidden
+                          className={`absolute size-1.5 rounded-full bg-(--mantine-color-yellow-filled) ${
+                            narrow ? 'top-1 right-1.5' : 'top-1.5 right-2'
+                          }`}
+                        />
+                        <span className='sr-only'>{t('editor.changed', {})}</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
+          <aside
+            className={`min-h-0 shrink-0 flex-col bg-(--zoron-card-solid) ${settingsShown ? 'flex' : 'hidden'} ${
+              narrow ? 'w-full flex-1' : 'w-[360px] border-r border-(--mantine-color-default-border)'
+            }`}
+          >
+            <div className='border-b border-(--mantine-color-default-border) px-5 py-4'>
+              <SettingsSearch
+                onPick={(target, field) => {
+                  setSection(target);
+                  setJump({ field });
+                }}
+              />
+              <div className='flex items-start justify-between gap-3'>
+                <div className='min-w-0'>
+                  <h2 className='text-lg font-semibold tracking-tight'>{t(`section.${section}`, {})}</h2>
+                  <p className='mt-0.5 text-xs text-(--mantine-color-dimmed)'>{t(`section.${section}Hint`, {})}</p>
+                </div>
+                {/* presets are the admins' own saves, not settings with a default */}
+                {section !== 'presets' && (
+                  <SectionActions section={section} valid={valid} saved={saved} setDraft={setDraft} />
                 )}
               </div>
-            )}
-          </div>
-          <div ref={asideRef} key={section} className='zoron-pop min-h-0 flex-1 overflow-y-auto px-5 py-5'>
-            <SectionComponent draft={draft} valid={valid} set={set} />
-          </div>
-        </aside>
+              {saveBlocked && load !== 'pending' && (
+                <div className='mt-2 flex flex-col items-start gap-1.5 text-xs text-(--mantine-color-yellow-text)'>
+                  {saveBlocked}
+                  {load === 'failed' && (
+                    <Button size='compact-xs' variant='default' onClick={() => fetchTheme(false)}>
+                      {t('editor.retry', {})}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div ref={asideRef} key={section} className='zoron-pop min-h-0 flex-1 overflow-y-auto px-5 py-5'>
+              <SectionComponent draft={draft} valid={valid} set={set} />
+            </div>
+          </aside>
 
-        <main
-          ref={stageRef}
-          className='zoron-stage relative flex min-w-0 flex-1 items-start justify-center overflow-hidden'
-        >
-          <div
-            className='relative mt-7 shrink-0 overflow-hidden rounded-2xl border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] transition-[width] duration-300'
-            style={{ width: logicalWidth * scale, height: logicalHeight * scale }}
+          <main
+            ref={stageRef}
+            className={`zoron-stage relative min-h-0 min-w-0 flex-1 overflow-auto ${stageShown ? 'block' : 'hidden'}`}
           >
-            {load === 'pending' && (
-              <div className='absolute inset-0 z-10 grid place-items-center bg-(--mantine-color-body)'>
-                <Loader size='sm' />
+            {/* as wide as the stage, or as the frame at 100%, so the stage scrolls to every edge of it */}
+            <div className='flex w-max min-w-full flex-col items-center gap-3' style={{ padding: pad }}>
+              {arranging && (
+                <div style={{ width: Math.min(available, 1152) }}>
+                  <ArrangeStage
+                    target={arranging}
+                    valid={valid}
+                    set={set}
+                    onTarget={setArrangeTarget}
+                    onDone={() => setArrangeTarget(null)}
+                  />
+                </div>
+              )}
+              <div className='flex min-h-7 flex-wrap items-center justify-between gap-2' style={{ width: frameWidth }}>
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                  <Tooltip label={t('preview.liveHint', {})} multiline w={260}>
+                    <span className='inline-flex items-center gap-1.5 rounded-full border border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-2.5 py-0.5 text-xs font-medium'>
+                      <span aria-hidden className='size-1.5 rounded-full bg-(--mantine-color-red-filled)' />
+                      {t('preview.live', {})}
+                      <span className='sr-only'>{t('preview.liveHint', {})}</span>
+                    </span>
+                  </Tooltip>
+                  {comparing && (
+                    <span className='rounded-full bg-(--mantine-color-default) px-2.5 py-0.5 text-xs text-(--mantine-color-dimmed)'>
+                      {t('preview.comparing', {})}
+                    </span>
+                  )}
+                  {picking && (
+                    <span
+                      role='status'
+                      className='rounded-full border border-(--zoron-accent-ui) px-2.5 py-0.5 text-xs text-(--mantine-color-text)'
+                    >
+                      {t('preview.pickHint', {})}
+                    </span>
+                  )}
+                </div>
+                <span className='text-xs tabular-nums text-(--mantine-color-dimmed)'>
+                  {t('preview.scale', { percent: `${Math.round(scale * 100)}` })}
+                </span>
               </div>
-            )}
-            <iframe
-              key={frameKey}
-              ref={frame}
-              title={t('preview.page', {})}
-              src={page}
-              className='origin-top-left border-0'
-              style={{ width: logicalWidth, height: logicalHeight, transform: `scale(${scale})` }}
-            />
-          </div>
-        </main>
-      </div>
+              <div
+                className='relative shrink-0 overflow-hidden rounded-2xl border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] transition-[width] duration-300 motion-reduce:transition-none'
+                style={{ width: frameWidth, height: logicalHeight * scale }}
+              >
+                {load === 'pending' && (
+                  <div className='absolute inset-0 z-10 grid place-items-center bg-(--mantine-color-body)'>
+                    <Loader size='sm' />
+                  </div>
+                )}
+                {/* a new frame per page: changing a frame's src would add an entry to the browser's history */}
+                <iframe
+                  key={`${frameKey}:${path}`}
+                  ref={frame}
+                  title={t('preview.page', {})}
+                  src={path ?? '/'}
+                  className='origin-top-left border-0'
+                  style={{ width: logicalWidth, height: logicalHeight, transform: `scale(${scale})` }}
+                />
+              </div>
+            </div>
+          </main>
+        </div>
+      </StudioContext.Provider>
+
+      {narrow && (
+        <div className='shrink-0 border-t border-(--mantine-color-default-border) bg-(--zoron-card-solid) px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'>
+          <SegmentedControl
+            fullWidth
+            size='md'
+            aria-label={t('preview.view', {})}
+            value={view}
+            onChange={(value) => setView(value as 'settings' | 'preview')}
+            data={[
+              { value: 'settings', label: t('preview.settings', {}) },
+              { value: 'preview', label: t('preview.preview', {}) },
+            ]}
+          />
+        </div>
+      )}
 
       <ConfirmationModal
         opened={confirmReset}

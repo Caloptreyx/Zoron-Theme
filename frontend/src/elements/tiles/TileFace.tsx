@@ -105,13 +105,18 @@ export function TileGlyph({ tile, letters = 2 }: { tile: Tile; letters?: number 
   return <>{[...tile.initials].slice(0, letters).join('')}</>;
 }
 
+/** A tile's fill and the colour its glyph reads in on it (`--zoron-tile-ink`), for every element drawn as a tile. */
+export function tileStyle(tile: Tile): CSSProperties {
+  return { background: tile.background, '--zoron-tile-ink': tile.ink } as CSSProperties;
+}
+
 /** A tile on its own (the overview, the console, the editor's preview), `size` pixels square, for sighted users only. */
 export function TileSquare({ tile, size, className = '' }: { tile: Tile; size: number; className?: string }) {
   return (
     <span
       className={`zoron-server-tile ${className}`}
       aria-hidden
-      style={{ background: tile.background, '--zoron-tile-size': `${size}px` } as CSSProperties}
+      style={{ ...tileStyle(tile), '--zoron-tile-size': `${size}px` } as CSSProperties}
     >
       <TileGlyph tile={tile} />
     </span>

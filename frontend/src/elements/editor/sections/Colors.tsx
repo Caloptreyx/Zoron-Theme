@@ -1,7 +1,12 @@
-import { faArrowRightArrowLeft, faCircleCheck, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
+import {
+  faArrowRightArrowLeft,
+  faArrowUpRightFromSquare,
+  faCircleCheck,
+  faTriangleExclamation,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { SectionProps } from './types.ts';
-import { ActionIcon, Tooltip } from '../../../lib/core.ts';
+import { ActionIcon, Tooltip, useAdminCan, useGlobalStore } from '../../../lib/core.ts';
 import { type ContrastIssue, contrastIssues, lightBase } from '../../../lib/theme.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { ColorField, Group } from '../controls.tsx';
@@ -12,6 +17,43 @@ const PAIR_LABEL = {
   accentInk: 'colors.pairAccentInk',
   lightText: 'colors.pairLightText',
 } as const satisfies Record<ContrastIssue['pair'], string>;
+
+/**
+ * The panel's name and icon, which the rail, the sign-in page and the favicon show: core's Admin → Settings
+ * (Application tab) owns them, so Studio shows them read-only and links there in a new tab, keeping the draft.
+ */
+function BrandIdentity() {
+  const { t } = useExtTranslations();
+  const app = useGlobalStore((state) => state.settings.app);
+  // core's settings route asks for any settings permission
+  const canOpen = useAdminCan('settings.*');
+  return (
+    <div
+      className='flex items-center gap-3 rounded-xl border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-2.5'
+      data-zoron-setting='brand'
+    >
+      <img src={app.icon} alt='' className='size-8 shrink-0 rounded-md object-contain' />
+      <div className='flex min-w-0 flex-col gap-0.5'>
+        <span className='truncate text-sm'>
+          {t('colors.identity', {})} <span className='text-(--mantine-color-dimmed)'>· {app.name}</span>
+        </span>
+        {canOpen ? (
+          <a
+            href='/admin/settings'
+            target='_blank'
+            rel='noopener'
+            className='inline-flex w-fit items-center gap-1 text-xs text-(--zoron-accent-ui) hover:underline'
+          >
+            {t('colors.identityLink', {})}
+            <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='text-[0.625rem]' />
+          </a>
+        ) : (
+          <span className='text-xs text-(--mantine-color-dimmed)'>{t('colors.identityElsewhere', {})}</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function ColorsSection({ draft, valid, set }: SectionProps) {
   const { t } = useExtTranslations();
@@ -63,6 +105,7 @@ export function ColorsSection({ draft, valid, set }: SectionProps) {
           </Tooltip>
         }
       >
+        <BrandIdentity />
         <div
           className='h-2 rounded-full'
           style={{ background: `linear-gradient(90deg,${valid.accent},${valid.accent2})` }}

@@ -7,6 +7,12 @@ const CACHE_KEY = 'zoron:theme';
 export const THEME_URL = '/zoron/theme';
 const PREVIEW_MSG = 'zoron:preview';
 export const READY_MSG = 'zoron:ready';
+/** Editor to frame: pick mode on or off (`on`). */
+const PICK_MODE_MSG = 'zoron:pick-mode';
+/** Frame to editor: the admin clicked a part of the page that `field` styles. */
+export const PICK_MSG = 'zoron:pick';
+/** Frame to editor: Escape inside the frame left pick mode. */
+export const PICK_END_MSG = 'zoron:pick-end';
 /**
  * A first visit has no cached theme: the page stays hidden (`data-zoron-pending`, app.css) until loadTheme() settles,
  * and at most this long, so a slow or failing request never leaves it blank.
@@ -244,6 +250,120 @@ export function sendPreview(frame: HTMLIFrameElement | null, theme: ZoronTheme, 
   frame?.contentWindow?.postMessage({ type: PREVIEW_MSG, theme, scheme }, window.location.origin);
 }
 
+/** Turns the preview frame's pick mode on or off (sent again whenever the frame announces itself). */
+export function sendPickMode(frame: HTMLIFrameElement | null, on: boolean) {
+  frame?.contentWindow?.postMessage({ type: PICK_MODE_MSG, on }, window.location.origin);
+}
+
+/**
+ * Pick mode's map from the page to the setting that styles it: the first rule the pointer's element sits in, the most
+ * specific first. What none takes but the page's own background is the backdrop.
+ */
+const PICK_RULES: readonly (readonly [string, keyof ZoronTheme | ((theme: ZoronTheme) => keyof ZoronTheme)])[] = [
+  ['.zoron-login-links', 'loginLinks'],
+  ['.zoron-con-chips', 'consoleChips'],
+  ['.zoron-con-meters', 'consoleMetrics'],
+  ['.zoron-con-bar[data-place="bottom"]', 'consoleFooter'],
+  ['.zoron-con-bar', 'consoleBar'],
+  ['.zoron-con-aside, .zoron-con-inspect', 'consoleInspector'],
+  ['.zoron-con-term, .mantine-Card-root:has(.xterm)', 'terminalScheme'],
+  ['.zoron-ov-head, .zoron-ov-banner', 'overviewHeader'],
+  ['.zoron-stats', 'overviewUsage'],
+  ['.zoron-ov-cell', 'overviewGrid'],
+  ['.zoron-home-views', 'homeLayoutChoice'],
+  ['.zoron-home-card, .zoron-home-row, .zoron-home-grid, .zoron-home-list', 'homeLayout'],
+  ['.zoron-greeting-title', 'greeting'],
+  ['.mantine-Title-root[data-order="1"]', (theme) => (theme.gradientTitles ? 'gradientTitles' : 'headingFont')],
+  ['.zoron-shell, .zoron-topbar, #sidebar-desktop, #sidebar-content', 'sidebar'],
+];
+
+/** The setting `el` shows and the element that stands for it (outlined while hovered), or null. */
+function pickAt(el: EventTarget | null): { field: keyof ZoronTheme; box: Element } | null {
+  if (!(el instanceof Element)) return null;
+  for (const [selector, field] of PICK_RULES) {
+    const box = el.closest(selector);
+    if (box) return { field: typeof field === 'function' ? field(base) : field, box };
+  }
+  const root = document.documentElement;
+  if (el === root || el === document.body || el.parentElement === document.body)
+    return { field: 'backdrop', box: root };
+  return null;
+}
+
+let picking = false;
+let pickBox: HTMLDivElement | null = null;
+let hovered: Element | null = null;
+
+/** Outlines `target` (the whole viewport for the backdrop), or takes the outline away. */
+function outline(target: Element | null) {
+  hovered = target;
+  if (!target) {
+    pickBox?.remove();
+    return;
+  }
+  if (!pickBox) {
+    pickBox = document.createElement('div');
+    pickBox.className = 'zoron-pick-box';
+    pickBox.setAttribute('aria-hidden', 'true');
+  }
+  const rect =
+    target === document.documentElement
+      ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+      : target.getBoundingClientRect();
+  pickBox.style.left = `${rect.left}px`;
+  pickBox.style.top = `${rect.top}px`;
+  pickBox.style.width = `${rect.width}px`;
+  pickBox.style.height = `${rect.height}px`;
+  if (!pickBox.isConnected) document.body.append(pickBox);
+}
+
+/** In pick mode nothing on the page reacts: no button, link, menu or focus. */
+const swallow = (event: Event) => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+};
+
+const PICK_LISTENERS: readonly (readonly [string, (event: Event) => void])[] = [
+  ['pointerdown', swallow],
+  ['pointerup', swallow],
+  ['mousedown', swallow],
+  ['mouseup', swallow],
+  ['dblclick', swallow],
+  ['auxclick', swallow],
+  ['contextmenu', swallow],
+  ['pointermove', (event) => outline(pickAt(event.target)?.box ?? null)],
+  // scrolling moves what is outlined
+  ['scroll', () => outline(hovered)],
+  [
+    'click',
+    (event) => {
+      swallow(event);
+      const hit = pickAt(event.target);
+      if (hit) window.parent.postMessage({ type: PICK_MSG, field: hit.field }, window.location.origin);
+    },
+  ],
+  [
+    'keydown',
+    (event) => {
+      if ((event as KeyboardEvent).key !== 'Escape') return;
+      swallow(event);
+      setPicking(false);
+      window.parent.postMessage({ type: PICK_END_MSG }, window.location.origin);
+    },
+  ],
+];
+
+function setPicking(on: boolean) {
+  if (on === picking) return;
+  picking = on;
+  for (const [type, listener] of PICK_LISTENERS) {
+    if (on) window.addEventListener(type, listener, true);
+    else window.removeEventListener(type, listener, true);
+  }
+  document.documentElement.toggleAttribute('data-zoron-picking', on);
+  if (!on) outline(null);
+}
+
 /**
  * Keeps the preview frame in the scheme the editor asked for. The attribute repaints the CSS; the storage event is
  * Mantine's own cross tab sync, which moves its React state too (terminal colours, logos).
@@ -257,13 +377,20 @@ function holdScheme() {
   );
 }
 
-/** Inside the editor's preview frame: paints the drafts the editor sends instead of the site theme. */
+/**
+ * Inside the editor's preview frame: paints the drafts the editor sends instead of the site theme, and runs pick mode
+ * (hovered parts outlined, a click tells the editor which setting styles it) while the editor asks for it.
+ */
 export function listenForPreview() {
   if (window.parent === window) return;
 
   window.addEventListener('message', (event) => {
     if (event.origin !== window.location.origin || event.source !== window.parent) return;
-    const msg = event.data as { type?: string; theme?: unknown; scheme?: unknown } | null;
+    const msg = event.data as { type?: string; theme?: unknown; scheme?: unknown; on?: unknown } | null;
+    if (msg?.type === PICK_MODE_MSG) {
+      setPicking(msg.on === true);
+      return;
+    }
     if (msg?.type !== PREVIEW_MSG) return;
 
     previewing = true;

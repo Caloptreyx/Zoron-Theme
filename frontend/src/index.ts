@@ -44,7 +44,7 @@ class DevCaloptreyxZoronExtension extends Extension {
       .enterContainerAll((container) => container.prependComponent(Greeting))
       .enterContainerGrouped((container) => container.prependComponent(Greeting));
 
-    // `loginLinks`: chips at the top of every sign in page (core renders the auth slot above its logo)
+    // `loginLinks`: chips on every sign in page (core renders the auth slot above its logo; app.css moves them under it)
     ctx.extensionRegistry.pages.auth.prependComponent(LoginLinks);
 
     // `homePage` (on by default): core's two server lists become Zoron's servers page (elements/home); the registries

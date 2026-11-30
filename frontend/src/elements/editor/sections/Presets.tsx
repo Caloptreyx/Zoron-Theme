@@ -6,7 +6,6 @@ import type { SectionProps } from './types.ts';
 import { hsl } from '../../../lib/color.ts';
 import { ActionIcon, Button, Menu, Modal, ModalFooter, TextInput } from '../../../lib/core.ts';
 import {
-  applyPreset,
   type CustomPreset,
   generatePalette,
   LOOK_KEYS,
@@ -20,18 +19,23 @@ import {
 import { useExtTranslations } from '../../../translations.ts';
 import { Group, Setting } from '../controls.tsx';
 import { PresetMock } from '../mocks.tsx';
+import { useApplyPreset } from '../useApplyPreset.ts';
 
-/** A preset's drawing and name; picking it lays its look over the draft, and it reads as picked while it matches. */
+/**
+ * A preset's drawing and name; picking it lays its look over the draft (with a toast naming the tabs it changed, and
+ * Undo), and it reads as picked while it matches.
+ */
 function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook } & Omit<SectionProps, 'draft'>) {
   const selected = LOOK_KEYS.every((key) => valid[key] === look[key]);
+  const apply = useApplyPreset(valid, set);
   return (
     <button
       type='button'
       aria-pressed={selected}
-      onClick={() => set(applyPreset(valid, look))}
+      onClick={() => apply(name, look)}
       className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border p-1.5 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 ${
         selected
-          ? 'border-(--zoron-accent) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
+          ? 'border-(--zoron-accent-ui) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
           : 'border-(--mantine-color-default-border) hover:border-(--mantine-color-placeholder)'
       }`}
     >
@@ -236,7 +240,7 @@ export function PresetsSection({ draft, valid, set }: SectionProps) {
             value={hue}
             onChange={setHue}
             label={null}
-            aria-label={t('presets.hue', {})}
+            thumbLabel={t('presets.hue', {})}
             color='gray'
             styles={{
               // Mantine paints the track from `::before` with `--slider-track-bg`; the hue rainbow goes under it

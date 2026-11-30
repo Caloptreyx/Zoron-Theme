@@ -74,14 +74,97 @@ export function withReading(history: Telemetry, stats: StatsReading | null, at: 
   };
 }
 
+/**
+ * One point of core's resource history (panel 1.2.9, `GET /api/client/servers/{uuid}/resources/history`), as much as
+ * the telemetry uses, as the API sends it: averages over the point, the network's bytes within it, nulls where the
+ * node has no sample.
+ */
+export interface HistoryPoint {
+  sampled_seconds: number | null;
+  cpu_average: number | null;
+  memory_average_bytes: number | null;
+  disk_bytes: number | null;
+  network_rx_bytes: number | null;
+  network_tx_bytes: number | null;
+}
+
+/** The curves a history seed fills in. */
+export type Seed = Pick<Telemetry, 'cpu' | 'memory' | 'disk' | 'rx' | 'tx'>;
+
+const sampled = (point: HistoryPoint) => (point.sampled_seconds ?? 0) > 0;
+
+/**
+ * The curves of core's resource history points, `seconds` wide each, oldest first: from the first point with a sample
+ * to the last one (the node writes its samples down every few seconds, so the newest points are often still empty),
+ * a point between them without one (the server was off) as nothing, the disk keeping its last size. The network
+ * becomes rates, as the live curves have it. Null when no point has a sample.
+ */
+export function historySeed(points: readonly HistoryPoint[], seconds: number): Seed | null {
+  const first = points.findIndex(sampled);
+  if (first < 0 || !(seconds > 0)) return null;
+  const last = points.findLastIndex(sampled);
+  const seed: Seed = { cpu: [], memory: [], disk: [], rx: [], tx: [] };
+  let disk = 0;
+  for (const point of points.slice(first, last + 1)) {
+    disk = point.disk_bytes ?? disk;
+    seed.cpu.push(point.cpu_average ?? 0);
+    seed.memory.push(point.memory_average_bytes ?? 0);
+    seed.disk.push(disk);
+    seed.rx.push((point.network_rx_bytes ?? 0) / seconds);
+    seed.tx.push((point.network_tx_bytes ?? 0) / seconds);
+  }
+  return seed;
+}
+
+/** The telemetry with `seed` (older samples) before its own, the newest `size` of them kept. */
+export function seedTelemetry(history: Telemetry, seed: Seed, size = SAMPLES): Telemetry {
+  const join = (older: number[], own: number[]) => [...older, ...own].slice(-size);
+  return {
+    cpu: join(seed.cpu, history.cpu),
+    memory: join(seed.memory, history.memory),
+    disk: join(seed.disk, history.disk),
+    rx: join(seed.rx, history.rx),
+    tx: join(seed.tx, history.tx),
+    counters: history.counters,
+  };
+}
+
+/** The units a plan limit is shown in, as core's `bytesToString` names them (1024 apart). */
+export const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const;
+export type ByteUnit = (typeof BYTE_UNITS)[number];
+
+/**
+ * A plan's memory or disk limit in bytes as the overview and the console both show it: in its largest unit, to one
+ * decimal, a whole number without the ".0" (1280 MiB is 1.3 GiB, 1024 MiB is 1 GiB), so a limit is never rounded
+ * down to a smaller plan.
+ */
+export function limitSize(bytes: number): { value: number; unit: ByteUnit } {
+  if (!(bytes >= 1)) return { value: 0, unit: 'B' };
+  const i = Math.min(BYTE_UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return { value: Number((bytes / 1024 ** i).toFixed(1)), unit: BYTE_UNITS[i] };
+}
+
+/** A CPU limit (core's percent, 100 a thread) as cores, to one decimal without a ".0": 100 is 1, 250 is 2.5. */
+export function coreCount(limit: number): number {
+  return Number((limit / 100).toFixed(1));
+}
+
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The least share of the box's height a sample above nothing is drawn at, so an idle but running server (a fraction
+ * of a percent of its CPU) reads as a low line rather than the floor. Above it the scale stays linear.
+ */
+export const LIFT = 0.15;
+
+/** A sample's height as a share of the scale's `top`: 0 for nothing, else from LIFT up to 1. */
+const share = (value: number, top: number) => (value > 0 && top > 0 ? LIFT + (1 - LIFT) * (value / top) : 0);
 
 /**
  * A sparkline as SVG path data in a `width` by `height` box: the line, and the area under it closed along the
  * bottom. The newest sample sits at the right edge and each older one a slot (`width / (size - 1)`) to its left, so
- * a short history fills in from the right as the samples come. The scale runs from 0 at the bottom to `max`, raised
- * to the largest sample so nothing clips, with a pixel kept free at the top and bottom for the stroke. One sample is
- * drawn as a slot wide step; none, as empty paths.
+ * to the largest sample so nothing clips, with a pixel kept free at the top and bottom for the stroke; a sample above
+ * nothing is lifted at least LIFT off the bottom. One sample is drawn as a slot wide step; none, as empty paths.
  */
 export function sparkPath(
   values: readonly number[],
@@ -98,7 +181,7 @@ export function sparkPath(
   const start = width - step * (samples.length - 1);
   const points = samples.map((value, i) => {
     const x = round(start + step * i);
-    const y = round(top > 0 ? 1 + (1 - value / top) * (height - 2) : height - 1);
+    const y = round(1 + (1 - share(value, top)) * (height - 2));
     return `${x} ${y}`;
   });
   const line = `M${points.join('L')}`;
@@ -111,8 +194,8 @@ export const BARS = 20;
 /**
  * A sparkline as thin columns, SVG path data in a `width` by `height` box: the samples grouped from the newest back
  * (`size / bars` to a column), each column the highest of its group, as wide as half its slot and centred in it, so
- * a short history fills in from the right as sparkPath's does. Same scale as sparkPath; a column of nothing keeps a
- * one unit stub, so an idle server still shows its row. None, as an empty path.
+ * a short history fills in from the right as sparkPath's does. Same scale and lift as sparkPath; a column of nothing
+ * keeps a one unit stub, so an idle server still shows its row. None, as an empty path.
  */
 export function sparkBars(
   values: readonly number[],
@@ -134,7 +217,7 @@ export function sparkBars(
   return columns
     .map((value, i) => {
       const x = round(width - slot * (columns.length - i) + slot / 4);
-      const y = round(top > 0 ? Math.min(height - 1, 1 + (1 - value / top) * (height - 2)) : height - 1);
+      const y = round(Math.min(height - 1, 1 + (1 - share(value, top)) * (height - 2)));
       return `M${x} ${y}H${round(x + slot / 2)}V${height}H${x}Z`;
     })
     .join('');

@@ -41,15 +41,6 @@ export function MotionSection({ valid, set }: SectionProps) {
           />
         </Group>
       )}
-      <Group title={t('motion.extras', {})}>
-        <ToggleField
-          field='greeting'
-          label={t('motion.greeting', {})}
-          description={t('motion.greetingHint', {})}
-          checked={valid.greeting}
-          onChange={(greeting) => set({ greeting })}
-        />
-      </Group>
     </div>
   );
 }

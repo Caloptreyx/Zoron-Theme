@@ -7,11 +7,10 @@ import { FontMock } from '../mocks.tsx';
 
 export function TypographySection({ valid, set }: SectionProps) {
   const { t } = useExtTranslations();
-  const fontTiles = FONTS.map((font) => ({
-    value: font,
-    label: t(`typography.${font}`, {}),
-    preview: <FontMock look={valid} font={font} />,
-  }));
+  const fontTiles = FONTS.map((font) => {
+    const label = t(`typography.${font}`, {});
+    return { value: font, label, preview: <FontMock look={valid} font={font} name={label} /> };
+  });
   return (
     <div className='flex flex-col gap-7'>
       <Group title={t('typography.body', {})}>

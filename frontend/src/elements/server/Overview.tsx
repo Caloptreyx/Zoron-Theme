@@ -212,12 +212,15 @@ function Overview() {
   const content: Record<OverviewSection, ReactNode> = {
     // keyed by the server, so another server's graphs start their own minute
     usage: <UsageStrip key={server.uuid} usage={theme.overviewUsage} />,
+    // as tall as its rows (overview.css), so a new server's one entry isn't a tall empty well; the way to the rest
+    // closes it
     activity: (
       <Section
         title={t('overview.activity', {})}
-        action={
+        footer={
           <Link to={`${base}/activity`} className='zoron-ov-link'>
             {t('overview.allActivity', {})}
+            <FontAwesomeIcon icon={faChevronRight} className='text-[0.7em]' />
           </Link>
         }
       >
@@ -322,6 +325,7 @@ function Overview() {
             <div
               key={item.block}
               className='zoron-ov-cell'
+              data-block={item.block}
               style={
                 {
                   '--zoron-col': item.x + 1,

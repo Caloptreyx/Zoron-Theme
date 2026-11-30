@@ -6,6 +6,7 @@ import {
   looseServers,
   orderGroupServers,
   parseOpenFolders,
+  stepAction,
 } from '../frontend/src/elements/shell/folders.ts';
 
 const server = (uuid: string) => ({ uuid, name: uuid });
@@ -103,5 +104,38 @@ describe('rail folders', () => {
     });
     assert.equal(dropAction(g3, { kind: 'folder', groupUuid: 'g2' }, 'after', groups), null);
     assert.equal(dropAction(g3, member('a'), 'before', groups), null);
+  });
+
+  test("the menus' Move up and Move down step one place along what the rail shows, as a drop there would", () => {
+    const groups = [
+      { ...group('g1', ['a', 'hidden', 'b', 'c']), order: 0 },
+      { ...group('g2', ['d']), order: 1 },
+    ];
+    const b = { kind: 'server', serverUuid: 'b', from: 'g1' } as const;
+    // 'hidden' is in the group but not shown: one step up passes 'a', not the server nobody sees
+    assert.deepEqual(stepAction(b, ['a', 'b', 'c'], -1, groups), {
+      kind: 'move',
+      serverUuid: 'b',
+      from: 'g1',
+      to: 'g1',
+      serverOrder: ['b', 'a', 'hidden', 'c'],
+    });
+    assert.deepEqual(stepAction(b, ['a', 'b', 'c'], 1, groups), {
+      kind: 'move',
+      serverUuid: 'b',
+      from: 'g1',
+      to: 'g1',
+      serverOrder: ['a', 'hidden', 'c', 'b'],
+    });
+    // nothing past either end, nothing for a loose server
+    const a = { kind: 'server', serverUuid: 'a', from: 'g1' } as const;
+    assert.equal(stepAction(a, ['a', 'b', 'c'], -1, groups), null);
+    assert.equal(stepAction({ kind: 'server', serverUuid: 'x', from: null }, ['x', 'y'], 1, groups), null);
+    // folders reorder among the shown folders
+    assert.deepEqual(stepAction({ kind: 'folder', groupUuid: 'g2' }, ['g1', 'g2'], -1, groups), {
+      kind: 'groups',
+      order: ['g2', 'g1'],
+    });
+    assert.equal(stepAction({ kind: 'folder', groupUuid: 'g2' }, ['g1', 'g2'], 1, groups), null);
   });
 });

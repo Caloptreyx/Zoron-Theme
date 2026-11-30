@@ -41,10 +41,13 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `c` pulled toward `ink` just far enough to read on `paper`. */
-export function readable(c: string, ink: string, paper: string, ratio = 4.5): string {
+/** `c` pulled toward `ink` just far enough to read on `paper`, or on every one of several. */
+export function readable(c: string, ink: string, paper: string | readonly string[], ratio = 4.5): string {
+  const papers = typeof paper === 'string' ? [paper] : paper;
   return (
-    [1, 0.84, 0.7, 0.56, 0.42, 0.28].map((w) => mix(c, ink, w)).find((v) => contrastRatio(v, paper) >= ratio) ?? ink
+    [1, 0.84, 0.7, 0.56, 0.42, 0.28]
+      .map((w) => mix(c, ink, w))
+      .find((v) => papers.every((p) => contrastRatio(v, p) >= ratio)) ?? ink
   );
 }
 

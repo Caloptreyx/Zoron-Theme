@@ -17,8 +17,12 @@ import {
 import {
   faAnglesLeft,
   faAnglesRight,
+  faArrowDown,
+  faArrowUp,
+  faFolder,
   faFolderMinus,
   faFolderOpen,
+  faFolderPlus,
   faHouse,
   faMagnifyingGlass,
   faPalette,
@@ -29,9 +33,17 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useComputedColorScheme } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, createContext, type ReactNode, useContext, useState } from 'react';
+import {
+  type CSSProperties,
+  createContext,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { Area } from './nav.ts';
 import {
   Avatar,
@@ -59,7 +71,7 @@ import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
 import { serverTile } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { TileEditor } from '../tiles/TileEditor.tsx';
-import { TileGlyph } from '../tiles/TileFace.tsx';
+import { TileGlyph, tileStyle } from '../tiles/TileFace.tsx';
 import { useServerTile, useServerTiles } from '../tiles/useTiles.ts';
 import {
   type DropPart,
@@ -75,6 +87,7 @@ import {
   type RailDropTarget,
   type RailGroup,
   type RailServer,
+  stepAction,
 } from './folders.ts';
 
 /** The fields of core's server list entries the rail reads. */
@@ -93,12 +106,16 @@ export function AppMark() {
   return <img src={(light && app.iconLight) || app.icon} alt={app.name} className='size-9 shrink-0 object-contain' />;
 }
 
+/** The phone drawer's rail, where nothing hovers: each entry shows its name beside it instead of in a tooltip. */
+const LabelledContext = createContext(false);
+
 /** One rail entry: a square that rounds less when hovered or current, with core's tooltip naming it. */
 function RailButton({
   label,
   to,
   active = false,
   expanded,
+  popup = false,
   quiet = false,
   onClick,
   className = '',
@@ -109,29 +126,52 @@ function RailButton({
   to?: string;
   active?: boolean;
   expanded?: boolean;
+  /** opens a menu */
+  popup?: boolean;
   /** no tooltip, while a menu opened from the entry names it instead */
   quiet?: boolean;
-  onClick?: () => void;
+  onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
+  const labelled = useContext(LabelledContext);
   const shared = {
     'aria-label': label,
     'data-active': active || undefined,
     className: `zoron-rail-btn ${className}`,
     style,
   };
+  const name = labelled && (
+    <span className='zoron-rail-name' aria-hidden>
+      {label}
+    </span>
+  );
   return (
-    <Tooltip label={label} position='right' withArrow openDelay={150} disabled={quiet}>
+    <Tooltip
+      label={label}
+      position='right'
+      withArrow
+      openDelay={150}
+      disabled={quiet || labelled}
+      className='zoron-tip'
+    >
       {to ? (
         // not natively draggable: the rail's own drag and drop moves servers
         <Link to={to} draggable={false} aria-current={active ? 'page' : undefined} {...shared}>
           {children}
+          {name}
         </Link>
       ) : (
-        <button type='button' onClick={onClick} aria-expanded={expanded} {...shared}>
+        <button
+          type='button'
+          onClick={onClick}
+          aria-expanded={expanded}
+          aria-haspopup={popup ? 'menu' : undefined}
+          {...shared}
+        >
           {children}
+          {name}
         </button>
       )}
     </Tooltip>
@@ -154,30 +194,41 @@ const serverDragId = (server: Server, from: string | null) => `${from ?? 'loose'
 
 /**
  * A server's tile (the user's own look, lib/tiles.ts), draggable. Loose, it is a target that makes a folder of the
- * two; in a folder, a place in it. A right click, or a finger held on it and let go, opens its menu (customize tile).
+ * two; in a folder, a place in it. A right click (or the context menu key), or a finger held on it and let go, opens
+ * its menu: customize tile, and the keyboard's way to do what dragging does (move up or down its folder, to another
+ * group or a new one, out of its group). `shown` lists the servers of its open folder as the rail shows them, null
+ * for a loose one.
  */
 function ServerButton({
   server,
   current,
   from,
+  shown,
   menu,
   onMenu,
+  edits,
 }: {
   server: Server;
   current: string | null;
   from: string | null;
+  shown: readonly string[] | null;
   menu: boolean;
   onMenu: (open: boolean) => void;
+  edits: GroupEdits;
 }) {
   const { t } = useExtTranslations();
   const tile = useServerTile(server);
-  const [editing, setEditing] = useState(false);
+  const groups = useUserStore((state) => state.serverGroups);
+  const [dialog, setDialog] = useState<'tile' | 'move' | null>(null);
   const data: DragData = { drag: { kind: 'server', serverUuid: server.uuid, from }, name: server.name };
   const drag = useDraggable({ id: serverDragId(server, from), data });
   const drop = useRailDrop(
     from ? `member:${from}:${server.uuid}` : `server:${server.uuid}`,
     from ? { kind: 'member', groupUuid: from, serverUuid: server.uuid } : { kind: 'server', serverUuid: server.uuid },
   );
+  const up = shown && stepAction(data.drag, shown, -1, groups);
+  const down = shown && stepAction(data.drag, shown, 1, groups);
+  const leave = from ? dropAction(data.drag, { kind: 'loose' }, 'onto', groups) : null;
   return (
     <>
       {/* opened only by a right click or a held finger; the tile's own click opens the server */}
@@ -188,6 +239,7 @@ function ServerButton({
         }}
         position='right-start'
         withinPortal
+        returnFocus
       >
         <Menu.Target>
           <div
@@ -211,9 +263,9 @@ function ServerButton({
               active={current === server.uuidShort || current === server.uuid}
               quiet={menu}
               className={`zoron-rail-server${server.isSuspended ? ' opacity-50' : ''}`}
-              style={{ background: tile.background }}
+              style={tileStyle(tile)}
             >
-              <span className='text-sm font-semibold text-white'>
+              <span className='zoron-rail-glyph text-sm font-semibold'>
                 <TileGlyph tile={tile} />
               </span>
             </RailButton>
@@ -221,13 +273,116 @@ function ServerButton({
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>{tile.label}</Menu.Label>
-          <Menu.Item leftSection={<FontAwesomeIcon icon={faPalette} />} onClick={() => setEditing(true)}>
+          <Menu.Item leftSection={<FontAwesomeIcon icon={faPalette} />} onClick={() => setDialog('tile')}>
             {t('tiles.customize', {})}
           </Menu.Item>
+          <Menu.Divider />
+          {shown && (
+            <>
+              <Menu.Item
+                leftSection={<FontAwesomeIcon icon={faArrowUp} />}
+                disabled={!up}
+                onClick={() => up && void edits.apply(up)}
+              >
+                {t('shell.moveUp', {})}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<FontAwesomeIcon icon={faArrowDown} />}
+                disabled={!down}
+                onClick={() => down && void edits.apply(down)}
+              >
+                {t('shell.moveDown', {})}
+              </Menu.Item>
+            </>
+          )}
+          <Menu.Item leftSection={<FontAwesomeIcon icon={faFolderPlus} />} onClick={() => setDialog('move')}>
+            {t('shell.moveToGroup', {})}
+          </Menu.Item>
+          {leave && (
+            <Menu.Item leftSection={<FontAwesomeIcon icon={faFolderMinus} />} onClick={() => void edits.apply(leave)}>
+              {t('shell.removeFromGroup', {})}
+            </Menu.Item>
+          )}
         </Menu.Dropdown>
       </Menu>
-      {editing && <TileEditor server={server} onClose={() => setEditing(false)} />}
+      {dialog === 'tile' && <TileEditor server={server} onClose={() => setDialog(null)} />}
+      {dialog === 'move' && (
+        <MoveModal
+          label={tile.label}
+          drag={{ kind: 'server', serverUuid: server.uuid, from }}
+          onClose={() => setDialog(null)}
+          onMove={(action) => void edits.apply(action)}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * "Move to group…": the server's other groups (one it is already in, or a full one, can't take it) and a new group
+ * of its own, the keyboard's way to make a folder.
+ */
+function MoveModal({
+  label,
+  drag,
+  onClose,
+  onMove,
+}: {
+  label: string;
+  drag: Extract<RailDrag, { kind: 'server' }>;
+  onClose: () => void;
+  onMove: (action: RailDropAction) => void;
+}) {
+  const { t } = useExtTranslations();
+  const groups = useUserStore((state) => state.serverGroups);
+  const others = groups
+    .filter((group) => group.uuid !== drag.from && group.serverOrder.length > 0)
+    .sort((a, b) => a.order - b.order);
+  const move = (action: RailDropAction) => {
+    onClose();
+    onMove(action);
+  };
+
+  return (
+    <Modal opened onClose={onClose} title={t('shell.moveTitle', { name: label })}>
+      <div className='flex flex-col gap-2'>
+        {others.map((group) => {
+          const action = dropAction(drag, { kind: 'folder', groupUuid: group.uuid }, 'onto', groups);
+          return (
+            <Button
+              key={group.uuid}
+              variant='default'
+              fullWidth
+              justify='flex-start'
+              disabled={!action}
+              leftSection={<FontAwesomeIcon icon={faFolder} style={{ color: folderColor(group.name) }} />}
+              onClick={() => {
+                if (action) move(action);
+              }}
+            >
+              {group.name}
+            </Button>
+          );
+        })}
+        <Button
+          variant='default'
+          fullWidth
+          justify='flex-start'
+          leftSection={<FontAwesomeIcon icon={faFolderPlus} />}
+          // a folder of the server alone, named and placed as one made by a drop
+          onClick={() =>
+            move({ kind: 'create', serverOrder: [drag.serverUuid], serverUuid: drag.serverUuid, from: drag.from })
+          }
+        >
+          {t('shell.newGroup', {})}
+        </Button>
+      </div>
+      <ModalFooter>
+        <Button variant='default' onClick={onClose}>
+          {t('shell.cancel', {})}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 
@@ -303,11 +458,13 @@ function useGroupEdits(): GroupEdits {
 /**
  * One of core's server groups as a Discord style folder: closed, a tile previewing its first servers, lit while the
  * page shows one of them; open, its servers on a tinted pill under the folder's head. Either is a drop target and
- * draggable (by the head when open) to reorder the folders. A right click, or a finger held on it and let go, opens
- * its menu (rename, ungroup); `serverMenu` is the drag id of its server whose menu is open. Empty groups are left out.
+ * draggable (by the head when open) to reorder the folders. A right click (or the context menu key), or a finger
+ * held on it and let go, opens its menu (move up or down among `shownFolders`, rename, ungroup); `serverMenu` is the
+ * drag id of its server whose menu is open. Empty groups are left out.
  */
 function RailFolder({
   group,
+  shownFolders,
   open,
   current,
   menu,
@@ -318,6 +475,7 @@ function RailFolder({
   edits,
 }: {
   group: RailGroup;
+  shownFolders: readonly string[];
   open: boolean;
   current: string | null;
   menu: boolean;
@@ -334,7 +492,12 @@ function RailFolder({
   const drag = useDraggable({ id: `folder:${group.uuid}`, data });
   const { servers, loaded } = useGroupServers(group);
   const tiles = useServerTiles();
+  const groups = useUserStore((state) => state.serverGroups);
   if (group.serverOrder.length === 0 || (loaded && servers.length === 0)) return null;
+
+  const up = stepAction(data.drag, shownFolders, -1, groups);
+  const down = stepAction(data.drag, shownFolders, 1, groups);
+  const members = servers.map((server) => server.uuid);
 
   const color = folderColor(group.name);
   const folder = open ? (
@@ -355,8 +518,10 @@ function RailFolder({
           server={server}
           current={current}
           from={group.uuid}
+          shown={members}
           menu={serverMenu === serverDragId(server, group.uuid)}
           onMenu={(open) => onServerMenu(open ? serverDragId(server, group.uuid) : null)}
+          edits={edits}
         />
       ))}
     </div>
@@ -385,7 +550,7 @@ function RailFolder({
             {servers.slice(0, FOLDER_PREVIEW).map((server) => {
               const tile = serverTile(server.name, tiles[server.uuid]);
               return (
-                <span key={server.uuid} style={{ background: tile.background }}>
+                <span key={server.uuid} style={tileStyle(tile)}>
                   <TileGlyph tile={tile} letters={1} />
                 </span>
               );
@@ -408,10 +573,11 @@ function RailFolder({
         }}
         position='right-start'
         withinPortal
+        returnFocus
       >
         <Menu.Target>
           <div
-            className='flex shrink-0 justify-center'
+            className='zoron-rail-folder-wrap flex shrink-0 justify-center'
             onContextMenu={(event) => {
               event.preventDefault();
               onMenu(true);
@@ -422,6 +588,21 @@ function RailFolder({
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>{group.name}</Menu.Label>
+          <Menu.Item
+            leftSection={<FontAwesomeIcon icon={faArrowUp} />}
+            disabled={!up}
+            onClick={() => up && void edits.apply(up)}
+          >
+            {t('shell.moveUp', {})}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<FontAwesomeIcon icon={faArrowDown} />}
+            disabled={!down}
+            onClick={() => down && void edits.apply(down)}
+          >
+            {t('shell.moveDown', {})}
+          </Menu.Item>
+          <Menu.Divider />
           <Menu.Item leftSection={<FontAwesomeIcon icon={faPen} />} onClick={() => setDialog('rename')}>
             {t('shell.renameGroup', {})}
           </Menu.Item>
@@ -626,6 +807,9 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
   const ghostTile =
     dragging?.drag.kind === 'server' ? serverTile(dragging.name, tiles[dragging.drag.serverUuid]) : null;
   const ghostColor = dragging?.drag.kind === 'folder' ? folderColor(dragging.name) : null;
+  const folders = [...groups].sort((a, b) => a.order - b.order);
+  // the folders the rail shows (empty groups are left out), the list Move up and Move down step along
+  const shownFolders = folders.filter((group) => group.serverOrder.length > 0).map((group) => group.uuid);
 
   return (
     <DndContext
@@ -640,22 +824,21 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
     >
       <HoverContext.Provider value={hover}>
         <LooseZone dragging={dragging !== null}>
-          {[...groups]
-            .sort((a, b) => a.order - b.order)
-            .map((group) => (
-              <RailFolder
-                key={group.uuid}
-                group={group}
-                open={openFolders.includes(group.uuid)}
-                current={current}
-                menu={menuFor === group.uuid}
-                onMenu={(open) => setMenuFor(open ? group.uuid : null)}
-                serverMenu={menuFor}
-                onServerMenu={setMenuFor}
-                onToggle={() => toggleFolder(group.uuid)}
-                edits={edits}
-              />
-            ))}
+          {folders.map((group) => (
+            <RailFolder
+              key={group.uuid}
+              group={group}
+              shownFolders={shownFolders}
+              open={openFolders.includes(group.uuid)}
+              current={current}
+              menu={menuFor === group.uuid}
+              onMenu={(open) => setMenuFor(open ? group.uuid : null)}
+              serverMenu={menuFor}
+              onServerMenu={setMenuFor}
+              onToggle={() => toggleFolder(group.uuid)}
+              edits={edits}
+            />
+          ))}
           {/* until the groups load, a grouped server can't be told from a loose one */}
           {groupsLoaded &&
             looseServers(servers.data?.data ?? [], groups, RAIL_SERVERS).map((server) => (
@@ -664,8 +847,10 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
                 server={server}
                 current={current}
                 from={null}
+                shown={null}
                 menu={menuFor === serverDragId(server, null)}
                 onMenu={(open) => setMenuFor(open ? serverDragId(server, null) : null)}
+                edits={edits}
               />
             ))}
         </LooseZone>
@@ -674,11 +859,8 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
       {createPortal(
         <DragOverlay dropAnimation={null}>
           {ghostTile && (
-            <div
-              className='zoron-rail-btn zoron-rail-server zoron-rail-ghost'
-              style={{ background: ghostTile.background }}
-            >
-              <span className='text-sm font-semibold text-white'>
+            <div className='zoron-rail-btn zoron-rail-server zoron-rail-ghost' style={tileStyle(ghostTile)}>
+              <span className='zoron-rail-glyph text-sm font-semibold'>
                 <TileGlyph tile={ghostTile} />
               </span>
             </div>
@@ -718,55 +900,96 @@ const AREAS: { area: Area; to: string; icon: IconDefinition; label: 'shell.home'
   { area: 'admin', to: '/admin', icon: faShieldHalved, label: 'shell.admin', admin: true },
 ];
 
-export function Rail({ area, collapsed, onToggle }: { area: Area; collapsed?: boolean; onToggle?: () => void }) {
+/**
+ * The rail: the app, search, Home and Admin, the user's folders and servers, the panel's toggle (`onToggle`, the
+ * desktop's) and the avatar. The avatar opens core's account menu (the account, colour scheme, address redaction,
+ * logging out) from core's own account card, `account`, kept mounted but hidden here in place of the panel's footer.
+ * `labelled` (the phone drawer) names each entry beside it.
+ */
+export function Rail({
+  area,
+  account,
+  labelled = false,
+  collapsed,
+  onToggle,
+}: {
+  area: Area;
+  account: ReactNode[];
+  labelled?: boolean;
+  collapsed?: boolean;
+  onToggle?: () => void;
+}) {
   const { t } = useExtTranslations();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
+  const accountRef = useRef<HTMLDivElement>(null);
   const current = area === 'server' ? (pathname.split('/')[2] ?? null) : null;
 
+  // core opens the card's menu on a right click at the pointer: the same, beside the avatar; without the card (a
+  // core that renamed it), the avatar is a plain way to the account
+  const openAccount = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const card = accountRef.current?.querySelector('#sidebar-account-card');
+    if (!card) {
+      navigate('/account');
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    card.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.right + 8, clientY: box.top }),
+    );
+  };
+
   return (
-    <nav
-      className='zoron-rail flex h-full w-[72px] shrink-0 flex-col items-center gap-2 py-3'
-      aria-label={t('shell.menu', {})}
-    >
-      <Link to='/' className='mb-1 grid size-11 place-items-center' aria-label={t('shell.home', {})}>
-        <AppMark />
-      </Link>
-      <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
-        <FontAwesomeIcon icon={faMagnifyingGlass} />
-      </RailButton>
-      {AREAS.filter((entry) => !entry.admin || isAdmin(user)).map((entry) => (
-        <RailButton
-          key={entry.area}
-          label={t(entry.label, {})}
-          to={entry.to}
-          // account pages belong to the dashboard, but the avatar at the bottom is the one lit for them
-          active={area === entry.area && !pathname.startsWith('/account')}
-        >
-          <FontAwesomeIcon icon={entry.icon} />
+    <LabelledContext.Provider value={labelled}>
+      <nav
+        className='zoron-rail flex h-full w-[72px] shrink-0 flex-col items-center gap-2 py-3'
+        aria-label={t('shell.menu', {})}
+        data-labelled={labelled || undefined}
+      >
+        <Link to='/' className='mb-1 grid size-11 place-items-center' aria-label={t('shell.home', {})}>
+          <AppMark />
+        </Link>
+        <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
+          <FontAwesomeIcon icon={faMagnifyingGlass} />
         </RailButton>
-      ))}
+        {AREAS.filter((entry) => !entry.admin || isAdmin(user)).map((entry) => (
+          <RailButton
+            key={entry.area}
+            label={t(entry.label, {})}
+            to={entry.to}
+            // account pages belong to the dashboard, but the avatar at the bottom is the one lit for them
+            active={area === entry.area && !pathname.startsWith('/account')}
+          >
+            <FontAwesomeIcon icon={entry.icon} />
+          </RailButton>
+        ))}
 
-      <div className='zoron-rail-sep' />
+        <div className='zoron-rail-sep' />
 
-      <RailServers current={current} signedIn={!!user && !user.suspended} />
+        <RailServers current={current} signedIn={!!user && !user.suspended} />
 
-      {onToggle && (
-        <RailButton label={collapsed ? t('shell.expand', {}) : t('shell.collapse', {})} onClick={onToggle}>
-          <FontAwesomeIcon icon={collapsed ? faAnglesRight : faAnglesLeft} />
-        </RailButton>
-      )}
-      {user && (
-        <RailButton
-          label={t('shell.account', {})}
-          to='/account'
-          active={pathname.startsWith('/account')}
-          className='zoron-rail-avatar'
-        >
-          <Avatar src={user.avatar} name={user.username} size={40} radius='xl' />
-        </RailButton>
-      )}
-    </nav>
+        {onToggle && (
+          <RailButton label={collapsed ? t('shell.expand', {}) : t('shell.collapse', {})} onClick={onToggle}>
+            <FontAwesomeIcon icon={collapsed ? faAnglesRight : faAnglesLeft} />
+          </RailButton>
+        )}
+        {user && (
+          <RailButton
+            label={t('shell.account', {})}
+            onClick={openAccount}
+            popup
+            active={pathname.startsWith('/account')}
+            className='zoron-rail-avatar'
+          >
+            <Avatar src={user.avatar} name={user.username} size={40} radius='xl' />
+          </RailButton>
+        )}
+        <div ref={accountRef} hidden>
+          {account}
+        </div>
+      </nav>
+    </LabelledContext.Provider>
   );
 }

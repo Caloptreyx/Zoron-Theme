@@ -1,4 +1,12 @@
-import { faArrowDown, faArrowUp, faChevronRight, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import {
+  faArrowDown,
+  faArrowUp,
+  faChevronRight,
+  faPlus,
+  faTableCellsLarge,
+  faTerminal,
+  faXmark,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useState } from 'react';
 import type { SectionProps } from './types.ts';
@@ -23,11 +31,9 @@ import {
   OVERVIEW_HEADERS,
   OVERVIEW_TEMPLATES,
   OVERVIEW_USAGE,
-  type OverviewItem,
   type OverviewTemplate,
   siteCommand,
   terminalPalette,
-  type ZoronTheme,
 } from '../../../lib/theme.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { placeBarItem } from '../../console/console.ts';
@@ -40,7 +46,8 @@ import {
   OverviewLayoutMock,
   OverviewUsageMock,
 } from '../mocks.tsx';
-import { OverviewArrange, templateGrid, templateOf } from '../OverviewArrange.tsx';
+import { gridPatch, OverviewArrange, templateGrid, templateOf } from '../OverviewArrange.tsx';
+import { ShownOn, useStudioStage } from '../Stage.tsx';
 
 const GRAPH_LABEL = {
   area: 'consoleSection.graphArea',
@@ -54,12 +61,6 @@ const DETAILS_LABEL = {
   always: 'consoleSection.detailsAlways',
   asked: 'consoleSection.detailsAsked',
 } as const satisfies Record<DetailsOpen, string>;
-
-/** The overview's grid and the flag that keeps the extensions block in step with it. */
-const gridPatch = (overviewGrid: OverviewItem[]): Partial<ZoronTheme> => ({
-  overviewGrid,
-  overviewExtensions: overviewGrid.some((item) => item.block === 'extensions'),
-});
 
 /**
  * The quick commands every console user gets (`consoleCommands`): added with Enter or the button, removed, moved up
@@ -173,11 +174,12 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
 }
 
 /**
- * Studio's Server page tab: how a server's two pages are laid out. First the page a server opens on, then ready made
- * layouts for the console and the overview (tiles that write the fields Customize edits, never stored as a name; a
- * theme that matches none reads as Custom) and when the console's details panel opens; then Customize, a disclosure
- * holding every single setting those layouts set: the arrange canvases, the figures, the spacing, the commands for
- * everyone. The settings search opens it when it picks a setting inside (ThemeEditor).
+ * Studio's Server page tab: how a server's two pages are laid out. First Arrange (each page's canvas drawn on the stage
+ * at full width, Stage.tsx), the page a server opens on, then ready made layouts for the console and the overview
+ * (tiles that write the fields Customize edits, never stored as a name; a theme that matches none reads as Custom) and
+ * when the console's details panel opens; then Customize, a disclosure holding every single setting those layouts set:
+ * the arrange canvases, the figures, the spacing, the commands for everyone. The settings search opens it when it picks
+ * a setting inside (ThemeEditor). Groups shown on a page the preview isn't on offer to show it (ShownOn).
  */
 export function ServerSection({ valid, set }: SectionProps) {
   const { t } = useExtTranslations();
@@ -199,8 +201,47 @@ export function ServerSection({ valid, set }: SectionProps) {
     }
   };
 
+  const stage = useStudioStage();
+  const arranging = stage?.arranging ?? null;
+  const canArrange = valid.consolePage || valid.serverOverview;
+  // a canvas drawn on the stage in Arrange mode leaves this note in its place, so it is never edited in two places
+  const onStage = (
+    <p className='rounded-lg border border-dashed border-(--mantine-color-default-border) px-3 py-2.5 text-xs text-(--mantine-color-dimmed)'>
+      {t('preview.arrangingOnStage', {})}
+    </p>
+  );
+
   return (
     <div className='flex flex-col gap-7'>
+      {stage && canArrange && (
+        <Group title={t('preview.arrangeTitle', {})} hint={t('preview.arrangeLead', {})}>
+          <div className='flex flex-wrap gap-2'>
+            {valid.consolePage && (
+              <Button
+                size='xs'
+                variant={arranging === 'console' ? 'light' : 'default'}
+                aria-pressed={arranging === 'console'}
+                leftSection={<FontAwesomeIcon icon={faTerminal} />}
+                onClick={() => stage.arrange('console')}
+              >
+                {t('preview.arrangeConsole', {})}
+              </Button>
+            )}
+            {valid.serverOverview && (
+              <Button
+                size='xs'
+                variant={arranging === 'overview' ? 'light' : 'default'}
+                aria-pressed={arranging === 'overview'}
+                leftSection={<FontAwesomeIcon icon={faTableCellsLarge} />}
+                onClick={() => stage.arrange('overview')}
+              >
+                {t('preview.arrangeOverview', {})}
+              </Button>
+            )}
+          </div>
+        </Group>
+      )}
+
       <Group title={t('overviewSection.opensOn', {})} hint={t('overviewSection.opensOnHint', {})}>
         <Setting field='serverOverview'>
           <SegmentedControl
@@ -215,7 +256,11 @@ export function ServerSection({ valid, set }: SectionProps) {
         </Setting>
       </Group>
 
-      <Group title={t('consoleSection.layout', {})} hint={t('consoleSection.layoutHint', {})}>
+      <Group
+        title={t('consoleSection.layout', {})}
+        hint={t('consoleSection.layoutHint', {})}
+        action={valid.consolePage && <ShownOn page='console' />}
+      >
         {valid.consolePage ? (
           <ChoiceTiles<ConsoleLayout | 'custom'>
             columns={consoleLayout ? 2 : 3}
@@ -246,7 +291,11 @@ export function ServerSection({ valid, set }: SectionProps) {
       </Group>
 
       {panel && (
-        <Group title={t('consoleSection.inspector', {})} hint={t('consoleSection.inspectorHint', {})}>
+        <Group
+          title={t('consoleSection.inspector', {})}
+          hint={t('consoleSection.inspectorHint', {})}
+          action={<ShownOn page='console' />}
+        >
           <Setting field='consoleDetailsOpen'>
             <div className='flex flex-col gap-1.5'>
               <span className='text-sm'>{t('consoleSection.detailsOpen', {})}</span>
@@ -263,7 +312,7 @@ export function ServerSection({ valid, set }: SectionProps) {
       )}
 
       {valid.serverOverview && (
-        <Group title={t('overviewSection.layout', {})}>
+        <Group title={t('overviewSection.layout', {})} action={<ShownOn page='server' />}>
           <ChoiceTiles<OverviewTemplate | 'custom'>
             columns={overviewLayout ? 3 : 4}
             value={overviewLayout ?? 'custom'}
@@ -330,7 +379,7 @@ export function ServerSection({ valid, set }: SectionProps) {
         </summary>
 
         <div className='mt-5 flex flex-col gap-7'>
-          <Group title={t('consoleSection.console', {})}>
+          <Group title={t('consoleSection.console', {})} action={valid.consolePage && <ShownOn page='console' />}>
             <ToggleField
               field='consolePage'
               label={t('consoleSection.consolePage', {})}
@@ -354,7 +403,7 @@ export function ServerSection({ valid, set }: SectionProps) {
                 <div className='flex flex-col gap-1.5'>
                   <span className='text-sm'>{t('consoleSection.arrange', {})}</span>
                   <p className='text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.arrangeHint', {})}</p>
-                  <ConsoleArrange valid={valid} set={set} />
+                  {arranging === 'console' ? onStage : <ConsoleArrange valid={valid} set={set} />}
                 </div>
                 {/* the canvas above orders the figures; switching one on here adds it at the end */}
                 <ToggleChips
@@ -384,9 +433,17 @@ export function ServerSection({ valid, set }: SectionProps) {
           </Group>
 
           {valid.serverOverview && (
-            <Group title={t('overviewSection.overview', {})} hint={t('overviewSection.arrangeHint', {})}>
+            <Group
+              title={t('overviewSection.overview', {})}
+              hint={t('overviewSection.arrangeHint', {})}
+              action={<ShownOn page='server' />}
+            >
               <Setting field='overviewGrid'>
-                <OverviewArrange grid={valid.overviewGrid} onChange={(grid) => set(gridPatch(grid))} />
+                {arranging === 'overview' ? (
+                  onStage
+                ) : (
+                  <OverviewArrange grid={valid.overviewGrid} onChange={(grid) => set(gridPatch(grid))} />
+                )}
               </Setting>
               <SliderField
                 field='overviewActivityCount'

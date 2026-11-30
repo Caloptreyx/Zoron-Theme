@@ -1168,11 +1168,43 @@ function darkScale(t: ZoronTheme): string[] {
 const accentFills = (t: ZoronTheme) =>
   t.buttonStyle === 'gradient' || t.navStyle === 'pill' ? [t.accent, t.accent2] : [t.accent];
 
+/** The near black labels take where white would not read. */
+const DARK_INK = '#0b0b10';
+
 /** White or near black, whichever reads better on the worst of the accent fills; white wins ties. */
 export function accentInk(t: ZoronTheme): string {
   const fills = accentFills(t);
   const worst = (ink: string) => Math.min(...fills.map((fill) => contrastRatio(ink, fill)));
-  return worst('#ffffff') >= worst('#0b0b10') ? '#ffffff' : '#0b0b10';
+  return worst('#ffffff') >= worst(DARK_INK) ? '#ffffff' : DARK_INK;
+}
+
+/** Mantine's own green, yellow and red, which core paints with until the admin picks a status colour. */
+const MANTINE_STATUS: Record<'green' | 'yellow' | 'red', string[]> = {
+  green: ['#ebfbee', '#d3f9d8', '#b2f2bb', '#8ce99a', '#69db7c', '#51cf66', '#40c057', '#37b24d', '#2f9e44', '#2b8a3e'],
+  yellow: [
+    '#fff9db',
+    '#fff3bf',
+    '#ffec99',
+    '#ffe066',
+    '#ffd43b',
+    '#fcc419',
+    '#fab005',
+    '#f59f00',
+    '#f08c00',
+    '#e67700',
+  ],
+  red: ['#fff5f5', '#ffe3e3', '#ffc9c9', '#ffa8a8', '#ff8787', '#ff6b6b', '#fa5252', '#f03e3e', '#e03131', '#c92a2a'],
+};
+
+/**
+ * A filled status colour (Stop, Reinstall, a red badge) and the label ink on it, picked by contrast as accentInk()
+ * does: the scale's base shade (6), or the first darker one, on which `ink` (Mantine's white) reads at 4.5:1; failing
+ * every shade (Mantine's yellow) the base shade with near black labels. The hue stays the admin's.
+ */
+export function statusFill(s: string[], ink: string): { fill: number; ink: string } {
+  const fill = [6, 7, 8, 9].find((i) => contrastRatio(ink, s[i]) >= 4.5);
+  if (fill !== undefined) return { fill, ink };
+  return contrastRatio(DARK_INK, s[6]) > contrastRatio(ink, s[9]) ? { fill: 6, ink: DARK_INK } : { fill: 9, ink };
 }
 
 /** xterm's sixteen colour names in ANSI order: SGR 30 to 37, then the bright 90 to 97. */
@@ -1713,6 +1745,14 @@ export function buildCss(t: ZoronTheme): string {
   const mono = MONO_STACKS[t.monoFont];
   if (mono) shared.push(['--mantine-font-family-monospace', mono], ['--font-mono', mono]);
 
+  // every foreground colour reads on what it lands on: the card, the page and, for the `light` variants' text, their
+  // tint; text at 4.5:1, indicators (focus ring, current link bar, meters, chart lines, control edges) at 3:1. A
+  // colour that already reads stays as chosen; one that fails keeps its hue and moves toward the text.
+  const darkOn = (c: string, ratio = 4.5) =>
+    readable(c, t.text, [t.surface, t.background, mix(c, t.surface, 0.16)], ratio);
+  const lightOn = (c: string, ratio = 4.5) =>
+    readable(c, light.text, [light.surface, light.background, mix(c, light.background, 0.1)], ratio);
+
   const darkScheme: Vars = [
     ...scale('dark', dark),
     ...surfaceVars(t, t, true),
@@ -1720,26 +1760,29 @@ export function buildCss(t: ZoronTheme): string {
     ['--mantine-color-text', t.text],
     ['--mantine-color-bright', mix(t.text, '#ffffff', 0.5)],
     ['--mantine-color-dimmed', dark[2]],
-    ['--mantine-color-placeholder', dark[3]],
+    ['--mantine-color-placeholder', darkOn(dark[3])],
     ['--mantine-color-default', mix(t.text, t.surface, 0.04)],
     ['--mantine-color-default-hover', mix(t.text, t.surface, 0.08)],
     ['--mantine-color-default-border', mix(t.text, t.background, 0.07 + (t.borderStrength / 100) * 0.12)],
-    ['--mantine-color-anchor', blue[4]],
+    ['--mantine-color-anchor', darkOn(blue[4])],
     ['--mantine-color-blue-filled', blue[6]],
     ['--mantine-color-blue-filled-hover', blue[5]],
     ['--mantine-color-blue-light', alpha(t.accent, 0.16)],
     ['--mantine-color-blue-light-hover', alpha(t.accent, 0.24)],
-    ['--mantine-color-blue-light-color', readable(blue[3], t.text, t.surface)],
-    ['--mantine-color-blue-outline', blue[4]],
+    ['--mantine-color-blue-light-color', darkOn(blue[3])],
+    ['--mantine-color-blue-outline', darkOn(blue[4])],
     ['--mantine-color-blue-outline-hover', alpha(blue[4], 0.08)],
-    ['--mantine-color-blue-text', blue[4]],
+    ['--mantine-color-blue-text', darkOn(blue[4])],
     ['--mantine-primary-color-contrast', ink],
-    ['--chart-series-1', blue[4]],
-    ['--chart-series-2', t.accent2],
+    ['--zoron-accent-ui', darkOn(t.accent, 3)],
+    ['--zoron-control-edge', darkOn(dark[4], 3)],
+    ['--chart-series-1', darkOn(blue[4], 3)],
+    ['--chart-series-2', darkOn(t.accent2, 3)],
   ];
 
   const gray = [0.03, 0.06, 0.09, 0.13, 0.19, 0.33, 0.5, 0.7, 0.8, 0.88].map((w) => mix(light.text, light.surface, w));
-  const lightInk = readable(t.accent, light.text, light.surface);
+  const lightInk = lightOn(t.accent);
+  const lightAccentUi = lightOn(t.accent, 3);
   const lightScheme: Vars = [
     ...scale('gray', gray),
     ...surfaceVars(t, light, false),
@@ -1749,7 +1792,7 @@ export function buildCss(t: ZoronTheme): string {
     ['--mantine-color-body', light.background],
     ['--mantine-color-text', light.text],
     ['--mantine-color-dimmed', mix(light.text, light.surface, 0.62)],
-    ['--mantine-color-placeholder', gray[5]],
+    ['--mantine-color-placeholder', lightOn(gray[5])],
     ['--mantine-color-default', light.surface],
     ['--mantine-color-default-hover', gray[0]],
     ['--mantine-color-default-color', light.text],
@@ -1760,12 +1803,14 @@ export function buildCss(t: ZoronTheme): string {
     ['--mantine-color-blue-light', alpha(t.accent, 0.1)],
     ['--mantine-color-blue-light-hover', alpha(t.accent, 0.15)],
     ['--mantine-color-blue-light-color', lightInk],
-    ['--mantine-color-blue-outline', blue[6]],
+    ['--mantine-color-blue-outline', lightInk],
     ['--mantine-color-blue-outline-hover', alpha(t.accent, 0.05)],
     ['--mantine-color-blue-text', lightInk],
     ['--mantine-primary-color-contrast', ink],
-    ['--chart-series-1', blue[6]],
-    ['--chart-series-2', readable(t.accent2, light.text, light.surface, 3)],
+    ['--zoron-accent-ui', lightAccentUi],
+    ['--zoron-control-edge', lightOn(gray[3], 3)],
+    ['--chart-series-1', lightAccentUi],
+    ['--chart-series-2', lightOn(t.accent2, 3)],
     ['--chart-tick-color', 'var(--mantine-color-dimmed)'],
   ];
 
@@ -1793,40 +1838,76 @@ export function buildCss(t: ZoronTheme): string {
   }
 
   // status colours repaint their Mantine palette and the server state dots; the scales go in plain html:root, the
-  // variants in the scheme blocks because core and Mantine pin those on `:root[data-mantine-color-scheme]`
-  const status: [string, string][] = [
+  // variants in the scheme blocks because core and Mantine pin those on `:root[data-mantine-color-scheme]`. Unset,
+  // core keeps Mantine's own, except where its light variants fail: those are picked by contrast like the rest.
+  // A filled colour whose white labels cannot read keeps its shade and gets dark labels (`inkRules`).
+  const inkRules: string[] = [];
+  const filled = (block: Vars, scheme: 'dark' | 'light', name: string, s: string[], white: string) => {
+    const { fill, ink } = statusFill(s, white);
+    block.push(
+      [`--mantine-color-${name}-filled`, s[fill]],
+      [`--mantine-color-${name}-filled-hover`, s[scheme === 'dark' ? fill - 1 : Math.min(9, fill + 1)]],
+    );
+    if (ink === white) return;
+    const on = (root: string, bg: string, color: string) =>
+      `html:root[data-mantine-color-scheme="${scheme}"] .mantine-${root}-root[style*="${bg}: var(--mantine-color-${name}-filled)"]{${color}:${ink}!important;}`;
+    inkRules.push(
+      on('Button', '--button-bg', '--button-color'),
+      on('ActionIcon', '--ai-bg', '--ai-color'),
+      on('Badge', '--badge-bg', '--badge-color'),
+      on('ThemeIcon', '--ti-bg', '--ti-color'),
+    );
+  };
+  const status: [string, 'green' | 'yellow' | 'red'][] = [
     [t.success, 'green'],
     [t.warning, 'yellow'],
     [t.danger, 'red'],
   ];
   for (const [value, name] of status) {
-    if (!value) continue;
-    const s = shades(value);
-    const lightText = readable(value, light.text, light.surface);
-    shared.push(...scale(name, s));
-    darkScheme.push(
-      [`--mantine-color-${name}-filled`, s[6]],
-      [`--mantine-color-${name}-filled-hover`, s[5]],
-      [`--mantine-color-${name}-light`, alpha(value, 0.16)],
-      [`--mantine-color-${name}-light-hover`, alpha(value, 0.24)],
-      [`--mantine-color-${name}-light-color`, s[3]],
-      [`--mantine-color-${name}-outline`, s[4]],
-      [`--mantine-color-${name}-text`, s[4]],
-    );
+    const s = value ? shades(value) : MANTINE_STATUS[name];
+    const lightText = lightOn(s[6]);
+    if (value) {
+      shared.push(...scale(name, s));
+      filled(darkScheme, 'dark', name, s, '#ffffff');
+      darkScheme.push(
+        [`--mantine-color-${name}-light`, alpha(value, 0.16)],
+        [`--mantine-color-${name}-light-hover`, alpha(value, 0.24)],
+        [`--mantine-color-${name}-light-color`, darkOn(s[3])],
+        [`--mantine-color-${name}-outline`, darkOn(s[4])],
+        [`--mantine-color-${name}-text`, darkOn(s[4])],
+      );
+      lightScheme.push(
+        [`--mantine-color-${name}-light`, alpha(value, 0.1)],
+        [`--mantine-color-${name}-light-hover`, alpha(value, 0.15)],
+      );
+    }
+    filled(lightScheme, 'light', name, s, light.surface);
     lightScheme.push(
-      [`--mantine-color-${name}-filled`, s[6]],
-      [`--mantine-color-${name}-filled-hover`, s[7]],
-      [`--mantine-color-${name}-light`, alpha(value, 0.1)],
-      [`--mantine-color-${name}-light-hover`, alpha(value, 0.15)],
       [`--mantine-color-${name}-light-color`, lightText],
-      [`--mantine-color-${name}-outline`, s[6]],
+      [`--mantine-color-${name}-outline`, lightText],
       [`--mantine-color-${name}-text`, lightText],
     );
+    // form errors: Mantine's red 8 in dark, 6 in light, as text
+    if (name === 'red') {
+      darkScheme.push(['--mantine-color-error', darkOn(s[8])]);
+      lightScheme.push(['--mantine-color-error', lightText]);
+    }
   }
+  // the light scheme's grey fill (Restart) is Zoron's grey 6 unless that fails white labels
+  filled(lightScheme, 'light', 'gray', gray, light.surface);
   if (t.success) shared.push(['--color-server-status-running', t.success]);
   if (t.warning)
     shared.push(['--color-server-status-starting', t.warning], ['--color-server-status-stopping', t.warning]);
   if (t.danger) shared.push(['--color-server-status-offline', t.danger]);
+  // the server state colours paint dots and Zoron's state chips, whose text mixes them with the page text over a tint
+  // of them: in the light scheme they read as text (core's defaults when unset, from its app.css)
+  const states: [string, string[]][] = [
+    [t.success || '#22c55e', ['running']],
+    [t.warning || '#eab308', ['starting', 'stopping']],
+    [t.danger || '#ef4444', ['offline']],
+  ];
+  for (const [value, names] of states)
+    for (const n of names) lightScheme.push([`--color-server-status-${n}`, lightOn(value)]);
 
   // html:root outranks Mantine's :root; the scheme blocks outrank core's and Mantine's `:root[data-mantine-color-scheme]`
   const css = [
@@ -1848,6 +1929,7 @@ export function buildCss(t: ZoronTheme): string {
     `html:root .mantine-Button-root${fill('--button-bg')}{--button-color:var(--zoron-accent-ink)!important;}`,
     `html:root .mantine-ActionIcon-root${fill('--ai-bg')}{--ai-color:var(--zoron-accent-ink)!important;}`,
     `html:root .mantine-Badge-root:is(${fill('--badge-bg')},:not([style*="--badge-bg"])){--badge-color:var(--zoron-accent-ink)!important;}`,
+    ...inkRules,
   );
 
   return css.join('\n');

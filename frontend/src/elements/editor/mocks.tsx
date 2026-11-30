@@ -62,10 +62,10 @@ export function backdropBackground(t: Look, backdrop: Backdrop, strength = (t.ba
   return [...layers[backdrop], t.background].join(',');
 }
 
-const frame = (t: Look, backdrop: Backdrop, children: ReactNode, extra: CSSProperties = {}) => (
+const frame = (t: Look, backdrop: Backdrop, children: ReactNode, extra: CSSProperties = {}, strength?: number) => (
   <div
     className='relative h-full w-full overflow-hidden'
-    style={{ background: backdropBackground(t, backdrop), ...extra }}
+    style={{ background: backdropBackground(t, backdrop, strength), ...extra }}
   >
     {children}
   </div>
@@ -84,8 +84,14 @@ const card = (t: Look, style: CSSProperties = {}) => (
   />
 );
 
+/**
+ * The backdrop styles drawn at a fixed demonstration strength, not the draft's intensity: at a quiet intensity (Carbon's
+ * 22%) every style would be a near-black rectangle. The intensity slider below them sets the real strength.
+ */
+const BACKDROP_DEMO = 0.9;
+
 export const BackdropMock = ({ look, backdrop }: { look: Look; backdrop: Backdrop }) =>
-  frame(look, backdrop, card(look));
+  frame(look, backdrop, card(look), {}, BACKDROP_DEMO);
 
 function patternStyle(t: Look, pattern: Pattern): CSSProperties {
   const ink = alpha(t.text, 0.14);
@@ -314,9 +320,10 @@ export const ButtonMock = ({ look, style }: { look: Look; style: ButtonStyle }) 
   </div>
 );
 
-export const FontMock = ({ look, font }: { look: Look; font: Font }) => (
+/** A font's name set in that font; for 'panel', core's own font (app.css: Helvetica). */
+export const FontMock = ({ look, font, name }: { look: Look; font: Font; name: string }) => (
   <div
-    className='flex h-full items-center justify-center text-2xl'
+    className='flex h-full items-center justify-center truncate px-1.5 text-lg leading-none'
     style={{
       background: look.surface,
       color: look.text,
@@ -324,19 +331,37 @@ export const FontMock = ({ look, font }: { look: Look; font: Font }) => (
       fontWeight: 600,
     }}
   >
-    Aa
+    {name}
   </div>
 );
 
-/** Plays the transition on hover; the keyframes are app.css's. */
-export const TransitionMock = ({ look, transition }: { look: Look; transition: Transition }) => (
-  <div className='flex h-full items-center justify-center' style={{ background: look.surface }}>
-    <div
-      className={`h-7 w-14 rounded-md zoron-tile-anim-${transition}`}
-      style={{ background: alpha(look.text, 0.12), border: `1px solid ${alpha(look.text, 0.18)}` }}
-    />
-  </div>
-);
+/**
+ * A card arriving by the transition: still, a dashed ghost marks where it comes from (below for rise, smaller for
+ * zoom, a fill fading in for fade, nothing for none); the tile plays the move on hover, on keyboard focus and once
+ * when picked (pieces.css, app.css's keyframes, never under reduced motion).
+ */
+export function TransitionMock({ look, transition }: { look: Look; transition: Transition }) {
+  const fill = alpha(look.text, 0.14);
+  const edge = `1px solid ${alpha(look.text, 0.22)}`;
+  const ghost: CSSProperties = { border: `1px dashed ${alpha(look.text, 0.4)}` };
+  return (
+    <div className='relative flex h-full items-center justify-center' style={{ background: look.surface }}>
+      {transition === 'rise' && (
+        <div className='absolute h-6 w-12 rounded-md' style={{ ...ghost, transform: 'translateY(9px)' }} />
+      )}
+      <div
+        className={`relative h-6 w-12 rounded-md zoron-tile-anim-${transition}`}
+        style={{
+          background: transition === 'fade' ? `linear-gradient(90deg,transparent,${fill})` : fill,
+          border: edge,
+          transform: transition === 'rise' ? 'translateY(-3px)' : undefined,
+        }}
+      >
+        {transition === 'zoom' && <div className='absolute inset-[5px] rounded-[3px]' style={ghost} />}
+      </div>
+    </div>
+  );
+}
 
 /** Core's dark terminal: no background of its own (the card shows through), xterm's default (Tango) colours. */
 const PANEL_TERMINAL = {

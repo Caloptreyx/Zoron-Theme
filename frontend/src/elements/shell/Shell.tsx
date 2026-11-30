@@ -1,16 +1,30 @@
 import { faBars, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Drawer } from '@mantine/core';
-import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
+import { type MouseEvent, type ReactElement, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ActionIcon, useGlobalStore, useQuickActionsStore, useRelativePageStore } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { type Area, areaOf, type PanelNodes, panelNodes, type SidebarProps } from './nav.ts';
+import {
+  accountCards,
+  type Area,
+  areaOf,
+  type PanelNodes,
+  pageOwnsPower,
+  panelNodes,
+  type SidebarProps,
+} from './nav.ts';
 import { AppMark, Rail } from './Rail.tsx';
 
 /** The panel's collapsed state, per browser. */
 const PANEL_KEY = 'zoron:panel';
+
+/** Each area's router content column, where "Skip to content" lands. */
+const ROOT_IDS = { home: 'dashboard-root', server: 'server-root', admin: 'admin-root' } as const satisfies Record<
+  Area,
+  string
+>;
 
 /**
  * `sidebar: 'rail'` replaces core's sidebar on the dashboard, server and admin pages: an icon rail of areas and
@@ -25,6 +39,7 @@ export default function Shell({ element, ...props }: SidebarProps & { element: R
 }
 
 function RailShell({ header, footer, children }: SidebarProps) {
+  const theme = useZoronTheme();
   const { t } = useExtTranslations();
   const { pathname } = useLocation();
   const app = useGlobalStore((state) => state.settings.app);
@@ -66,12 +81,27 @@ function RailShell({ header, footer, children }: SidebarProps) {
 
   const area = areaOf(pathname);
   const nodes = panelNodes(header, children);
+  const account = accountCards(footer);
+  const ownsPower = pageOwnsPower(pathname, theme);
+
+  // the router's content column: focused (made focusable once) rather than navigated to, so the URL keeps no hash
+  const skipToContent = (event: MouseEvent<HTMLAnchorElement>) => {
+    const content = document.getElementById(ROOT_IDS[area]);
+    if (!content) return;
+    event.preventDefault();
+    if (!content.hasAttribute('tabindex')) content.setAttribute('tabindex', '-1');
+    content.focus();
+  };
 
   return (
     <>
+      <a href={`#${ROOT_IDS[area]}`} className='zoron-skip' onClick={skipToContent}>
+        {t('shell.skip', {})}
+      </a>
+
       <div className='zoron-shell sticky top-0 z-40 hidden h-screen shrink-0 lg:flex'>
-        <Rail area={area} collapsed={collapsed} onToggle={toggle} />
-        <Panel area={area} nodes={nodes} footer={footer} collapsed={collapsed} />
+        <Rail area={area} account={account} collapsed={collapsed} onToggle={toggle} />
+        <Panel area={area} nodes={nodes} ownsPower={ownsPower} collapsed={collapsed} />
       </div>
 
       <div className='zoron-topbar sticky top-0 z-50 flex h-14 items-center gap-2 px-3 lg:hidden'>
@@ -120,14 +150,15 @@ function RailShell({ header, footer, children }: SidebarProps) {
         onClose={() => setDrawer(false)}
         withCloseButton={false}
         // leaves a strip of the page to tap out on, however narrow the phone
-        size='min(340px, calc(100vw - 3rem))'
+        size='min(360px, calc(100vw - 3rem))'
         padding={0}
         classNames={{ content: 'zoron-drawer' }}
         styles={{ body: { height: '100%' } }}
       >
         <div className='flex h-full'>
-          <Rail area={area} />
-          <Panel area={area} nodes={nodes} footer={footer} collapsed={false} />
+          {/* no hover on a phone: the rail names its tiles beside them */}
+          <Rail area={area} account={account} labelled />
+          <Panel area={area} nodes={nodes} ownsPower={ownsPower} collapsed={false} />
         </div>
       </Drawer>
     </>
@@ -137,12 +168,13 @@ function RailShell({ header, footer, children }: SidebarProps) {
 function Panel({
   area,
   nodes,
-  footer,
+  ownsPower,
   collapsed,
 }: {
   area: Area;
   nodes: PanelNodes;
-  footer: ReactNode;
+  /** the page has its own power controls, so the server block leaves its out */
+  ownsPower: boolean;
   collapsed: boolean;
 }) {
   const { t } = useExtTranslations();
@@ -160,9 +192,12 @@ function Panel({
             {t(area === 'admin' ? 'shell.adminTitle' : 'shell.homeTitle', {})}
           </h2>
         )}
-        {nodes.head.length > 0 && <div className='shrink-0'>{nodes.head}</div>}
+        {nodes.head.length > 0 && (
+          <div className='zoron-panel-head shrink-0' data-page-power={ownsPower || undefined}>
+            {nodes.head}
+          </div>
+        )}
         <div className='zoron-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto'>{nodes.menu}</div>
-        {footer && <div className='shrink-0 pt-2'>{footer}</div>}
       </div>
     </aside>
   );

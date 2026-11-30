@@ -6,7 +6,7 @@
  * `normalizeTiles()` checks every field before anything shows it.
  */
 
-import { HEX, hsl, mix } from './color.ts';
+import { contrastRatio, HEX, hsl, mix } from './color.ts';
 
 /** The user setting holding the map. */
 export const TILES_KEY = 'zoron::server_tiles';
@@ -92,16 +92,21 @@ export function hueOf(name: string): number {
   return Math.abs(hash) % 360;
 }
 
-/** Up to two initials from a name's words, `?` when it has none. */
+/**
+ * Up to two initials from a name: the first letter of its first two words, or the first two characters of a lone
+ * word ("Survival" is "Su", "SMP" is "SM"), so one-word names that start alike stay apart; `?` when it has none.
+ */
 export function initialsOf(name: string): string {
-  const initials = name
+  // by code point, so a name starting with an emoji keeps it whole
+  const words = name
     .split(/[\s_-]+/)
     .filter(Boolean)
-    .slice(0, 2)
-    // by code point, so a name starting with an emoji keeps it whole
-    .map((word) => [...word][0].toUpperCase())
-    .join('');
-  return initials || '?';
+    .map((word) => [...word]);
+  if (words.length === 0) return '?';
+  if (words.length > 1) return words[0][0].toUpperCase() + words[1][0].toUpperCase();
+  const [first, second] = words[0];
+  // only a letter or digit follows: a lone emoji's variation selector or a symbol would draw as junk
+  return first.toUpperCase() + (second && /[\p{L}\p{N}]/u.test(second) ? second : '');
 }
 
 /** A custom name as it is kept: one line, no control characters, trimmed, at most TILE_NAME_MAX characters. */
@@ -154,11 +159,6 @@ export function withTile(tiles: ServerTiles, uuid: string, style: TileStyle | nu
   return Object.fromEntries(entries.slice(Math.max(0, entries.length - MAX_TILE_SERVERS)));
 }
 
-/** A tile's fill: a two step gradient from the colour to a darker step of it. */
-export function tileBackground(color: string): string {
-  return `linear-gradient(135deg,${color},${mix(color, '#000000', 0.75)})`;
-}
-
 /** A server's tile as every place draws it. */
 export type Tile = {
   /** the name it shows: the user's own, or the real one */
@@ -171,6 +171,8 @@ export type Tile = {
   icon: TileIcon | null;
   /** a CSS background */
   background: string;
+  /** the initials' and icon's colour on it (`--zoron-tile-ink`): white, or black on a light tile */
+  ink: string;
 };
 
 /**
@@ -181,13 +183,17 @@ export type Tile = {
 export function serverTile(name: string, style?: TileStyle): Tile {
   const label = style?.name ?? name;
   const hue = hueOf(name);
+  // a colour of the user's runs to a darker step of itself
+  const [from, to] = style?.color
+    ? [style.color, mix(style.color, '#000000', 0.75)]
+    : [hsl(hue, 50, 48), hsl(hue + 18, 54, 36)];
   return {
     label,
     custom: style?.name !== undefined,
     initials: initialsOf(label),
     icon: style?.icon ?? null,
-    background: style?.color
-      ? tileBackground(style.color)
-      : `linear-gradient(135deg,${hsl(hue, 50, 48)},${hsl(hue + 18, 54, 36)})`,
+    background: `linear-gradient(135deg,${from},${to})`,
+    // the glyph sits on the gradient's middle: white where it reads 4.5:1 there, else black, which then always does
+    ink: contrastRatio('#ffffff', mix(from, to, 0.5)) >= 4.5 ? '#ffffff' : '#000000',
   };
 }

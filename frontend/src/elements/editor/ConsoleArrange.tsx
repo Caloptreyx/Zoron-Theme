@@ -75,7 +75,8 @@ const PIECE_LOOK =
   'border-[color-mix(in_srgb,var(--zoron-accent)_45%,transparent)] bg-[color-mix(in_srgb,var(--zoron-accent)_14%,transparent)]';
 const TARGET_LOOK =
   'border-[color-mix(in_srgb,var(--zoron-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--zoron-accent)_7%,transparent)]';
-const SNAP_LOOK = 'border-dashed border-(--zoron-accent) bg-[color-mix(in_srgb,var(--zoron-accent)_12%,transparent)]';
+const SNAP_LOOK =
+  'border-dashed border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_12%,transparent)]';
 
 /** The insertion bar between two pieces of a bar, in the canvas's coordinates. */
 interface Marker {
@@ -303,7 +304,7 @@ function FigureChips({
             data-metric={metric}
             aria-label={t('consoleSection.figureMove', { figure: label })}
             title={t('consoleSection.figureMove', { figure: label })}
-            className={`h-4.5 touch-none rounded border px-1 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent) ${PIECE_LOOK} ${
+            className={`h-4.5 touch-none rounded border px-1 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${PIECE_LOOK} ${
               sliding ? 'relative z-10 cursor-grabbing shadow-md' : 'cursor-ew-resize'
             }`}
             style={sliding ? { transform: `translate(${sliding.dx}px, ${sliding.dy}px)` } : undefined}
@@ -323,7 +324,7 @@ function FigureChips({
       })}
       {slide && (
         <div
-          className='pointer-events-none absolute w-0.5 rounded-full bg-(--zoron-accent)'
+          className='pointer-events-none absolute w-0.5 rounded-full bg-(--zoron-accent-ui)'
           style={{ left: slide.marker.left, top: slide.marker.top, height: slide.marker.height }}
         />
       )}
@@ -341,9 +342,18 @@ function FigureChips({
  * menu of the places it may go instead, for the keyboard and fingers that prefer it. Each change is one `set()`, so
  * one undo step. The Figures piece shows the shown figures, which reorder sideways (FigureChips). The details panel's
  * piece holds a slot of its own for the quick commands (its Commands tab only). The panel button is drawn where the
- * page puts it (toggleBar()).
+ * page puts it (toggleBar()). With `stage`, Studio's Arrange mode draws it at the stage's width, the terminal and the
+ * details panel taking the room they take on the page; otherwise it is sized for the settings column.
  */
-export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch: Partial<ZoronTheme>) => void }) {
+export function ConsoleArrange({
+  valid,
+  set,
+  stage = false,
+}: {
+  valid: ZoronTheme;
+  set: (patch: Partial<ZoronTheme>) => void;
+  stage?: boolean;
+}) {
   const { t } = useExtTranslations();
   const root = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
@@ -467,7 +477,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
           >
             <button
               type='button'
-              className={`flex min-w-0 items-center gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent) ${
+              className={`flex min-w-0 items-center gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${
                 upright ? 'flex-col' : ''
               }`}
               aria-label={t('consoleSection.pieceAt', { piece: label, place: t(ZONE_LABEL[zone], {}) })}
@@ -552,7 +562,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
       role='group'
       aria-label={t(ZONE_LABEL[zone], {})}
       className={`flex shrink-0 flex-col items-stretch justify-center gap-1 rounded-md border p-1 transition-[opacity,background-color,border-color] duration-150 ${
-        inspectorZone === zone ? 'w-21' : 'w-9'
+        inspectorZone === zone ? (stage ? 'w-[22%]' : 'w-21') : stage ? 'w-12' : 'w-9'
       } ${slotLook(zone, 'border-dashed border-(--mantine-color-default-border)')}`}
     >
       {inspectorZone === zone ? (
@@ -589,7 +599,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
     <div ref={root} data-zoron-setting='consoleBar' className='relative flex flex-col gap-2'>
       <div className='flex flex-col gap-1.5 rounded-xl border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-1.5'>
         {bar('bar')}
-        <div className='flex min-h-36 gap-1.5'>
+        <div className={`flex gap-1.5 ${stage ? 'min-h-64' : 'min-h-36'}`}>
           {side('left')}
           <div
             className='flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border'
@@ -608,7 +618,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
             </div>
             {chipRow('prompt')}
             <div className='flex h-4 shrink-0 items-center gap-1 px-1.5' style={{ borderTop: `1px solid ${line}` }}>
-              <span className='text-[9px] leading-none' style={{ color: 'var(--zoron-accent)' }}>
+              <span className='text-[9px] leading-none' style={{ color: 'var(--zoron-accent-ui)' }}>
                 ›
               </span>
               <div className='h-1 w-8 rounded-sm' style={{ background: alpha(ink.foreground, 0.3) }} />
@@ -637,7 +647,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
 
       {drag?.drop?.marker && (
         <div
-          className='pointer-events-none absolute w-0.5 rounded-full bg-(--zoron-accent)'
+          className='pointer-events-none absolute w-0.5 rounded-full bg-(--zoron-accent-ui)'
           style={{ left: drag.drop.marker.left, top: drag.drop.marker.top, height: drag.drop.marker.height }}
         />
       )}
@@ -646,7 +656,7 @@ export function ConsoleArrange({ valid, set }: { valid: ZoronTheme; set: (patch:
       {drag &&
         createPortal(
           <div
-            className='pointer-events-none fixed flex items-center gap-1 rounded-md border border-(--zoron-accent) px-1.5 py-1 text-[11px] font-medium text-(--mantine-color-text) shadow-lg'
+            className='pointer-events-none fixed flex items-center gap-1 rounded-md border border-(--zoron-accent-ui) px-1.5 py-1 text-[11px] font-medium text-(--mantine-color-text) shadow-lg'
             style={{
               left: drag.at.x - drag.dx,
               top: drag.at.y - drag.dy,

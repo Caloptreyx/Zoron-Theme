@@ -130,12 +130,98 @@ html[data-zoron][data-zoron-term-skin='neon'][data-mantine-color-scheme='light']
     0 0 22px -6px color-mix(in srgb, var(--zoron-accent) 40%, transparent);
 }
 
-/* the look picker: a switch between the two lists, each option a drawing or swatch with its name, the current one
-   ringed; only the list scrolls */
+/* core's header on every console (core's page, the popout, Zoron's workspace) */
+
+/* its connection dot: still (core pulses it; no looping animation on idle content) */
+html[data-zoron] .mantine-Card-root:has(.xterm) > :first-child .rounded-full.animate-pulse {
+  animation: none;
+}
+
+/* core's text size control (−, "14px", +; each button in its tooltip's span) moved into the look popover
+   (TerminalLook.tsx): hidden wherever that popover's button is in the header; with `terminalUserChoice` off core's
+   stays */
+html[data-zoron]
+  .mantine-Card-root:has(.xterm)
+  > :first-child
+  > :last-child:has(.zoron-look-button)
+  > div:has(> span > .mantine-ActionIcon-root.mr-2):has(> span > .mantine-ActionIcon-root.ml-2) {
+  display: none;
+}
+
+/* clear and download (TerminalButtons.tsx) fold into a ⋯ menu on a phone: Zoron's workspace at its phone size, or
+   core's console under core's own md breakpoint, where its header stacks */
+html[data-zoron] .zoron-term-more {
+  display: none;
+}
+
+html[data-zoron] .zoron-con[data-phone] .zoron-term-tool {
+  display: none;
+}
+
+html[data-zoron] .zoron-con[data-phone] .zoron-term-more {
+  display: inline-flex;
+}
+
+@media (max-width: 47.99em) {
+  html[data-zoron] .mantine-Card-root:has(.xterm):not(.zoron-con-term > *) .zoron-term-tool {
+    display: none;
+  }
+
+  html[data-zoron] .mantine-Card-root:has(.xterm):not(.zoron-con-term > *) .zoron-term-more {
+    display: inline-flex;
+  }
+}
+
+/* a coarse pointer: the header's buttons (core's and Zoron's) at least 40px to the touch */
+@media (pointer: coarse) {
+  html[data-zoron] .mantine-Card-root:has(.xterm) > :first-child .mantine-ActionIcon-root {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
+/* the look picker: the text size row, then a switch between the two lists, each option a drawing or swatch with its
+   name, the current one ringed; only the list scrolls */
 html[data-zoron] .zoron-look {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+html[data-zoron] .zoron-look-size {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--zoron-hairline);
+}
+
+html[data-zoron] .zoron-look-size .zoron-look-caption {
+  padding: 0 2px;
+  color: var(--mantine-color-text);
+  font-size: 0.8125rem;
+}
+
+html[data-zoron] .zoron-look-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html[data-zoron] .zoron-look-size-value {
+  display: inline-block;
+  min-width: 3.5ch;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-look-stepper .mantine-ActionIcon-root {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
 }
 
 html[data-zoron] .zoron-look-list {
@@ -188,12 +274,12 @@ html[data-zoron] .zoron-look-option[data-frame] {
 }
 
 html[data-zoron] .zoron-look-option[aria-checked='true'] {
-  border-color: var(--zoron-accent);
+  border-color: var(--zoron-accent-ui);
   background-color: color-mix(in srgb, var(--zoron-accent) 10%, transparent);
 }
 
 html[data-zoron] .zoron-look-option:focus-visible {
-  outline: 2px solid var(--zoron-accent);
+  outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 1px;
 }
 

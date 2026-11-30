@@ -49,8 +49,11 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
       !needle || candidate.includes(needle) || t(`tiles.icons.${candidate}`, {}).toLowerCase().includes(needle),
   );
 
+  // Save stays off until the look differs from the saved one
+  const unchanged = JSON.stringify(normalizeTile(draft)) === JSON.stringify(saved ?? null);
+
   const submit = () => {
-    if (colorInvalid) return;
+    if (colorInvalid || unchanged) return;
     onClose();
     void save(server.uuid, normalizeTile(draft));
   };
@@ -91,7 +94,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
             />
           </div>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.icon', {})}>
-            <Tooltip label={t('tiles.initials', {})}>
+            <Tooltip label={t('tiles.initials', {})} className='zoron-tip'>
               <button
                 type='button'
                 className='zoron-server-tile-pick'
@@ -103,7 +106,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
               </button>
             </Tooltip>
             {icons.map((candidate) => (
-              <Tooltip key={candidate} label={t(`tiles.icons.${candidate}`, {})}>
+              <Tooltip key={candidate} label={t(`tiles.icons.${candidate}`, {})} className='zoron-tip'>
                 <button
                   type='button'
                   className='zoron-server-tile-pick'
@@ -122,7 +125,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
         <section className='flex flex-col gap-2'>
           <h3 className='text-sm font-medium'>{t('tiles.color', {})}</h3>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.color', {})}>
-            <Tooltip label={t('tiles.autoColor', {})}>
+            <Tooltip label={t('tiles.autoColor', {})} className='zoron-tip'>
               <button
                 type='button'
                 className='zoron-server-tile-swatch'
@@ -150,6 +153,8 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
             placeholder='#7c5cff'
             value={color}
             format='hex'
+            // an empty or half typed colour has no swatch to show, rather than a white one that reads as picked
+            withPreview={HEX.test(color)}
             error={colorInvalid ? t('colors.notHex', {}) : undefined}
             onChange={setColor}
             onBlur={() => {
@@ -178,7 +183,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
           <Button variant='default' onClick={onClose}>
             {t('shell.cancel', {})}
           </Button>
-          <Button type='submit' disabled={colorInvalid}>
+          <Button type='submit' disabled={colorInvalid || unchanged}>
             {t('shell.save', {})}
           </Button>
         </ModalFooter>
@@ -194,7 +199,7 @@ export function TileButton({ server, size }: { server: TileServer; size: number 
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <Tooltip label={t('tiles.customize', {})}>
+      <Tooltip label={t('tiles.customize', {})} className='zoron-tip'>
         <button
           type='button'
           className='zoron-server-tile-button'

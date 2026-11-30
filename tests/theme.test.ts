@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { contrastRatio, hsl, toHexColor } from '../frontend/src/lib/color.ts';
+import { contrastRatio, hsl, mix, toHexColor } from '../frontend/src/lib/color.ts';
 import {
   accentInk,
   applyPreset,
@@ -13,6 +13,7 @@ import {
   consoleLayoutPatch,
   DEFAULT_THEME,
   generatePalette,
+  lightBase,
   MAX_CUSTOM_PRESETS,
   MAX_SITE_COMMAND,
   MAX_SITE_COMMANDS,
@@ -502,6 +503,87 @@ describe('buildCss', () => {
       }),
     );
     assert.doesNotMatch(css, /display:none/);
+  });
+
+  // the default look, a pale and a deep admin accent, with and without status colours
+  const looks = {
+    carbon: DEFAULT_THEME,
+    pale: normalizeTheme({
+      accent: '#ffe08a',
+      accent2: '#fff3c4',
+      success: '#b8f5c4',
+      warning: '#ffe9a8',
+      danger: '#ffb3b3',
+    }),
+    deep: normalizeTheme({ accent: '#2a1b6e', accent2: '#3b2a8f', success: '#14532d', danger: '#7f1d1d' }),
+  };
+  const pick = (css: string, scheme: 'dark' | 'light', name: string) => {
+    const value = css.match(
+      new RegExp(`\\[data-mantine-color-scheme="${scheme}"\\]\\{[^}]*${name}:(#[0-9a-f]{6});`),
+    )?.[1];
+    assert.ok(value, `${scheme} ${name}`);
+    return value;
+  };
+  const worst = (c: string, papers: string[]) => Math.min(...papers.map((p) => contrastRatio(c, p)));
+
+  test('text reads at 4.5:1 and indicators at 3:1 on the card and the page, in both schemes', () => {
+    for (const [id, t] of Object.entries(looks)) {
+      const css = buildCss(t);
+      const light = lightBase(t);
+      for (const [scheme, papers] of [
+        ['dark', [t.surface, t.background]],
+        ['light', [light.surface, light.background]],
+      ] as const) {
+        for (const [name, min] of [
+          ['--mantine-color-placeholder', 4.5],
+          ['--mantine-color-anchor', 4.5],
+          ['--mantine-color-blue-text', 4.5],
+          ['--mantine-color-error', 4.5],
+          ['--zoron-accent-ui', 3],
+          ['--zoron-control-edge', 3],
+          ['--chart-series-1', 3],
+        ] as const) {
+          const ratio = worst(pick(css, scheme, name), [...papers]);
+          assert.ok(ratio >= min, `${id} ${scheme} ${name}: ${ratio.toFixed(2)}`);
+        }
+      }
+      for (const state of ['running', 'starting', 'offline']) {
+        // Zoron's state chips print the state colour 75% over the text, on a 14% tint of it
+        const c = pick(css, 'light', `--color-server-status-${state}`);
+        const chip = worst(mix(c, light.text, 0.75), [mix(c, light.surface, 0.14), mix(c, light.background, 0.14)]);
+        assert.ok(chip >= 4.5, `${id} ${state} chip: ${chip.toFixed(2)}`);
+      }
+    }
+  });
+
+  test("the default look's dark accent and links stay as they were", () => {
+    const css = buildCss(DEFAULT_THEME);
+    assert.equal(pick(css, 'dark', '--zoron-accent-ui'), DEFAULT_THEME.accent);
+    assert.match(
+      css,
+      new RegExp(`html:root\\{[^}]*--mantine-color-blue-4:${pick(css, 'dark', '--mantine-color-anchor')};`),
+    );
+    assert.notEqual(pick(css, 'light', '--zoron-accent-ui'), DEFAULT_THEME.accent);
+  });
+
+  test('filled status colours give their labels 4.5:1, darker or with dark labels, in the light scheme', () => {
+    for (const [id, t] of Object.entries(looks)) {
+      const css = buildCss(t);
+      const white = lightBase(t).surface;
+      for (const name of ['red', 'green', 'yellow', 'gray']) {
+        const fill = pick(css, 'light', `--mantine-color-${name}-filled`);
+        const dark = css.includes(`.mantine-Button-root[style*="--button-bg: var(--mantine-color-${name}-filled)"]`);
+        const ratio = contrastRatio(dark ? '#0b0b10' : white, fill);
+        assert.ok(ratio >= 4.5, `${id} ${name}: ${ratio.toFixed(2)}`);
+      }
+    }
+    // core's Stop (Mantine's red 6, 3.25:1) darkens to red 9; its yellow is too light for white at any shade
+    const carbon = buildCss(DEFAULT_THEME);
+    assert.equal(pick(carbon, 'light', '--mantine-color-red-filled'), '#c92a2a');
+    assert.match(
+      carbon,
+      /scheme="light"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-yellow-filled\)"\]\{--button-color:#0b0b10!important;\}/,
+    );
   });
 });
 

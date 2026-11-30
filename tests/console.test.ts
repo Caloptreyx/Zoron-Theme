@@ -12,12 +12,14 @@ import {
   parseCommands,
   placeBarItem,
   placed,
+  schemeInk,
   shownBarItems,
   toggleBar,
   withCommand,
   withServerCommands,
 } from '../frontend/src/elements/console/console.ts';
-import type { ConsoleBarItem } from '../frontend/src/lib/theme.ts';
+import { contrastRatio } from '../frontend/src/lib/color.ts';
+import { type ConsoleBarItem, DEFAULT_THEME, TERMINAL_SCHEMES, terminalPalette } from '../frontend/src/lib/theme.ts';
 
 describe('console page', () => {
   test('a command is one trimmed line within the limit', () => {
@@ -187,5 +189,22 @@ describe('console page', () => {
     assert.equal(toggleBar(['identity'], [], false), null);
     assert.deepEqual(shownBarItems(['identity', 'metrics', 'power'], []), ['identity', 'power']);
     assert.deepEqual(shownBarItems(['metrics'], ['cpu']), ['metrics']);
+  });
+});
+
+describe('scheme ink', () => {
+  test("dimmed and placeholder text read at 4.5:1 on every scheme whose own text does, the panel's left alone", () => {
+    assert.equal(schemeInk(terminalPalette({ ...DEFAULT_THEME, terminalScheme: 'panel' }, true)), null);
+    for (const scheme of TERMINAL_SCHEMES) {
+      for (const dark of [true, false]) {
+        const palette = terminalPalette({ ...DEFAULT_THEME, terminalScheme: scheme }, dark);
+        const ink = schemeInk(palette);
+        if (!palette || !ink) continue;
+        const floor = Math.min(4.5, contrastRatio(palette.foreground, palette.background));
+        for (const color of [ink.dimmed, ink.placeholder]) {
+          assert.ok(contrastRatio(color, palette.background) >= floor, `${scheme} ${dark ? 'dark' : 'light'}: ${color}`);
+        }
+      }
+    }
   });
 });

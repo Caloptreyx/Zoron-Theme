@@ -176,6 +176,14 @@ html[data-zoron-buttons='outline'] .mantine-Button-root[data-variant='filled']:n
   background-color: color-mix(in srgb, var(--button-bg) 14%, transparent);
 }
 
+/* core draws disabled buttons with a border and dimmed text, which reads as an outline button beside a live one:
+   flat and faint instead (`!important` against core's inline style) */
+html[data-zoron] .mantine-Button-root:is(:disabled, [data-disabled]):not([data-loading]) {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+  color: color-mix(in srgb, var(--mantine-color-text) 38%, transparent) !important;
+}
+
 /* ---------- inputs ---------- */
 
 html[data-zoron] .mantine-Input-input {
@@ -188,8 +196,37 @@ html[data-zoron] .mantine-Input-input {
 html[data-zoron] .mantine-Input-input:focus,
 html[data-zoron] .mantine-Input-input:focus-within,
 html[data-zoron] .mantine-Input-input[data-expanded] {
-  border-color: color-mix(in srgb, var(--zoron-accent) 80%, transparent);
+  border-color: var(--zoron-accent-ui);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--zoron-accent) 20%, transparent);
+}
+
+/* ---------- switches, checkboxes, radios ---------- */
+
+/* off, core's track and boxes are a shade off the card (about 1.2:1): an edge at 3:1 shows them, and the switch's
+   thumb turns a plain knob in that colour, where Mantine's dotted white one reads as a radio button */
+html[data-zoron] .mantine-Switch-root {
+  --switch-color: var(--zoron-accent-ui);
+}
+
+html[data-zoron] .mantine-Switch-input:not(:checked, :disabled) + .mantine-Switch-track {
+  box-shadow: inset 0 0 0 1px var(--zoron-control-edge);
+}
+
+html[data-zoron] .mantine-Switch-input:not(:checked, :disabled) + .mantine-Switch-track > .mantine-Switch-thumb {
+  --switch-thumb-bg: var(--zoron-control-edge);
+}
+
+html[data-zoron] .mantine-Switch-input:not(:checked) + .mantine-Switch-track > .mantine-Switch-thumb::before {
+  content: none;
+}
+
+html[data-zoron] .mantine-Switch-input:focus-visible + .mantine-Switch-track {
+  outline-color: var(--zoron-accent-ui);
+}
+
+html[data-zoron]
+  :is(.mantine-Checkbox-input, .mantine-Radio-radio):not(:checked, :disabled, [data-indeterminate], [data-error]) {
+  border-color: var(--zoron-control-edge);
 }
 
 /* ---------- overlays: menus, popovers, dropdowns, modals, drawers, tooltips ---------- */
@@ -250,8 +287,20 @@ html[data-zoron] .mantine-Tabs-tab {
     border-color 160ms ease;
 }
 
+/* sentence case, as everywhere else in Zoron, instead of Mantine's tracked capitals */
 html[data-zoron] .mantine-Badge-root {
-  letter-spacing: 0.02em;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* core's stat cards (sixteen on the admin overview) fill their icon tile with the accent: a tint of it instead, so
+   the accent keeps meaning action and current state. A tile in a usage colour (yellow to red) keeps its fill. */
+html[data-zoron]
+  .mantine-Card-root
+  > .flex-row
+  > .mantine-ThemeIcon-root:first-child[style*='--ti-bg: var(--mantine-color-blue-filled)'] {
+  background: color-mix(in srgb, var(--zoron-accent) 14%, transparent);
+  color: var(--zoron-accent-ui);
 }
 
 /* ---------- typography ---------- */

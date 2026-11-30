@@ -4,6 +4,7 @@ import {
   faList,
   faMagnifyingGlass,
   faServer,
+  faSliders,
   faTableCells,
   faTableCellsLarge,
 } from '@fortawesome/free-solid-svg-icons';
@@ -282,6 +283,22 @@ export default function Home() {
     );
   };
 
+  // the sort's choices, in the desktop's sort menu and the phone's View menu
+  const sortItems = (
+    <>
+      <Menu.Label>{t('home.sort', {})}</Menu.Label>
+      {SORTS.map((option) => (
+        <Menu.Item
+          key={option}
+          onClick={() => chooseSort(option)}
+          rightSection={option === sort ? <FontAwesomeIcon icon={faCheck} /> : null}
+        >
+          {t(SORT_LABEL[option], {})}
+        </Menu.Item>
+      ))}
+    </>
+  );
+
   return (
     <div className='zoron-home flex flex-col gap-5'>
       <div className='flex flex-col gap-3'>
@@ -290,6 +307,25 @@ export default function Home() {
             {t('home.title', {})}
             <span className='ml-2 text-base font-normal text-(--mantine-color-dimmed)'>{pool.length}</span>
           </h2>
+          {/* a bulk action, so it shows once a selection has started, beside the bar core brings up for it */}
+          {selected.length > 0 && shown.length > 0 && (
+            <button
+              type='button'
+              className='zoron-chip'
+              data-active={allShownSelected || undefined}
+              aria-pressed={allShownSelected}
+              onClick={() =>
+                setSelected(
+                  allShownSelected
+                    ? selected.filter((uuid) => !shownUuids.includes(uuid))
+                    : [...new Set([...selected, ...shownUuids])],
+                )
+              }
+            >
+              <FontAwesomeIcon icon={faCheck} />
+              {t('home.selectAll', {})}
+            </button>
+          )}
           {isAdmin && (
             <Switch
               label={t('home.showOthers', {})}
@@ -301,50 +337,71 @@ export default function Home() {
               }}
             />
           )}
-          <div className='flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap'>
+          <div className='flex w-full gap-2 sm:w-auto'>
             <TextInput
-              className='min-w-48 flex-1 sm:w-72 sm:flex-none'
+              className='min-w-0 flex-1 sm:w-72 sm:flex-none'
               placeholder={t('home.search', {})}
+              aria-label={t('home.search', {})}
               leftSection={<FontAwesomeIcon icon={faMagnifyingGlass} />}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
             />
-            <Menu position='bottom-end' withinPortal>
-              <Menu.Target>
-                <Button variant='default' leftSection={<FontAwesomeIcon icon={faArrowDownWideShort} />}>
-                  {t(SORT_LABEL[sort], {})}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>{t('home.sort', {})}</Menu.Label>
-                {SORTS.map((option) => (
-                  <Menu.Item
-                    key={option}
-                    onClick={() => chooseSort(option)}
-                    rightSection={option === sort ? <FontAwesomeIcon icon={faCheck} /> : null}
-                  >
-                    {t(SORT_LABEL[option], {})}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
-            {theme.homeLayoutChoice && (
-              <div className='zoron-home-views' role='group' aria-label={t('home.layout', {})}>
-                {HOME_LAYOUTS.map((option) => (
-                  <Tooltip key={option} label={t(LAYOUT_LABEL[option], {})}>
-                    <button
-                      type='button'
-                      className='zoron-home-view'
-                      aria-pressed={layout === option}
-                      aria-label={t(LAYOUT_LABEL[option], {})}
-                      onClick={() => chooseLayout(option)}
-                    >
-                      <FontAwesomeIcon icon={LAYOUT_ICON[option]} />
-                    </button>
-                  </Tooltip>
-                ))}
-              </div>
-            )}
+            {/* a phone folds the sort and the layout into one menu, so the search keeps the row */}
+            <div className='sm:hidden'>
+              <Menu position='bottom-end' withinPortal>
+                <Menu.Target>
+                  <Button variant='default' leftSection={<FontAwesomeIcon icon={faSliders} />}>
+                    {t('home.view', {})}
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {sortItems}
+                  {theme.homeLayoutChoice && (
+                    <>
+                      <Menu.Divider />
+                      <Menu.Label>{t('home.layout', {})}</Menu.Label>
+                      {HOME_LAYOUTS.map((option) => (
+                        <Menu.Item
+                          key={option}
+                          leftSection={<FontAwesomeIcon icon={LAYOUT_ICON[option]} />}
+                          onClick={() => chooseLayout(option)}
+                          rightSection={option === layout ? <FontAwesomeIcon icon={faCheck} /> : null}
+                        >
+                          {t(LAYOUT_LABEL[option], {})}
+                        </Menu.Item>
+                      ))}
+                    </>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
+            </div>
+            <div className='hidden gap-2 sm:flex'>
+              <Menu position='bottom-end' withinPortal>
+                <Menu.Target>
+                  <Button variant='default' leftSection={<FontAwesomeIcon icon={faArrowDownWideShort} />}>
+                    {t(SORT_LABEL[sort], {})}
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>{sortItems}</Menu.Dropdown>
+              </Menu>
+              {theme.homeLayoutChoice && (
+                <div className='zoron-home-views' role='group' aria-label={t('home.layout', {})}>
+                  {HOME_LAYOUTS.map((option) => (
+                    <Tooltip key={option} label={t(LAYOUT_LABEL[option], {})} className='zoron-tip'>
+                      <button
+                        type='button'
+                        className='zoron-home-view'
+                        aria-pressed={layout === option}
+                        aria-label={t(LAYOUT_LABEL[option], {})}
+                        onClick={() => chooseLayout(option)}
+                      >
+                        <FontAwesomeIcon icon={LAYOUT_ICON[option]} />
+                      </button>
+                    </Tooltip>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -372,23 +429,6 @@ export default function Home() {
                 </Chip>
               ))}
             </>
-          )}
-          {shown.length > 0 && (
-            <button
-              type='button'
-              className='zoron-chip ml-auto'
-              data-active={allShownSelected || undefined}
-              onClick={() =>
-                setSelected(
-                  allShownSelected
-                    ? selected.filter((uuid) => !shownUuids.includes(uuid))
-                    : [...new Set([...selected, ...shownUuids])],
-                )
-              }
-            >
-              <FontAwesomeIcon icon={faCheck} />
-              {t('home.selectAll', {})}
-            </button>
           )}
         </div>
       </div>
