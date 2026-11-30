@@ -291,11 +291,13 @@ export default function ThemeEditor() {
     writePref('settings', null);
   };
 
-  /** Opens setting `field` in tab `target` (pick mode's path; the search's does the same). */
+  /** Opens setting `field` in tab `target` (pick mode's and the search's path). A canvas on the stage goes back into
+   * its tab first, so its settings are there to scroll to. */
   const openSetting = (target: SectionId, field: string) => {
     setSection(target);
     setJump({ field });
     setPicking(false);
+    setArrangeTarget(null);
     setView('settings');
     showSettings();
   };
@@ -934,12 +936,7 @@ export default function ThemeEditor() {
             }`}
           >
             <div className='border-b border-(--mantine-color-default-border) px-5 py-4'>
-              <SettingsSearch
-                onPick={(target, field) => {
-                  setSection(target);
-                  setJump({ field });
-                }}
-              />
+              <SettingsSearch onPick={openSetting} />
               <div className='flex items-start justify-between gap-3'>
                 <div className='min-w-0'>
                   <h2 className='text-lg font-semibold tracking-tight'>{t(`section.${section}`, {})}</h2>

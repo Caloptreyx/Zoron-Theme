@@ -127,27 +127,27 @@ html[data-zoron] .zoron-pick-box {
 
 @media (prefers-reduced-motion: no-preference) {
   /* once when picked (and when the tab opens on it), then on hover or keyboard focus for as long as it lasts */
-  .zoron-tile[aria-checked='true'] .zoron-tile-anim-rise {
+  html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-rise {
     animation: zoron-rise 1100ms var(--zoron-ease, ease-out);
   }
 
-  .zoron-tile[aria-checked='true'] .zoron-tile-anim-fade {
+  html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-fade {
     animation: zoron-fade 1100ms ease-out;
   }
 
-  .zoron-tile[aria-checked='true'] .zoron-tile-anim-zoom {
+  html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-zoom {
     animation: zoron-zoom 1100ms var(--zoron-ease, ease-out);
   }
 
-  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-rise {
+  html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-rise {
     animation: zoron-rise 1100ms var(--zoron-ease, ease-out) infinite;
   }
 
-  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-fade {
+  html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-fade {
     animation: zoron-fade 1100ms ease-out infinite;
   }
 
-  .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-zoom {
+  html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-zoom {
     animation: zoron-zoom 1100ms var(--zoron-ease, ease-out) infinite;
   }
 }

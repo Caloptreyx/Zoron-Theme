@@ -177,8 +177,10 @@ html[data-zoron-buttons='outline'] .mantine-Button-root[data-variant='filled']:n
 }
 
 /* core draws disabled buttons with a border and dimmed text, which reads as an outline button beside a live one:
-   flat and faint instead (`!important` against core's inline style) */
-html[data-zoron] .mantine-Button-root:is(:disabled, [data-disabled]):not([data-loading]) {
+   flat and faint instead (`!important` against core's inline style); the segmented power groups (the console's bar,
+   the panel's server block) keep each segment's outline and dim it themselves */
+html[data-zoron]
+  .mantine-Button-root:is(:disabled, [data-disabled]):not([data-loading], .zoron-con-power *, .zoron-panel-head *) {
   border-color: transparent !important;
   background: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
   color: color-mix(in srgb, var(--mantine-color-text) 38%, transparent) !important;
