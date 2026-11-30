@@ -197,7 +197,7 @@ exception today and are flagged in the review).
   context panel (`--zoron-canvas` neighbour) that collapses, and the router's content column as a rounded canvas
   inset 10px from the viewport with `overflow: clip`.
 - **Breakpoint:** below `lg` (64rem, a `page` container query like core's) a sticky top bar replaces rail and panel;
-  its menu opens both in a drawer (`min(340px, 100vw - 3rem)`).
+  its menu opens both in a drawer (`min(360px, 100vw - 3rem)`), the rail naming each tile under it.
 - **Servers page:** cards from ~21rem, compact cards from 13rem, or a list with a shared subgrid; filter chips and
   tab bars are one sideways-scrolling row each.
 - **Server overview:** a 12-column snap grid from 64rem (`overviewGrid`), one column below.
@@ -232,8 +232,9 @@ radius) that stay round; chips and counters are pills. Borders are hairlines (`-
 - **Primary:** solid accent with accent ink (Carbon `buttonStyle: solid`); gradient presets fill accent buttons with
   the two-stop gradient. Soft and outline styles keep red and green buttons their own colour.
 - **Default:** control fill with a control border; icon-only action icons for power on server cards.
-- **Power:** core's `ServerPowerControls`, restyled as one segmented group in the console bar; Stop red, Start and
-  Restart neutral.
+- **Power:** core's `ServerPowerControls`, restyled as one quiet segmented group in the console bar, the overview's
+  header and the panel's server block: each action's colour as text on a hairline outline, filled only while
+  pressed; core's stop square drawn as an outline.
 
 ### Chips
 - **Style:** pill, 30px high, control fill, label type; counts in a small inner pill.
