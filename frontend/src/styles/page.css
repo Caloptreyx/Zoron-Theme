@@ -12,17 +12,18 @@ html[data-zoron] #root > div > .spinner:not([data-testid]) {
   --loader-color: var(--zoron-accent-ui, var(--zoron-accent));
 }
 
-/* The frames the browser paints before Zoron's script runs (a cold load fetches core's bundle first), when no theme
-   is known yet: the default look's background and accent instead of core's grey and Mantine's blue, in the scheme
-   core will show (panel 1.2.11's theme-boot.js sets it in the head; before, none is set and core starts dark). The
-   unscoped rules here: from panel 1.2.9 index.html disables this stylesheet for a disabled Zoron; before, core
-   disables it as its script starts, so a disabled Zoron only tints that first frame. */
+/* The frames the browser paints before Zoron's script runs (a refresh fetches core's bundle first): the saved
+   theme's background, backdrop, texture and spinner, from the variables and rules /zoron/boot.css (app.css imports it,
+   backend/src/boot.rs) sets for that state, in the scheme core will show (panel 1.2.11's theme-boot.js sets it in the
+   head; before, none is set and core starts dark). The fallbacks are the default look's, for a load whose stylesheet
+   failed. The unscoped rules here: from panel 1.2.9 index.html disables this stylesheet for a disabled Zoron; before,
+   core disables it as its script starts, so a disabled Zoron only tints that first frame. */
 html:not([data-zoron]) {
-  background-color: #0c0d10;
+  background-color: var(--zoron-boot-bg, #0c0d10);
 }
 
 html[data-mantine-color-scheme='light']:not([data-zoron]) {
-  background-color: #eef0f6;
+  background-color: var(--zoron-boot-bg, #eef0f6);
 }
 
 html:not([data-zoron]) body {
@@ -30,11 +31,11 @@ html:not([data-zoron]) body {
 }
 
 html:not([data-zoron]) #root > div > .spinner:not([data-testid]) {
-  --loader-color: #7c9fe0;
+  --loader-color: var(--zoron-boot-accent, #7c9fe0);
 }
 
 html[data-mantine-color-scheme='light']:not([data-zoron]) #root > div > .spinner:not([data-testid]) {
-  --loader-color: #5a73a2;
+  --loader-color: var(--zoron-boot-accent, #5a73a2);
 }
 
 html[data-zoron] {
@@ -76,6 +77,7 @@ html[data-zoron]::before {
   filter: blur(40px);
 }
 
+/* backend/src/boot.rs draws these backdrops and the textures below for the first frame too: keep both in step */
 html[data-zoron-backdrop='aurora']::before {
   background:
     radial-gradient(44vmax 34vmax at 30% 22%, var(--zoron-field-1), transparent 70%),

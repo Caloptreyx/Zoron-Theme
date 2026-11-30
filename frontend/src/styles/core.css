@@ -337,30 +337,32 @@ html[data-zoron-titles='gradient'] :is(#dashboard-root, #server-root, #admin-roo
 /*
  * Each router's content column holds core's Container, whose first div holds the announcements and the routed page.
  * A route change mounts a new page element there, which plays the animation once. No fill mode, so no transform
- * outlives it, and the editor (a fixed full screen page) is left out: a transform would pin it to the column.
+ * outlives it, and the editor (a fixed full screen page) is left out: a transform would pin it to the column. A load
+ * plays none: until the visitor first acts (`data-zoron-landing`, lib/store.ts) nothing animates, and the pages on
+ * screen then are marked `data-zoron-landed`, so only the next page plays it.
  */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-zoron-transition='rise']
+  html[data-zoron-transition='rise']:not([data-zoron-landing])
     :is(#dashboard-root, #server-root, #admin-root)
     > div
     > div:first-child
-    > :not(:has(.zoron-editor)) {
+    > :not(:has(.zoron-editor), [data-zoron-landed]) {
     animation: zoron-rise 480ms var(--zoron-ease);
   }
 
-  html[data-zoron-transition='fade']
+  html[data-zoron-transition='fade']:not([data-zoron-landing])
     :is(#dashboard-root, #server-root, #admin-root)
     > div
     > div:first-child
-    > :not(:has(.zoron-editor)) {
+    > :not(:has(.zoron-editor), [data-zoron-landed]) {
     animation: zoron-fade 320ms ease-out;
   }
 
-  html[data-zoron-transition='zoom']
+  html[data-zoron-transition='zoom']:not([data-zoron-landing])
     :is(#dashboard-root, #server-root, #admin-root)
     > div
     > div:first-child
-    > :not(:has(.zoron-editor)) {
+    > :not(:has(.zoron-editor), [data-zoron-landed]) {
     animation: zoron-zoom 420ms var(--zoron-ease);
   }
 }

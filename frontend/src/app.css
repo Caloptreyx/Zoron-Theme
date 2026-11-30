@@ -4,8 +4,13 @@
  * one exception is the frame painted before core's script runs (styles/page.css). The colours and sizes come from
  * the variables buildCss() (lib/theme.ts) writes; the attributes pick the variants.
  * The rules live in styles/, one file per area, imported here in cascade order (order matters).
+ *
+ * First, the saved theme's first frame from Zoron's backend (backend/src/boot.rs): an import holds the first paint
+ * until it has loaded, so a refresh never shows another look before the script runs. The query keeps the bundler
+ * from inlining it at build time; the panel serves it, not the build.
  */
 
+@import url('/zoron/boot.css?first-frame');
 @import './styles/fonts.css';
 @import './styles/page.css';
 @import './styles/shell.css';

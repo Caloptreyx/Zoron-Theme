@@ -10,6 +10,7 @@ Metadata.toml                     package name, display name, panel version rang
 backend/src/lib.rs                Extension impl: routers, permissions, settings deserializer
 backend/src/settings.rs           one opaque setting, `theme` (the editor's JSON, empty for the default look)
 backend/src/routes.rs             GET /zoron/theme (public, `{ theme, version }`, ETag, 304) and the admin PUT
+backend/src/boot.rs               GET /zoron/boot.css (public): the saved theme's first frame, which app.css imports
 backend/src/permissions.rs        the `zoron-theme.update` admin permission; the PUT takes it or settings.update
 backend/src/updates.rs            Admin → Updates: the newest GitHub release carrying the zip above the installed version,
                                   with every newer release's bullet points (Mint's checker; 10 minute cache, ETag)
@@ -18,6 +19,7 @@ frontend/src/index.ts             entry: applies the theme, greeting, servers pa
                                   preview route, admin route
 frontend/src/lib/theme.ts         the theme model, presets, normalizeTheme(), buildCss(), themeAttributes()
 frontend/src/lib/color.ts         hex colour maths (mix, contrast, shades, hsl, toHexColor)
+frontend/src/lib/boot.ts          reads the theme /zoron/boot.css carries (`--zoron-boot-theme`, parseCssString())
 frontend/src/lib/store.ts         paints the theme (with the visitor's terminal look), caches it, the editor's preview
                                   bridge, useZoronTheme()
 frontend/src/lib/core.ts          every core (`@/`) import, in one place
@@ -67,11 +69,19 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
 
 - The panel loads every extension's `app.css` even when the extension is disabled, so every rule there is scoped
   to `html[data-zoron…]`, which only a running Zoron sets. The exception is page.css's `html:not([data-zoron])`:
-  the frames the browser paints before Zoron's script runs (a cold load waits for core's bundle) get the default
-  look's background and spinner in the scheme core will show (panel 1.2.11's `theme-boot.js` sets
-  `data-mantine-color-scheme` in the head, so keying off that attribute no longer works); from 1.2.9 index.html
-  disables the stylesheet for a disabled Zoron; before, core disables it as its script starts, so that first frame
-  is all it can touch.
+  the frames the browser paints before Zoron's script runs (a refresh waits about 150 ms for core's bundle), in the
+  scheme core will show (panel 1.2.11's `theme-boot.js` sets `data-mantine-color-scheme` in the head); from 1.2.9
+  index.html disables the stylesheet for a disabled Zoron; before, core disables it as its script starts, so that
+  first frame is all it can touch.
+- The first frame is the saved theme's. app.css starts with `@import url('/zoron/boot.css?first-frame')` (the query
+  keeps vite's postcss-import from inlining it; the build hoists it to the top of the extension's CSS file), and an
+  import holds the first paint until it has loaded. The route (backend/src/boot.rs, revalidated on every load, ETag)
+  writes `--zoron-boot-bg`, `--zoron-boot-accent` and the backdrop and texture variables per scheme, which page.css's
+  first-frame rules read with the default look's values as fallbacks, plus the backdrop, texture and image rules for
+  `html:not([data-zoron])`. boot.rs mirrors `lightBase()`, the colour maths, `surfaceVars()`' fields and page.css's
+  backdrop and texture rules: change those and boot.rs together; `backend/src/boot-cases.json` holds expected output
+  that its Rust test produces and tests/boot.test.ts checks against `buildCss()`. It also carries the stored theme's
+  JSON as `--zoron-boot-theme`, a CSS string the script reads (`parseCssString`, lib/boot.ts) before core mounts.
 - Selectors in `buildCss` use `html:root` and `html:root[data-mantine-color-scheme=…]` to outrank Mantine's `:root`
   and core's pinned scheme overrides. Colours come from five values (two accents, background, surface, text);
   light mode derives its own palette (`lightBase()`) unless overridden.
@@ -85,16 +95,19 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   pins it to the card's bottom edge and width so it grows upward and its footer (Configure, the switch, delete) never
   moves under the pointer. Core centres it and widens it 24px a side.
 - Page transitions animate the routed page element inside core's Container (`#…-root > div > div:first-child`),
-  without fill mode; the editor (fixed, full screen) is excluded because a transform would pin it to the column.
-- A first visit with no cached theme hides the page (`data-zoron-pending`) until the fetch settles, at most 1.5s.
+  without fill mode; the editor (fixed, full screen) is excluded because a transform would pin it to the column. A
+  load plays none: `data-zoron-landing` holds them until the visitor's first pointer, key or history event, which
+  marks the pages then on screen `data-zoron-landed`.
+- A first visit whose boot stylesheet failed and has no cached theme hides the page (`data-zoron-pending`) until the
+  fetch settles, at most 1.5s.
 - The look paints before core mounts. Core's entry awaits its startup requests (settings, and icons from 1.2.7)
-  before it initialises extensions, showing its boot spinner in the stock colours meanwhile, so index.ts calls
-  `bootTheme()` as the module loads: it sets Mantine's `data-mantine-color-scheme` as the provider will (the stored
-  choice, `auto` resolved, else core's dark), paints the cached theme and starts the fetch, so a stale cache is
-  usually corrected before the page mounts; page.css gives the boot spinner the accent. It skips a Zoron that
-  index.html's `inactive-extensions` meta lists (1.2.9+); on older panels a disabled Zoron is only noticed when
-  core's first render into `#root` finds `startTheme()` (called by `initialize()`) never ran, and the paint is taken
-  back.
+  before it initialises extensions, showing its boot spinner meanwhile, so index.ts calls `bootTheme()` as the module
+  loads: it sets Mantine's `data-mantine-color-scheme` as the provider will (the stored choice, `auto` resolved, else
+  core's dark), paints the theme `--zoron-boot-theme` carried (no fetch then; it keeps the localStorage cache current
+  for a load whose stylesheet fails, which paints the cache and fetches) and starts the theme's text fonts loading. It
+  skips a Zoron that index.html's `inactive-extensions` meta lists (1.2.9+); on older panels a disabled Zoron is only
+  noticed when core's first render into `#root` finds `startTheme()` (called by `initialize()`) never ran, and the
+  paint is taken back.
 - The default look is the Carbon preset (`DEFAULT_THEME` spreads it): off-black, one muted accent whose second
   accent is only a lighter step, solid surfaces, no glow, Geist and Geist Mono. Aurora (the violet to cyan glass
   the theme started with) is a preset, and themes saved before keep their own values. Zoron's own pieces follow

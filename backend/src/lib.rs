@@ -7,6 +7,7 @@ use shared::{
 };
 use std::sync::Arc;
 
+mod boot;
 mod mail;
 mod permissions;
 mod routes;

@@ -1,6 +1,15 @@
 import { useSyncExternalStore } from 'react';
+import { BOOT_THEME_PROPERTY, parseCssString } from './boot.ts';
 import { parseTerminalPrefs, TERMINAL_PREFS_KEY, type TerminalPrefs, withTerminalPrefs } from './terminal.ts';
-import { buildCss, DEFAULT_THEME, normalizeTheme, sameTheme, themeAttributes, type ZoronTheme } from './theme.ts';
+import {
+  buildCss,
+  DEFAULT_THEME,
+  FONT_STACKS,
+  normalizeTheme,
+  sameTheme,
+  themeAttributes,
+  type ZoronTheme,
+} from './theme.ts';
 
 const STYLE_ID = 'zoron-theme';
 const CACHE_KEY = 'zoron:theme';
@@ -14,8 +23,9 @@ export const PICK_MSG = 'zoron:pick';
 /** Frame to editor: Escape inside the frame left pick mode. */
 export const PICK_END_MSG = 'zoron:pick-end';
 /**
- * A first visit has no cached theme: the page stays hidden (`data-zoron-pending`, app.css) until loadTheme() settles,
- * and at most this long, so a slow or failing request never leaves it blank.
+ * A first visit with no cached theme and no theme from /zoron/boot.css (the stylesheet failed) keeps the page hidden
+ * (`data-zoron-pending`, app.css) until loadTheme() settles, and at most this long, so a slow or failing request
+ * never leaves it blank.
  */
 const PENDING_MS = 1500;
 /** Zoron's frontend identifier, as index.html lists it among the inactive extensions (panel 1.2.9+). */
@@ -131,10 +141,26 @@ export function rememberTheme(theme: ZoronTheme) {
 }
 
 /**
- * Paints the last known theme right away so the look never flashes in after the fetch, with the visitor's terminal
- * look, which other windows (the console popout) may change later.
+ * The site theme /zoron/boot.css carried into this load (app.css imports it, and the browser revalidates it on every
+ * load, so it is the stored one), or null where it did not load (a vite dev server, a failed request).
  */
-function applyCachedTheme() {
+function bootCssTheme(): ZoronTheme | null {
+  const json = parseCssString(getComputedStyle(document.documentElement).getPropertyValue(BOOT_THEME_PROPERTY));
+  if (json === null) return null;
+  try {
+    return normalizeTheme(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Paints the site theme right away so the look never changes after the first frame: the one /zoron/boot.css carried
+ * (the first frame already shows it), else the last one this browser cached. With the visitor's terminal look,
+ * which other windows (the console popout) may change later. Returns whether the theme is the stored one, which
+ * spares the fetch.
+ */
+function applyKnownTheme(): boolean {
   let cached: string | null = null;
   try {
     cached = localStorage.getItem(CACHE_KEY);
@@ -145,6 +171,21 @@ function applyCachedTheme() {
   window.addEventListener('storage', (event) => {
     if (event.key === TERMINAL_PREFS_KEY) takeTerminalPrefs(parseTerminalPrefs(event.newValue));
   });
+  const fresh = bootCssTheme();
+  if (fresh) {
+    saved = fresh;
+    // the cache serves the loads whose stylesheet fails
+    const json = JSON.stringify(fresh);
+    if (json !== cached) {
+      try {
+        localStorage.setItem(CACHE_KEY, json);
+      } catch {
+        // private mode or full storage
+      }
+    }
+    applyTheme(saved);
+    return true;
+  }
   if (cached !== null) {
     try {
       saved = normalizeTheme(JSON.parse(cached));
@@ -155,9 +196,10 @@ function applyCachedTheme() {
   if (cached === null) {
     document.documentElement.dataset.zoronPending = '';
     pendingTimer = window.setTimeout(reveal, PENDING_MS);
-    return;
+    return false;
   }
   applyTheme(saved);
+  return false;
 }
 
 // Mantine's localStorage colour scheme manager keeps the admin's choice under this key
@@ -190,20 +232,52 @@ function dropTheme() {
   for (const key of Object.keys(data)) if (key.startsWith('zoron')) delete data[key];
 }
 
+/** What ends a load's hold on the page transitions: the visitor's first act. */
+const LANDING_END = ['pointerdown', 'keydown', 'popstate'] as const;
+/** The routed page elements core.css's transitions animate. */
+const PAGES = ':is(#dashboard-root, #server-root, #admin-root) > div > div:first-child > *';
+
+/**
+ * A load shows its page without a transition (core.css): nothing animates until the visitor first acts, and the pages
+ * on screen then are marked as landed, so only the next page plays one.
+ */
+function holdTransitions() {
+  const root = document.documentElement;
+  root.dataset.zoronLanding = '';
+  const end = () => {
+    for (const type of LANDING_END) window.removeEventListener(type, end, true);
+    for (const page of document.querySelectorAll(PAGES)) page.setAttribute('data-zoron-landed', '');
+    delete root.dataset.zoronLanding;
+  };
+  for (const type of LANDING_END) window.addEventListener(type, end, { capture: true, passive: true });
+}
+
+/**
+ * Starts the theme's text fonts loading while core still waits for its startup requests, so the page's first text
+ * paints in them rather than swapping from a fallback (fonts.css loads a face only once text uses it).
+ */
+function loadFonts(theme: ZoronTheme) {
+  for (const font of new Set([theme.font, theme.headingFont])) {
+    const family = FONT_STACKS[font]?.match(/^'([^']+)'/)?.[1];
+    if (family) document.fonts.load(`1em "${family}"`).catch(() => {});
+  }
+}
+
 /**
  * Runs while core's entry imports the extensions, before its startup requests, which core awaits before initialising
- * extensions and mounting, its boot spinner in the stock colours meanwhile. Paints the cached theme in the scheme
- * Mantine will pick and starts the fetch, so the spinner already wears the site's look and a stale cache is usually
- * corrected before the page mounts. A disabled Zoron paints nothing: from panel 1.2.9 index.html says so; before, core
- * mounts without calling initialize(), and its first render into `#root` takes the paint back.
+ * extensions and mounting, its boot spinner meanwhile. Paints the site theme in the scheme Mantine will pick, so the
+ * spinner and the page wear the look the first frame showed; only without /zoron/boot.css's theme does it fetch, to
+ * correct a stale cache, usually before the page mounts. A disabled Zoron paints nothing: from panel 1.2.9 index.html
+ * says so; before, core mounts without calling initialize(), and its first render into `#root` takes the paint back.
  */
 export function bootTheme() {
   const inactive = document.querySelector<HTMLMetaElement>('meta[name="inactive-extensions"]')?.content.split(',');
   if (inactive?.includes(IDENTIFIER)) return;
   booted = true;
   seedScheme();
-  applyCachedTheme();
-  void loadTheme();
+  holdTransitions();
+  if (!applyKnownTheme()) void loadTheme();
+  loadFonts(base);
 
   const root = document.getElementById('root');
   if (!root) return;
@@ -218,8 +292,9 @@ export function bootTheme() {
 export function startTheme() {
   started = true;
   if (booted) return;
-  applyCachedTheme();
-  void loadTheme();
+  holdTransitions();
+  if (!applyKnownTheme()) void loadTheme();
+  loadFonts(base);
 }
 
 /**
