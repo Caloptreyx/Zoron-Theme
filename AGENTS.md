@@ -120,8 +120,9 @@ navigation from the props core gave the Sidebar.
   the account avatar. Home is not lit on `/account` pages; the avatar is. The avatar opens core's account menu (the
   account, colour scheme, address redaction, logging out) by sending a right click to core's own account card
   (`Sidebar.Footer`, `accountCards()` in nav.ts), mounted hidden in the rail; without that card it goes to `/account`.
-  In the phone drawer the rail is wider and names each entry beside it (`data-labelled`), as nothing hovers there.
-  Zoron's tooltips (`zoron-tip`) are hidden without hover, so a tap never leaves one stuck.
+  In the phone drawer the rail names each entry under it (`data-labelled`, captions as in a tab bar, so the panel
+  keeps its room), as nothing hovers there. Zoron's tooltips (`classNames.tooltip` `zoron-tip`, the floating label,
+  not its trigger) are hidden without hover, so a tap never leaves one stuck.
 - Server tiles (lib/tiles.ts, elements/tiles/): by default a glyph for the game the server's egg runs (`gameGlyph()`:
   `GAME_GLYPHS`, ordered patterns over the egg's name covering Caloptreyx/game-eggs, the stock Pterodactyl and Pelican
   eggs and common runtimes; first match wins) while the theme's `tileGlyphs` is on (Studio's Pages tab; on for the
@@ -246,16 +247,19 @@ server installs, restores, transfers or is suspended for the visitor (core's `is
 of the overview, keeping the install log reachable.
 
 - Resource history: the interceptor notes whether the panel has core's `/console/history` route (`corePages` in
-  lib/routes.ts); where it does, the overview's header has a History button beside Console, and the console's
-  figures end with a history link (Telemetry.tsx, held at the row's end while the figures overflow). Core's own link
-  lives in its charts, which Zoron's console drops.
+  lib/routes.ts; only a sighting sets it, as core also runs the interceptors over partial route lists for quick
+  actions and egg configurations); where it does, the overview's header has a History button beside Console, and the
+  console's figures end with a history link (Telemetry.tsx, held at the row's end while the figures overflow). Core's
+  own link lives in its charts, which Zoron's console drops.
 
 - Data: the server, its power state and its live stats are core's server store (`useServerStore`, fed by the
   server's websocket). Activity, backups, schedules and allocations are fetched under core's query keys plus
   `'zoron-overview'`, so core's own pages' changes refresh them; each needs its page's permission (`useServerCan`)
   and its part is left out without it, and nothing is fetched for a block the theme hides. Databases are not
   fetched (core's list includes passwords).
-- Power is core's own `ServerPowerControls` (websocket, kill confirmation, other extensions' power buttons).
+- Power is core's own `ServerPowerControls` (websocket, kill confirmation, other extensions' power buttons), in
+  `.zoron-ov-power`: the server block's quiet segmented control (shell.css), core's filled stop square drawn as an
+  outline.
 - The blocks sit on a snap grid, `overviewGrid` (lib/grid.ts): `{ block, x, y, w, h }` per shown block (usage,
   activity, connect, glance, extensions; one not on it is hidden) on 12 columns, `w` 3 to 12, `h` 1 to 4 rows, rows as
   tall as their cards. normalizeTheme() allow lists, de-duplicates, clamps and settles it (`settleGrid`: no overlaps,

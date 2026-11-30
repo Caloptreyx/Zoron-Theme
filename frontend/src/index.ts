@@ -66,7 +66,8 @@ class DevCaloptreyxZoronExtension extends Extension {
     // `consolePage` (on by default): wherever the console shows (`/terminal`, or `/` with the overview off), it is
     // Zoron's console page (elements/console), switched when it mounts as well; the popout stays core's.
     ctx.extensionRegistry.routes.addServerRouteInterceptor((routes) => {
-      corePages.history = routes.some((route) => route.path === '/console/history');
+      // core also runs the interceptors over partial lists (quick actions, egg configurations): only a sighting counts
+      if (routes.some((route) => route.path === '/console/history')) corePages.history = true;
       const index = routes.findIndex((route) => route.path === '/');
       if (index === -1) return;
       const consoleRoute = routes[index];

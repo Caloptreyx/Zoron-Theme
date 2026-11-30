@@ -156,7 +156,7 @@ function RailShell({ header, footer, children }: SidebarProps) {
         styles={{ body: { height: '100%' } }}
       >
         <div className='flex h-full'>
-          {/* no hover on a phone: the rail names its tiles beside them */}
+          {/* no hover on a phone: the rail names its tiles under them */}
           <Rail area={area} account={account} labelled />
           <Panel area={area} nodes={nodes} ownsPower={ownsPower} collapsed={false} />
         </div>

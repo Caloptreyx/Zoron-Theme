@@ -295,7 +295,9 @@ html[data-zoron] .zoron-con-history > a {
 }
 
 /* core's power controls (its row and buttons, other extensions' included) as one compact segmented group: each
-   segment in its action's colour on the bar, tinted under the pointer */
+   segment in its action's colour on the bar, tinted under the pointer, filled only while pressed. The doubled class
+   outranks the theme's button style (soft, outline), so the group reads the same as the server block's and the
+   overview header's (shell.css) */
 html[data-zoron] .zoron-con-power {
   display: flex;
   grid-area: power;
@@ -307,7 +309,7 @@ html[data-zoron] .zoron-con-power > div {
   width: auto;
 }
 
-html[data-zoron] .zoron-con-power .mantine-Button-root {
+html[data-zoron] .zoron-con-power .mantine-Button-root.mantine-Button-root {
   height: var(--zoron-con-control);
   padding-inline: 12px;
   border: 1px solid var(--mantine-color-default-border);
@@ -315,6 +317,10 @@ html[data-zoron] .zoron-con-power .mantine-Button-root {
   background: transparent;
   color: color-mix(in srgb, var(--zoron-con-tone, var(--zoron-con-fg)) 85%, var(--zoron-con-fg));
   font-size: 0.8125rem;
+}
+
+html[data-zoron] .zoron-con-power .mantine-Button-root.mantine-Button-root:not(:disabled):active {
+  background: color-mix(in srgb, var(--zoron-con-tone, var(--zoron-con-fg)) 24%, transparent);
 }
 
 html[data-zoron] .zoron-con-power .mantine-Button-root[style*='--mantine-color-green-filled'] {
@@ -843,7 +849,7 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-bar {
   grid-template-columns: var(--zoron-bar-cols-phone);
   grid-template-areas: var(--zoron-bar-areas-phone);
   gap: 10px 12px;
-  padding: 8px 8px 10px 16px;
+  padding: 8px 16px 10px;
 }
 
 /* a bar under the terminal is the workspace's bottom edge: it keeps clear of the home indicator, not the prompt */

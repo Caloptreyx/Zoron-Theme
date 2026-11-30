@@ -204,7 +204,9 @@ function Overview() {
             {t('overview.history', {})}
           </Button>
         )}
-        <ServerPowerControls />
+        <div className='zoron-ov-power w-full md:w-fit'>
+          <ServerPowerControls />
+        </div>
       </div>
     </header>
   );

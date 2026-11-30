@@ -178,9 +178,14 @@ html[data-zoron-buttons='outline'] .mantine-Button-root[data-variant='filled']:n
 
 /* core draws disabled buttons with a border and dimmed text, which reads as an outline button beside a live one:
    flat and faint instead (`!important` against core's inline style); the segmented power groups (the console's bar,
-   the panel's server block) keep each segment's outline and dim it themselves */
+   the panel's server block, the overview's header) keep each segment's outline and dim it themselves */
 html[data-zoron]
-  .mantine-Button-root:is(:disabled, [data-disabled]):not([data-loading], .zoron-con-power *, .zoron-panel-head *) {
+  .mantine-Button-root:is(:disabled, [data-disabled]):not(
+    [data-loading],
+    .zoron-con-power *,
+    .zoron-panel-head *,
+    .zoron-ov-power *
+  ) {
   border-color: transparent !important;
   background: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
   color: color-mix(in srgb, var(--mantine-color-text) 38%, transparent) !important;
@@ -296,11 +301,15 @@ html[data-zoron] .mantine-Badge-root {
 }
 
 /* core's stat cards (sixteen on the admin overview) fill their icon tile with the accent: a tint of it instead, so
-   the accent keeps meaning action and current state. A tile in a usage colour (yellow to red) keeps its fill. */
+   the accent keeps meaning action and current state. A tile in a usage colour (yellow to red) keeps its fill. The
+   accent tile carries no inline colour from panel 1.2.11, and Mantine's blue before. */
 html[data-zoron]
   .mantine-Card-root
   > .flex-row
-  > .mantine-ThemeIcon-root:first-child[style*='--ti-bg: var(--mantine-color-blue-filled)'] {
+  > .mantine-ThemeIcon-root:first-child:is(
+    :not([style*='--ti-bg']),
+    [style*='--ti-bg: var(--mantine-color-blue-filled)']
+  ) {
   background: color-mix(in srgb, var(--zoron-accent) 14%, transparent);
   color: var(--zoron-accent-ui);
 }

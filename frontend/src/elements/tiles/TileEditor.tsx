@@ -98,7 +98,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
           </div>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.icon', {})}>
             {glyph && (
-              <Tooltip label={t('tiles.gameIcon', {})} className='zoron-tip'>
+              <Tooltip label={t('tiles.gameIcon', {})} classNames={{ tooltip: 'zoron-tip' }}>
                 <button
                   type='button'
                   className='zoron-server-tile-pick'
@@ -110,7 +110,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
                 </button>
               </Tooltip>
             )}
-            <Tooltip label={t('tiles.initials', {})} className='zoron-tip'>
+            <Tooltip label={t('tiles.initials', {})} classNames={{ tooltip: 'zoron-tip' }}>
               <button
                 type='button'
                 className='zoron-server-tile-pick'
@@ -123,7 +123,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
               </button>
             </Tooltip>
             {icons.map((candidate) => (
-              <Tooltip key={candidate} label={t(`tiles.icons.${candidate}`, {})} className='zoron-tip'>
+              <Tooltip key={candidate} label={t(`tiles.icons.${candidate}`, {})} classNames={{ tooltip: 'zoron-tip' }}>
                 <button
                   type='button'
                   className='zoron-server-tile-pick'
@@ -142,7 +142,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
         <section className='flex flex-col gap-2'>
           <h3 className='text-sm font-medium'>{t('tiles.color', {})}</h3>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.color', {})}>
-            <Tooltip label={t('tiles.autoColor', {})} className='zoron-tip'>
+            <Tooltip label={t('tiles.autoColor', {})} classNames={{ tooltip: 'zoron-tip' }}>
               <button
                 type='button'
                 className='zoron-server-tile-swatch'
@@ -216,7 +216,7 @@ export function TileButton({ server, size }: { server: TileServer; size: number 
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <Tooltip label={t('tiles.customize', {})} className='zoron-tip'>
+      <Tooltip label={t('tiles.customize', {})} classNames={{ tooltip: 'zoron-tip' }}>
         <button
           type='button'
           className='zoron-server-tile-button'

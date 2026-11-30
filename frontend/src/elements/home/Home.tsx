@@ -387,7 +387,7 @@ export default function Home() {
               {theme.homeLayoutChoice && (
                 <div className='zoron-home-views' role='group' aria-label={t('home.layout', {})}>
                   {HOME_LAYOUTS.map((option) => (
-                    <Tooltip key={option} label={t(LAYOUT_LABEL[option], {})} className='zoron-tip'>
+                    <Tooltip key={option} label={t(LAYOUT_LABEL[option], {})} classNames={{ tooltip: 'zoron-tip' }}>
                       <button
                         type='button'
                         className='zoron-home-view'

@@ -177,7 +177,7 @@ export default function ServerCard({
     onClick: () => void,
     look: { variant: 'light' | 'subtle'; color?: string; stop?: boolean },
   ) => (
-    <Tooltip label={label} key={key} className='zoron-tip'>
+    <Tooltip label={label} key={key} classNames={{ tooltip: 'zoron-tip' }}>
       <ActionIcon
         variant={look.variant}
         color={look.color}

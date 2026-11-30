@@ -105,7 +105,7 @@ export function AppMark() {
   return <img src={(light && app.iconLight) || app.icon} alt={app.name} className='size-9 shrink-0 object-contain' />;
 }
 
-/** The phone drawer's rail, where nothing hovers: each entry shows its name beside it instead of in a tooltip. */
+/** The phone drawer's rail, where nothing hovers: each entry shows its name under it instead of in a tooltip. */
 const LabelledContext = createContext(false);
 
 /** One rail entry: a square that rounds less when hovered or current, with core's tooltip naming it. */
@@ -153,7 +153,7 @@ function RailButton({
       withArrow
       openDelay={150}
       disabled={quiet || labelled}
-      className='zoron-tip'
+      classNames={{ tooltip: 'zoron-tip' }}
     >
       {to ? (
         // not natively draggable: the rail's own drag and drop moves servers
@@ -909,7 +909,7 @@ const AREAS: { area: Area; to: string; icon: IconDefinition; label: 'shell.home'
  * The rail: the app, search, Home and Admin, the user's folders and servers, the panel's toggle (`onToggle`, the
  * desktop's) and the avatar. The avatar opens core's account menu (the account, colour scheme, address redaction,
  * logging out) from core's own account card, `account`, kept mounted but hidden here in place of the panel's footer.
- * `labelled` (the phone drawer) names each entry beside it.
+ * `labelled` (the phone drawer) names each entry under it.
  */
 export function Rail({
   area,

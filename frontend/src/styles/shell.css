@@ -266,9 +266,10 @@ html[data-zoron] .zoron-rail-folder-head {
   background-color: transparent;
 }
 
+/* transform only: an opacity animation inside the rail's masked scroller (the edge fade) left Chromium painting the
+   open folder faded once it ended */
 @keyframes zoron-folder-open {
   from {
-    opacity: 0;
     transform: translateY(-4px);
   }
 }
@@ -362,59 +363,37 @@ html[data-zoron] .zoron-rail-avatar[data-active] .mantine-Avatar-root {
 }
 
 /*
- * The phone drawer's rail (`data-labelled`): no hover to name a tile, so each entry carries its name beside it, the
- * rail widening to hold them. The entries keep their place 14px in from the edge, where the current pill sits.
+ * The phone drawer's rail (`data-labelled`): no hover to name a tile, so each entry carries its name under it, as a
+ * tab bar does. The rail keeps its width, leaving the drawer's room to the panel beside it.
  */
-html[data-zoron] .zoron-rail[data-labelled] {
-  width: 176px;
-  align-items: stretch;
+html[data-zoron] .zoron-rail[data-labelled] .zoron-rail-btn {
+  margin-bottom: 15px;
 }
 
-html[data-zoron] .zoron-rail[data-labelled] > :not(.zoron-rail-servers) {
-  margin-left: 14px;
-}
-
-html[data-zoron] .zoron-rail[data-labelled] .zoron-rail-servers {
-  align-items: stretch;
-  padding-inline: 14px;
-}
-
-html[data-zoron] .zoron-rail[data-labelled] :is(.zoron-rail-drag, .zoron-rail-folder-wrap) {
-  justify-content: flex-start;
-}
-
-html[data-zoron] .zoron-rail[data-labelled] .zoron-rail-folder-open {
-  flex: 1;
-  align-items: stretch;
-}
-
-html[data-zoron] .zoron-rail[data-labelled] .zoron-rail-sep {
-  margin-left: 22px;
-}
-
-/* inside the entry, so a tap on the name opens it too; it overhangs the square into the widened rail */
+/* inside the entry, so a tap on the name opens it too; it hangs under the square */
 html[data-zoron] .zoron-rail-name {
   position: absolute;
-  top: 50%;
-  left: calc(100% + 12px);
-  width: calc(176px - 14px - 44px - 12px - 14px);
+  top: calc(100% + 2px);
+  left: 50%;
+  width: 68px;
   overflow: hidden;
   color: var(--mantine-color-text);
-  font-size: 0.875rem;
+  font-size: 0.6875rem;
   font-weight: 500;
-  line-height: 1.25;
-  text-align: left;
+  line-height: 13px;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translateY(-50%);
+  transform: translateX(-50%);
 }
 
 /*
- * Core's server block pinned above the panel's menu: its power row as the console's quiet segmented control, each
- * action's colour as text on a hairline outline, a tint under the pointer and a fill only while pressed. The overview
- * and the console have their own power, so there the row leaves (`data-page-power`, elements/shell/nav.ts).
+ * Core's power rows as the console's quiet segmented control, each action's colour as text on a hairline outline, a
+ * tint under the pointer and a fill only while pressed: the server block pinned above the panel's menu and the
+ * overview's header (`.zoron-ov-power`). The overview and the console have their own power, so there the server
+ * block's row leaves (`data-page-power`, elements/shell/nav.ts).
  */
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) {
+html[data-zoron] :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power) > div:has(.mantine-Button-root) {
   gap: 0;
 }
 
@@ -422,9 +401,11 @@ html[data-zoron] .zoron-panel-head[data-page-power] .mantine-Card-root > div:has
   display: none;
 }
 
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) .mantine-Button-root {
+html[data-zoron]
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+  > div:has(.mantine-Button-root)
+  .mantine-Button-root {
   --zoron-power-tone: var(--mantine-color-text);
-  height: 30px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 0;
   background: transparent;
@@ -433,44 +414,66 @@ html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-
   font-weight: 500;
 }
 
+html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) .mantine-Button-root {
+  height: 30px;
+}
+
 html[data-zoron]
-  .zoron-panel-head
-  .mantine-Card-root
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
   .mantine-Button-root[style*='--mantine-color-green-filled'] {
   --zoron-power-tone: var(--mantine-color-green-text);
 }
 
 html[data-zoron]
-  .zoron-panel-head
-  .mantine-Card-root
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
   .mantine-Button-root[style*='--mantine-color-red-filled'] {
   --zoron-power-tone: var(--mantine-color-red-text);
 }
 
+/* core's stop glyph is a filled square, which reads as a colour swatch: its outline instead, as on the server cards */
+html[data-zoron]
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+  > div:has(.mantine-Button-root)
+  .mantine-Button-root
+  svg[data-icon='stop']
+  path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 56px;
+}
+
 /* restart sits in core's tooltip wrapper, so the segments are the row's children, buttons or wrappers */
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) > * + * {
+html[data-zoron] :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power) > div:has(.mantine-Button-root) > * + * {
   margin-left: -1px;
 }
 
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) > :first-child,
+/* the end segments: the first and last buttons (or wrappers of one), whatever else core's row holds (its kill
+   confirmation, other extensions' slots) */
 html[data-zoron]
-  .zoron-panel-head
-  .mantine-Card-root
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
-  > :first-child
+  > :is(.mantine-Button-root, :has(.mantine-Button-root)):not(
+    :is(.mantine-Button-root, :has(.mantine-Button-root)) ~ *
+  ),
+html[data-zoron]
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+  > div:has(.mantine-Button-root)
+  > :has(.mantine-Button-root):not(:is(.mantine-Button-root, :has(.mantine-Button-root)) ~ *)
   .mantine-Button-root {
   border-start-start-radius: var(--zoron-control-radius, 8px);
   border-end-start-radius: var(--zoron-control-radius, 8px);
 }
 
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) > :last-child,
 html[data-zoron]
-  .zoron-panel-head
-  .mantine-Card-root
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
-  > :last-child
+  > :is(.mantine-Button-root, :has(.mantine-Button-root)):not(:has(~ .mantine-Button-root, ~ * .mantine-Button-root)),
+html[data-zoron]
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+  > div:has(.mantine-Button-root)
+  > :has(.mantine-Button-root):not(:has(~ .mantine-Button-root, ~ * .mantine-Button-root))
   .mantine-Button-root {
   border-start-end-radius: var(--zoron-control-radius, 8px);
   border-end-end-radius: var(--zoron-control-radius, 8px);
@@ -478,8 +481,7 @@ html[data-zoron]
 
 @media (hover: hover) {
   html[data-zoron]
-    .zoron-panel-head
-    .mantine-Card-root
+    :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
     > div:has(.mantine-Button-root)
     .mantine-Button-root:not(:disabled):hover {
     background: color-mix(in srgb, var(--zoron-power-tone) 12%, transparent);
@@ -487,14 +489,16 @@ html[data-zoron]
 }
 
 html[data-zoron]
-  .zoron-panel-head
-  .mantine-Card-root
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
   .mantine-Button-root:not(:disabled):active {
   background: color-mix(in srgb, var(--zoron-power-tone) 24%, transparent);
 }
 
-html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) .mantine-Button-root:disabled {
+html[data-zoron]
+  :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+  > div:has(.mantine-Button-root)
+  .mantine-Button-root:disabled {
   background: transparent;
   color: var(--mantine-color-dimmed);
   opacity: 0.6;
