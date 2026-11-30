@@ -82,6 +82,7 @@ export const SECTION_FIELDS = {
     homeGroups: 'layout.homeGroups',
     homeLayoutChoice: 'layout.homeLayoutChoice',
     greeting: 'layout.greeting',
+    tileGlyphs: 'layout.tileGlyphs',
   },
   server: {
     serverOverview: 'overviewSection.opensOn',

@@ -229,6 +229,11 @@ export interface ZoronTheme {
   homeGroups: boolean;
   /** A switch on the servers page lets each visitor pick their own layout, kept in their browser. */
   homeLayoutChoice: boolean;
+  /**
+   * Server tiles show a glyph for the game their egg runs (lib/tiles.ts, `gameGlyph()`), initials for an egg it does
+   * not know; a tile the user customized keeps their look.
+   */
+  tileGlyphs: boolean;
   /** Zoron's server overview (elements/server) as the page a server opens on; the console moves to `/terminal`. */
   serverOverview: boolean;
   /**
@@ -411,6 +416,7 @@ export const DEFAULT_THEME: ZoronTheme = {
   homeLayout: 'cards',
   homeGroups: false,
   homeLayoutChoice: true,
+  tileGlyphs: true,
   serverOverview: true,
   overviewGrid: overviewTemplate(OVERVIEW_SECTIONS, 'split'),
   overviewUsage: 'bars',
@@ -1023,6 +1029,8 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
     homeLayout: choice(r.homeLayout, HOME_LAYOUTS, d.homeLayout),
     homeGroups: flag(r.homeGroups, d.homeGroups),
     homeLayoutChoice: flag(r.homeLayoutChoice, d.homeLayoutChoice),
+    // a theme saved before the switch (every saved theme has an accent) keeps the initials it showed
+    tileGlyphs: flag(r.tileGlyphs, r.accent === undefined ? d.tileGlyphs : false),
     serverOverview: flag(r.serverOverview, d.serverOverview),
     overviewGrid: overviewGrid(r, d.overviewGrid, overviewExtensions),
     overviewUsage: choice(r.overviewUsage, OVERVIEW_USAGE, d.overviewUsage),

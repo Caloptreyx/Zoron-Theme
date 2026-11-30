@@ -4,11 +4,14 @@ import { ColorInput } from '@mantine/core';
 import { useState } from 'react';
 import { HEX, toHexColor } from '../../lib/color.ts';
 import { Button, Modal, ModalFooter, TextInput, Tooltip } from '../../lib/core.ts';
+import { useZoronTheme } from '../../lib/store.ts';
 import {
   cleanTileName,
+  gameGlyph,
   normalizeTile,
   serverTile,
   TILE_ICONS,
+  TILE_INITIALS,
   TILE_NAME_MAX,
   TILE_SWATCHES,
   type TileIcon,
@@ -16,22 +19,21 @@ import {
 } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { TILE_ICON_DEFS, TileSquare } from './TileFace.tsx';
-import { useSaveTile, useServerTile, useServerTiles } from './useTiles.ts';
-
-type TileServer = { uuid: string; name: string };
+import { type TileServer, useSaveTile, useServerTile, useServerTiles } from './useTiles.ts';
 
 /**
  * "Customize tile": a server's own name, icon and colour for this user, with a live preview. The name's placeholder
- * is the real name; a name equal to it is not kept. Save closes at once (the change shows everywhere, and is undone
- * with a toast if the panel refuses it); Reset puts the default tile back. Render it only while open, so it starts
- * from the saved look.
+ * is the real name; a name equal to it is not kept. Where the theme gives the server a game glyph, the icon picks
+ * start with it (the default) and the initials (kept as `icon: 'initials'`). Save closes at once (the change shows
+ * everywhere, and is undone with a toast if the panel refuses it); Reset puts the default tile back. Render it only
+ * while open, so it starts from the saved look.
  */
 export function TileEditor({ server, onClose }: { server: TileServer; onClose: () => void }) {
   const { t } = useExtTranslations();
   const saved = useServerTiles()[server.uuid];
   const save = useSaveTile();
   const [name, setName] = useState(saved?.name ?? '');
-  const [icon, setIcon] = useState<TileIcon | null>(saved?.icon ?? null);
+  const [icon, setIcon] = useState<TileIcon | typeof TILE_INITIALS | null>(saved?.icon ?? null);
   const [color, setColor] = useState(saved?.color ?? '');
   const [query, setQuery] = useState('');
 
@@ -41,7 +43,8 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
     icon: icon ?? undefined,
     color: HEX.test(color) ? color.toLowerCase() : undefined,
   };
-  const preview = serverTile(server.name, draft);
+  const glyph = useZoronTheme().tileGlyphs ? gameGlyph(server.egg?.name) : null;
+  const preview = serverTile(server.name, draft, glyph);
   const colorInvalid = color !== '' && !HEX.test(color);
   const needle = query.trim().toLowerCase();
   const icons = TILE_ICONS.filter(
@@ -94,13 +97,27 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
             />
           </div>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.icon', {})}>
+            {glyph && (
+              <Tooltip label={t('tiles.gameIcon', {})} className='zoron-tip'>
+                <button
+                  type='button'
+                  className='zoron-server-tile-pick'
+                  aria-pressed={icon === null}
+                  aria-label={t('tiles.gameIcon', {})}
+                  onClick={() => setIcon(null)}
+                >
+                  <FontAwesomeIcon icon={TILE_ICON_DEFS[glyph]} />
+                </button>
+              </Tooltip>
+            )}
             <Tooltip label={t('tiles.initials', {})} className='zoron-tip'>
               <button
                 type='button'
                 className='zoron-server-tile-pick'
-                aria-pressed={icon === null}
+                // without a game glyph the initials are the default, kept as no icon
+                aria-pressed={glyph ? icon === TILE_INITIALS : icon === null || icon === TILE_INITIALS}
                 aria-label={t('tiles.initials', {})}
-                onClick={() => setIcon(null)}
+                onClick={() => setIcon(glyph ? TILE_INITIALS : null)}
               >
                 <span className='text-xs font-semibold'>{preview.initials}</span>
               </button>

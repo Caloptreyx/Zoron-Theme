@@ -1,7 +1,8 @@
 /**
  * Server tiles: the square that stands for a server in the rail, on the servers page, the overview and the console.
- * By default its initials on a muted colour from its name; each user may give a server their own name, colour and
- * icon, saved in core's user settings (account scope) under TILES_KEY as a map of server uuid to `TileStyle`.
+ * By default a glyph for the game its egg runs (`gameGlyph()`, while the theme's `tileGlyphs` is on), else its
+ * initials, on a muted colour from its name; each user may give a server their own name, colour and icon, saved in
+ * core's user settings (account scope) under TILES_KEY as a map of server uuid to `TileStyle`.
  * Pure, so the tests can run it without the panel. The saved map comes back from the API as any JSON, so
  * `normalizeTiles()` checks every field before anything shows it.
  */
@@ -54,21 +55,42 @@ export const TILE_ICONS = [
   'moon',
   'star',
   'rocket',
+  'user-astronaut',
   'robot',
   'meteor',
   'globe',
   'anchor',
   'crosshairs',
+  'person-rifle',
+  'jet-fighter',
   'bomb',
+  'biohazard',
   'paw',
   'campground',
+  'gear',
+  'industry',
+  'wrench',
+  'truck',
+  'car',
+  'flag-checkered',
+  'train',
+  'hockey-puck',
+  'guitar',
+  'headset',
+  'database',
   'server',
   'terminal',
 ] as const;
 export type TileIcon = (typeof TILE_ICONS)[number];
 
-/** A user's own look for one server; a field left out keeps the default (the real name, the colour, initials). */
-export type TileStyle = { name?: string; color?: string; icon?: TileIcon };
+/** A user's pick of the initials over the game glyph their server's tile would show by default. */
+export const TILE_INITIALS = 'initials';
+
+/**
+ * A user's own look for one server; a field left out keeps the default (the real name, the colour, the game glyph or
+ * the initials). `icon: 'initials'` keeps the initials where the default would be a game glyph.
+ */
+export type TileStyle = { name?: string; color?: string; icon?: TileIcon | typeof TILE_INITIALS };
 /** Every customized server's look, by server uuid. */
 export type ServerTiles = Readonly<Record<string, TileStyle>>;
 
@@ -84,6 +106,92 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const CONTROL = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
 export const isTileIcon = (value: unknown): value is TileIcon => TILE_ICONS.some((icon) => icon === value);
+
+/**
+ * Egg names to the glyph a server's default tile shows, first match winning: the eggs in Caloptreyx/game-eggs, the
+ * stock Pterodactyl and Pelican ones, and common runtimes. Matched against the egg's name in lower case, apostrophes
+ * dropped and other punctuation made a space, so a custom egg called "Paper 1.21" or "Rust (modded)" finds its game
+ * too; an egg nothing matches shows initials.
+ */
+const GAME_GLYPHS: readonly (readonly [RegExp, TileIcon])[] = [
+  // proxies before the Minecraft servers they front
+  [/\b(bungee ?cord|waterfall|velocity|waterdog(pe)?|gate ?proxy)\b/, 'cubes'],
+  [
+    /minecraft|\b(paper(mc)?|spigot|(craft)?bukkit|purpur|folia|pufferfish|(neo)?forge|fabric|quilt|sponge(forge|vanilla)?|mohist|magma|arclight|canvas ?mc|nanolimbo|viaaas|cuberite|pocketmine( mp)?|(power)?nukkitx?|bedrock|geyser|ftb|modrinth|technic|curseforge|classicube|mcgalaxy|glowstone|minestom|luanti|minetest)\b/,
+    'cube',
+  ],
+  [/\brust\b/, 'gear'],
+  [/counter ?strike|\bcs ?(go|2d|2|source|1 6)\b|global offensive/, 'crosshairs'],
+  [
+    /\b(quake|xonotic|openarena|urban terror|et legacy|enemy territory|assaultcube|sauerbraten|teeworlds|ddnet|soldat|zandronum|open fortress|team fortress|tf2|fistful of frags|deathmatch)\b/,
+    'crosshairs',
+  ],
+  [/\b(half life|hlds|black mesa|sven co ?op)\b/, 'flask'],
+  [
+    /\b(arma|reforger|squad|insurgency|ground branch|harsh doorstop|americas army|battalion|holdfast|post scriptum|hell let loose|day of defeat)\b/,
+    'person-rifle',
+  ],
+  [/\b(nuclear option|dcs world)\b/, 'jet-fighter'],
+  [
+    /zomboid|left 4 dead|\b(l4d2?|no more room in hell|nmrih|killing floor|contagion|7 days to die|humanitz|dayz|unturned|zombies?)\b/,
+    'biohazard',
+  ],
+  [/\b(scp|secret laboratory)\b/, 'skull'],
+  [/\b(ark|pixark|path of titans|the isle|dragonwilds)\b/, 'dragon'],
+  [/\bpalworld\b/, 'paw'],
+  [/\bvalheim\b/, 'mountain'],
+  [/\b(conan exiles|mordhau|chivalry|mount blade|renown|swords n magic)\b/, 'khanda'],
+  [/\bv rising\b/, 'moon'],
+  [/\b(terraria|tmodloader)\b/, 'tree'],
+  [/\bcore ?keeper\b/, 'gem'],
+  [/\b(enshrouded|frozen flame)\b/, 'fire'],
+  [/\bcryofall\b/, 'snowflake'],
+  [/\bhytale\b/, 'chess-rook'],
+  [/\bveloren\b/, 'hat-wizard'],
+  [/\brimworld\b/, 'seedling'],
+  [
+    /\b(dont starve|icarus|longvinter|smalland|necesse|sons of the forest|the forest|green hell|scum|rising world|wurm|vintage story|plains of pain|solace crafting|romestead|soulmask|voyagers of nera)\b/,
+    'campground',
+  ],
+  [/\b(satisfactory|factorio|clusterio|foundry|mindustry|eco|colony survival|captain of industry)\b/, 'industry'],
+  [/\b(among us|crewlink|impostor)\b/, 'user-astronaut'],
+  [/\b(barotrauma|windrose)\b/, 'anchor'],
+  [
+    /\b(space engineers|empyrion|avorion|astroneer|starmade|space station|tachyons|kerbal|ksp|archean|starbound|stationeers)\b/,
+    'rocket',
+  ],
+  [/\b(truck simulator|ets ?2)\b/, 'truck'],
+  [/\b(beammp|kissmp|beamng|automobilista|assetto corsa|supertuxkart|rfactor)\b/, 'flag-checkered'],
+  [
+    /\b(gta|grand theft|multi theft|mta|fivem|redm|rage ?mp|ragecoop|alt ?v|open mp|samp|onset|los angeles crimes|lac online|nova life)\b/,
+    'car',
+  ],
+  [/\b(garrys mod|gmod|s&box|sbox)\b/, 'wrench'],
+  [/\bopenttd\b/, 'train'],
+  [/\bopenra\b/, 'chess-knight'],
+  [/\btower unite\b/, 'dice-d20'],
+  [/\bpuck\b/, 'hockey-puck'],
+  [/\bclone hero\b/, 'guitar'],
+  [/\bsonic robo blast\b/, 'bolt'],
+  [/teamspeak|\b(ts3|mumble|murmur)\b/, 'headset'],
+  // a Source game the rules above do not name
+  [/\bsource engine\b/, 'gamepad'],
+  [/\b(discord|bot)\b/, 'robot'],
+  [/\b(mariadb|mysql|postgres(ql)?|redis|mongo(db)?|influxdb|database)\b/, 'database'],
+  [/\b(nginx|caddy|apache|web ?server|php|wordpress)\b/, 'globe'],
+  [/\b(node ?js|nodejs|python|java|bun|deno|golang|dotnet|lua|generic)\b/, 'terminal'],
+];
+
+/** The glyph for the game an egg runs, or null when it is not one Zoron knows (the tile keeps its initials). */
+export function gameGlyph(egg: string | null | undefined): TileIcon | null {
+  if (!egg) return null;
+  const key = egg
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^\p{L}\p{N}&]+/gu, ' ')
+    .trim();
+  return GAME_GLYPHS.find(([pattern]) => pattern.test(key))?.[1] ?? null;
+}
 
 /** A name's hue, so a server tile or folder keeps its colour wherever it shows. */
 export function hueOf(name: string): number {
@@ -122,7 +230,7 @@ export function normalizeTile(raw: unknown): TileStyle | null {
   const name = 'name' in raw && typeof raw.name === 'string' ? cleanTileName(raw.name) : '';
   if (name) tile.name = name;
   if ('color' in raw && typeof raw.color === 'string' && HEX.test(raw.color)) tile.color = raw.color.toLowerCase();
-  if ('icon' in raw && isTileIcon(raw.icon)) tile.icon = raw.icon;
+  if ('icon' in raw && (isTileIcon(raw.icon) || raw.icon === TILE_INITIALS)) tile.icon = raw.icon;
   return tile.name || tile.color || tile.icon ? tile : null;
 }
 
@@ -178,9 +286,9 @@ export type Tile = {
 /**
  * A server's tile. Without a colour of the user's, a muted two step gradient of one hue from the real name, the same
  * in the rail and on the page, kept under 55% saturation so a column of them reads as identity, not a rainbow beside
- * the one accent.
+ * the one accent. Without an icon of the user's, `glyph` (the game's, or null) or the initials.
  */
-export function serverTile(name: string, style?: TileStyle): Tile {
+export function serverTile(name: string, style?: TileStyle, glyph: TileIcon | null = null): Tile {
   const label = style?.name ?? name;
   const hue = hueOf(name);
   // a colour of the user's runs to a darker step of itself
@@ -191,7 +299,7 @@ export function serverTile(name: string, style?: TileStyle): Tile {
     label,
     custom: style?.name !== undefined,
     initials: initialsOf(label),
-    icon: style?.icon ?? null,
+    icon: style?.icon === TILE_INITIALS ? null : (style?.icon ?? glyph),
     background: `linear-gradient(135deg,${from},${to})`,
     // the glyph sits on the gradient's middle: white where it reads 4.5:1 there, else black, which then always does
     ink: contrastRatio('#ffffff', mix(from, to, 0.5)) >= 4.5 ? '#ffffff' : '#000000',

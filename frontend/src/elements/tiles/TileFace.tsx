@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
 import {
   faAnchor,
+  faBiohazard,
   faBolt,
   faBomb,
   faBookSkull,
   faCampground,
+  faCar,
   faChessKnight,
   faChessRook,
   faCoins,
@@ -12,23 +14,32 @@ import {
   faCrown,
   faCube,
   faCubes,
+  faDatabase,
   faDiceD20,
   faDragon,
   faDungeon,
   faFire,
+  faFlagCheckered,
   faFlask,
   faGamepad,
+  faGear,
   faGem,
   faGhost,
   faGlobe,
+  faGuitar,
   faHammer,
   faHatWizard,
+  faHeadset,
+  faHockeyPuck,
+  faIndustry,
+  faJetFighter,
   faKhanda,
   faLeaf,
   faMeteor,
   faMoon,
   faMountain,
   faPaw,
+  faPersonRifle,
   faRobot,
   faRocket,
   faScroll,
@@ -40,16 +51,20 @@ import {
   faStar,
   faSun,
   faTerminal,
+  faTrain,
   faTree,
   faTrophy,
+  faTruck,
+  faUserAstronaut,
   faWandMagicSparkles,
   faWater,
+  faWrench,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { Tile, TileIcon } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { useServerTile } from './useTiles.ts';
+import { type TileServer, useServerTile } from './useTiles.ts';
 
 /** lib/tiles.ts's icon names to their FontAwesome icons. */
 export const TILE_ICON_DEFS: Record<TileIcon, IconDefinition> = {
@@ -87,14 +102,29 @@ export const TILE_ICON_DEFS: Record<TileIcon, IconDefinition> = {
   moon: faMoon,
   star: faStar,
   rocket: faRocket,
+  'user-astronaut': faUserAstronaut,
   robot: faRobot,
   meteor: faMeteor,
   globe: faGlobe,
   anchor: faAnchor,
   crosshairs: faCrosshairs,
+  'person-rifle': faPersonRifle,
+  'jet-fighter': faJetFighter,
   bomb: faBomb,
+  biohazard: faBiohazard,
   paw: faPaw,
   campground: faCampground,
+  gear: faGear,
+  industry: faIndustry,
+  wrench: faWrench,
+  truck: faTruck,
+  car: faCar,
+  'flag-checkered': faFlagCheckered,
+  train: faTrain,
+  'hockey-puck': faHockeyPuck,
+  guitar: faGuitar,
+  headset: faHeadset,
+  database: faDatabase,
   server: faServer,
   terminal: faTerminal,
 };
@@ -127,15 +157,7 @@ export function TileSquare({ tile, size, className = '' }: { tile: Tile; size: n
  * A server's small tile and its name as a heading (the console's command bar): the user's own name when there is
  * one, the real one in the heading's title.
  */
-export function TileHeading({
-  server,
-  size,
-  className,
-}: {
-  server: { uuid: string; name: string };
-  size: number;
-  className: string;
-}) {
+export function TileHeading({ server, size, className }: { server: TileServer; size: number; className: string }) {
   const { t } = useExtTranslations();
   const tile = useServerTile(server);
   return (

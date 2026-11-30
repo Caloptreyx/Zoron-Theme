@@ -68,11 +68,10 @@ import {
   useUserStore,
 } from '../../lib/core.ts';
 import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
-import { serverTile } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { TileEditor } from '../tiles/TileEditor.tsx';
 import { TileGlyph, tileStyle } from '../tiles/TileFace.tsx';
-import { useServerTile, useServerTiles } from '../tiles/useTiles.ts';
+import { useServerTile, useTileOf } from '../tiles/useTiles.ts';
 import {
   type DropPart,
   dropAction,
@@ -91,9 +90,9 @@ import {
 } from './folders.ts';
 
 /** The fields of core's server list entries the rail reads. */
-type Server = RailServer & { uuidShort: string; isSuspended: boolean };
-/** What a dragged tile carries: the drag, and the name its floating copy is drawn from. */
-type DragData = { drag: RailDrag; name: string };
+type Server = RailServer & { uuidShort: string; isSuspended: boolean; egg?: { name: string } };
+/** What a dragged tile carries: the drag, and the name (and a server's egg) its floating copy is drawn from. */
+type DragData = { drag: RailDrag; name: string; egg?: { name: string } };
 
 /** How many loose servers (in no group) the rail lists; the rest are a search or the servers page away. */
 const RAIL_SERVERS = 8;
@@ -220,7 +219,11 @@ function ServerButton({
   const tile = useServerTile(server);
   const groups = useUserStore((state) => state.serverGroups);
   const [dialog, setDialog] = useState<'tile' | 'move' | null>(null);
-  const data: DragData = { drag: { kind: 'server', serverUuid: server.uuid, from }, name: server.name };
+  const data: DragData = {
+    drag: { kind: 'server', serverUuid: server.uuid, from },
+    name: server.name,
+    egg: server.egg,
+  };
   const drag = useDraggable({ id: serverDragId(server, from), data });
   const drop = useRailDrop(
     from ? `member:${from}:${server.uuid}` : `server:${server.uuid}`,
@@ -491,7 +494,7 @@ function RailFolder({
   const data: DragData = { drag: { kind: 'folder', groupUuid: group.uuid }, name: group.name };
   const drag = useDraggable({ id: `folder:${group.uuid}`, data });
   const { servers, loaded } = useGroupServers(group);
-  const tiles = useServerTiles();
+  const tileOf = useTileOf();
   const groups = useUserStore((state) => state.serverGroups);
   if (group.serverOrder.length === 0 || (loaded && servers.length === 0)) return null;
 
@@ -548,7 +551,7 @@ function RailFolder({
         {servers.length > 0 ? (
           <span className='zoron-rail-folder-grid'>
             {servers.slice(0, FOLDER_PREVIEW).map((server) => {
-              const tile = serverTile(server.name, tiles[server.uuid]);
+              const tile = tileOf(server);
               return (
                 <span key={server.uuid} style={tileStyle(tile)}>
                   <TileGlyph tile={tile} letters={1} />
@@ -746,7 +749,7 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
   const [hover, setHover] = useState<Hover>(null);
   // a folder's group uuid, or a server's drag id (serverDragId)
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const tiles = useServerTiles();
+  const tileOf = useTileOf();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
@@ -805,7 +808,9 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
   };
 
   const ghostTile =
-    dragging?.drag.kind === 'server' ? serverTile(dragging.name, tiles[dragging.drag.serverUuid]) : null;
+    dragging?.drag.kind === 'server'
+      ? tileOf({ uuid: dragging.drag.serverUuid, name: dragging.name, egg: dragging.egg })
+      : null;
   const ghostColor = dragging?.drag.kind === 'folder' ? folderColor(dragging.name) : null;
   const folders = [...groups].sort((a, b) => a.order - b.order);
   // the folders the rail shows (empty groups are left out), the list Move up and Move down step along

@@ -9,7 +9,9 @@ import {
   useToast,
   useUserSetting,
 } from '../../lib/core.ts';
+import { useZoronTheme } from '../../lib/store.ts';
 import {
+  gameGlyph,
   normalizeTiles,
   type ServerTiles,
   serverTile,
@@ -18,6 +20,9 @@ import {
   type TileStyle,
   withTile,
 } from '../../lib/tiles.ts';
+
+/** What a tile is drawn from: core's server objects all carry the egg. */
+export type TileServer = { uuid: string; name: string; egg?: { name: string } };
 
 /** Core parses each setting through a schema; this one is normalizeTiles(), so a malformed map reads as none. */
 const tilesSchema = z.unknown().transform(normalizeTiles);
@@ -51,9 +56,17 @@ export function useServerTiles(): ServerTiles {
   return unsaved?.tiles ?? saved;
 }
 
+/** Draws any server's tile with the user's look and the theme's game glyphs (Studio's draft included). */
+export function useTileOf() {
+  const tiles = useServerTiles();
+  const glyphs = useZoronTheme().tileGlyphs;
+  return (server: TileServer): Tile =>
+    serverTile(server.name, tiles[server.uuid], glyphs ? gameGlyph(server.egg?.name) : null);
+}
+
 /** A server's tile with the user's look applied. */
-export function useServerTile(server: { uuid: string; name: string }): Tile {
-  return serverTile(server.name, useServerTiles()[server.uuid]);
+export function useServerTile(server: TileServer): Tile {
+  return useTileOf()(server);
 }
 
 /**

@@ -214,6 +214,20 @@ describe('normalizeTheme', () => {
     assert.equal(normalizeTheme({ homeLayoutChoice: false }).homeLayoutChoice, false);
   });
 
+  test('game glyphs on tiles: on by default and for new saves, off for a theme saved before the switch', () => {
+    assert.equal(DEFAULT_THEME.tileGlyphs, true);
+    assert.equal(normalizeTheme(undefined).tileGlyphs, true);
+    assert.equal(normalizeTheme({}).tileGlyphs, true);
+    // every theme Zoron saved has an accent; one without the switch predates it and keeps its initials
+    const { tileGlyphs: _, ...before } = DEFAULT_THEME;
+    assert.equal(normalizeTheme(JSON.parse(JSON.stringify(before))).tileGlyphs, false);
+    assert.equal(normalizeTheme({ ...before, tileGlyphs: true }).tileGlyphs, true);
+    assert.equal(normalizeTheme({ ...DEFAULT_THEME, tileGlyphs: false }).tileGlyphs, false);
+    assert.equal(normalizeTheme({ tileGlyphs: 'yes' }).tileGlyphs, true);
+    // a preset leaves it alone
+    assert.equal(applyPreset({ ...DEFAULT_THEME, tileGlyphs: false }, PRESETS[1].look).tileGlyphs, false);
+  });
+
   test('overview activity entries: whole numbers clamped to 3..20', () => {
     assert.equal(normalizeTheme({ overviewActivityCount: 12 }).overviewActivityCount, 12);
     assert.equal(normalizeTheme({ overviewActivityCount: 12.6 }).overviewActivityCount, 13);

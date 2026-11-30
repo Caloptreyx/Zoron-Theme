@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { contrastRatio, mix } from '../frontend/src/lib/color.ts';
 import {
   cleanTileName,
+  gameGlyph,
   initialsOf,
   MAX_TILE_SERVERS,
   normalizeTiles,
@@ -50,15 +51,16 @@ describe('server tiles', () => {
     assert.deepEqual(normalizeTiles({ [A]: { name: 7, color: '#AABBCC' } }), { [A]: { color: '#aabbcc' } });
   });
 
-  test('colours must be #rrggbb, icons from the list; unknown fields go', () => {
+  test('colours must be #rrggbb, icons from the list or the initials; unknown fields go', () => {
     assert.deepEqual(
       normalizeTiles({
         [A]: { color: 'red', icon: 'dragon', extra: 1, style: 'x' },
         [B]: { color: '#abc', icon: 'not-an-icon' },
         [uuid(3)]: { color: 'url(x)#aabbcc' },
         [uuid(4)]: { icon: 'initials', name: 'Hub' },
+        [uuid(5)]: { icon: 'Initials' },
       }),
-      { [A]: { icon: 'dragon' }, [uuid(4)]: { name: 'Hub' } },
+      { [A]: { icon: 'dragon' }, [uuid(4)]: { icon: 'initials', name: 'Hub' } },
     );
   });
 
@@ -135,5 +137,53 @@ describe('server tiles', () => {
     // dark tiles keep white letters, light ones turn dark
     assert.equal(serverTile('x', { color: '#3d3db8' }).ink, '#ffffff');
     assert.equal(serverTile('x', { color: '#b8993d' }).ink, '#000000');
+  });
+
+  test('an egg finds its game glyph, punctuation and case aside; an unknown one keeps the initials', () => {
+    const cases: [string | undefined, string | null][] = [
+      ['Paper', 'cube'],
+      ['Minecraft: Java Edition (Fabric)', 'cube'],
+      ['Forge Minecraft', 'cube'],
+      ['Minecraft: Bedrock Edition (PocketMine-MP)', 'cube'],
+      ['Minecraft: Java Edition (Velocity proxy)', 'cubes'],
+      ['Bungeecord', 'cubes'],
+      ['Rust (Autowipe)', 'gear'],
+      ['Counter-Strike: Global Offensive', 'crosshairs'],
+      ['Counter-Strike 1.6 - ReHLDS', 'crosshairs'],
+      ['CS2D', 'crosshairs'],
+      ['Valheim Plus', 'mountain'],
+      ["Garry's Mod", 'wrench'],
+      ['Garrys Mod', 'wrench'],
+      ['s&box', 'wrench'],
+      ['ARK: Survival Ascended', 'dragon'],
+      ["Don't Starve Together", 'campground'],
+      ['Euro Truck Simulator 2', 'truck'],
+      ['Teamspeak3 Server', 'headset'],
+      ['Terraria: tModLoader', 'tree'],
+      ['Project Zomboid', 'biohazard'],
+      ['Nodejs Generic', 'terminal'],
+      // "Java" in a Minecraft egg is Minecraft, not a runtime
+      ['Minecraft: Java Edition (Vanilla)', 'cube'],
+      // a word inside another does not count
+      ['Trusty Proxy', null],
+      ['Economy', null],
+      ['Modiverse', null],
+      ['', null],
+      [undefined, null],
+    ];
+    for (const [egg, glyph] of cases) assert.equal(gameGlyph(egg), glyph, egg);
+    for (const [, glyph] of cases) assert.ok(glyph === null || TILE_ICONS.some((icon) => icon === glyph));
+  });
+
+  test("the game glyph is the default; the user's icon, or their pick of initials, wins", () => {
+    assert.equal(serverTile('Survival', undefined, 'cube').icon, 'cube');
+    assert.equal(serverTile('Survival', { color: '#336699' }, 'cube').icon, 'cube');
+    assert.equal(serverTile('Survival', { icon: 'dragon' }, 'cube').icon, 'dragon');
+    const initials = serverTile('Survival', { icon: 'initials' }, 'cube');
+    assert.equal(initials.icon, null);
+    assert.equal(initials.initials, 'Su');
+    assert.equal(serverTile('Survival', { icon: 'initials' }).icon, null);
+    // the glyph changes nothing else: the hue still comes from the name
+    assert.equal(serverTile('Survival', undefined, 'cube').background, serverTile('Survival').background);
   });
 });

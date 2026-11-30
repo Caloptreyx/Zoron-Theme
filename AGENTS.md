@@ -122,10 +122,14 @@ navigation from the props core gave the Sidebar.
   (`Sidebar.Footer`, `accountCards()` in nav.ts), mounted hidden in the rail; without that card it goes to `/account`.
   In the phone drawer the rail is wider and names each entry beside it (`data-labelled`), as nothing hovers there.
   Zoron's tooltips (`zoron-tip`) are hidden without hover, so a tap never leaves one stuck.
-- Server tiles (lib/tiles.ts, elements/tiles/): by default the initials (two words' first letters, or a lone word's
-  first two characters: "Survival" is "Su") on a muted gradient of a hue hashed from the
-  real name (`serverTile`). Each user may give a server their own name (1 to 32 characters, one line, no control
-  or bidi characters), icon (`TILE_ICONS`, FontAwesome solid, mapped in TileFace.tsx; or the initials) and colour
+- Server tiles (lib/tiles.ts, elements/tiles/): by default a glyph for the game the server's egg runs (`gameGlyph()`:
+  `GAME_GLYPHS`, ordered patterns over the egg's name covering Caloptreyx/game-eggs, the stock Pterodactyl and Pelican
+  eggs and common runtimes; first match wins) while the theme's `tileGlyphs` is on (Studio's Pages tab; on for the
+  default look and new saves, off for a theme saved before 1.0.10, which has an `accent` but no `tileGlyphs`), else the
+  initials (two words' first letters, or a lone word's first two characters: "Survival" is "Su"), on a muted gradient
+  of a hue hashed from the real name (`serverTile`). Each user may give a server their own name (1 to 32 characters,
+  one line, no control or bidi characters), icon (`TILE_ICONS`, FontAwesome solid, mapped in TileFace.tsx; or
+  `'initials'`, which keeps the initials where the default would be a game glyph) and colour
   (`TILE_SWATCHES`, the tiles' own range, or any `#rrggbb`), in core's user settings, account scope, under
   `zoron::server_tiles` (uuid to `{ name?, color?, icon? }`, at most 300 servers, the oldest edit dropped). Core's
   `useUserSetting` reads it through a zod schema that is `normalizeTiles()`, so a missing or malformed value reads as
@@ -498,7 +502,8 @@ in the draft; the preview and drawings use the last valid normalized draft.
   Keyboard: arrows move a block, Shift and the arrows resize it, Delete hides it, announced in a polite live region.
   Each gesture is one `set()` (with `overviewExtensions` following the grid), so one undo step.
 - The Pages tab: the servers page switch, then while it is on `homeLayout` (each tile a `HomeLayoutMock`),
-  `homeGroups` and `homeLayoutChoice`; the greeting.
+  `homeGroups` and `homeLayoutChoice`; the greeting; Server tiles (`tileGlyphs`, over a row of sample tiles drawn
+  with the draft's setting).
 - The console's arrange canvas (ConsoleArrange.tsx): a drawing of the workspace with a top and a bottom bar, the
   terminal in the scheme's colours with a chip slot under its toolbar and one above its prompt, a labelled side slot
   left and right (the placed details panel holds a Commands tab slot, for chips kept to the panel), and a "Hidden"

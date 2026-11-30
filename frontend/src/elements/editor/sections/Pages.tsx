@@ -1,8 +1,20 @@
 import type { SectionProps } from './types.ts';
 import { HOME_LAYOUTS, type ZoronTheme } from '../../../lib/theme.ts';
+import { gameGlyph, serverTile } from '../../../lib/tiles.ts';
 import { useExtTranslations } from '../../../translations.ts';
+import { TileSquare } from '../../tiles/TileFace.tsx';
 import { ChoiceTiles, Group, ToggleField } from '../controls.tsx';
 import { HomeLayoutMock } from '../mocks.tsx';
+
+/** Made up servers and their eggs, drawn as `tileGlyphs` draws them under its switch. */
+const SAMPLE_SERVERS = [
+  ['Survival', 'Paper'],
+  ['Lobby', 'Velocity'],
+  ['Rust main', 'Rust'],
+  ['Valheim', 'Valheim'],
+  ['Retakes', 'Counter-Strike 2'],
+  ['Bot', 'Custom app'],
+] as const;
 
 const HOME_LAYOUT_LABEL = {
   cards: 'layout.homeCards',
@@ -59,6 +71,24 @@ export function PagesSection({ valid, set }: SectionProps) {
           checked={valid.greeting}
           onChange={(greeting) => set({ greeting })}
         />
+      </Group>
+      <Group title={t('layout.tiles', {})}>
+        <ToggleField
+          field='tileGlyphs'
+          label={t('layout.tileGlyphs', {})}
+          description={t('layout.tileGlyphsHint', {})}
+          checked={valid.tileGlyphs}
+          onChange={(tileGlyphs) => set({ tileGlyphs })}
+        />
+        <div className='flex flex-wrap gap-2' aria-hidden>
+          {SAMPLE_SERVERS.map(([name, egg]) => (
+            <TileSquare
+              key={name}
+              tile={serverTile(name, undefined, valid.tileGlyphs ? gameGlyph(egg) : null)}
+              size={36}
+            />
+          ))}
+        </div>
       </Group>
     </div>
   );

@@ -260,6 +260,7 @@ export function sendPickMode(frame: HTMLIFrameElement | null, on: boolean) {
  * specific first. What none takes but the page's own background is the backdrop.
  */
 const PICK_RULES: readonly (readonly [string, keyof ZoronTheme | ((theme: ZoronTheme) => keyof ZoronTheme)])[] = [
+  ['.zoron-server-tile, .zoron-rail-server, .zoron-home-tile', 'tileGlyphs'],
   ['.zoron-login-links', 'loginLinks'],
   ['.zoron-con-chips', 'consoleChips'],
   ['.zoron-con-meters', 'consoleMetrics'],
