@@ -488,6 +488,8 @@ html[data-zoron] .zoron-ov-notes {
 html[data-zoron] .mantine-Card-root.zoron-strip {
   container: zoron-strip / inline-size;
   display: flex;
+  /* Mantine's card is a column */
+  flex-direction: row;
   align-items: center;
   gap: 12px;
   min-height: 3.25rem;
