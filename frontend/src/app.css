@@ -16,6 +16,7 @@
 @import './styles/shell.css';
 @import './styles/core.css';
 @import './styles/pieces.css';
+@import './styles/auth.css';
 @import './styles/overview.css';
 @import './styles/console.css';
 @import './styles/terminal.css';

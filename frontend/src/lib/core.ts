@@ -3,9 +3,12 @@
  * 1.2.2, the floor in Metadata.toml (check with `git show release-1.2.2:<path>` in a panel checkout).
  */
 
+import type { ComponentProps } from 'react';
+import type { HookableComponent } from 'shared';
 import type { z } from 'zod';
 import type { serverActivitySchema } from '@/lib/schemas/server/activity.ts';
 import type { serverResourceUsageSchema, serverSchema } from '@/lib/schemas/server/server.ts';
+import CoreServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
 import { useRelativePageStore as coreRelativePageStore } from '@/stores/relativePage.ts';
 
 /** A server as core's server lists return it. */
@@ -27,6 +30,13 @@ type NavbarSlice = {
 /** Core's relative page store, typed for the navbar fields of every panel from 1.2.2. */
 export const useRelativePageStore = coreRelativePageStore as unknown as <T>(selector: (state: NavbarSlice) => T) => T;
 
+/**
+ * Core's server page container. Core makes it hookable (since 1.2.2) but exports it cast to the plain component, so
+ * the interceptor methods are typed back here.
+ */
+export const ServerContentContainer = CoreServerContentContainer as typeof CoreServerContentContainer &
+  HookableComponent<ComponentProps<typeof CoreServerContentContainer>>;
+
 export { axiosInstance, httpErrorToHuman } from '@/api/axios.ts';
 export { default as createServerGroup } from '@/api/me/servers/groups/createServerGroup.ts';
 export { default as deleteServerGroup } from '@/api/me/servers/groups/deleteServerGroup.ts';
@@ -46,7 +56,6 @@ export { default as Button } from '@/elements/buttons/Button.tsx';
 export { ServerCan } from '@/elements/Can.tsx';
 export { default as CopyOnClick } from '@/elements/CopyOnClick.tsx';
 export { default as AccountContentContainer } from '@/elements/containers/AccountContentContainer.tsx';
-export { default as ServerContentContainer } from '@/elements/containers/ServerContentContainer.tsx';
 export { default as Avatar } from '@/elements/data-display/Avatar.tsx';
 export { default as Card } from '@/elements/data-display/Card.tsx';
 export { default as ExtensionSlot } from '@/elements/ExtensionSlot.tsx';
@@ -66,6 +75,7 @@ export { isConflictingState } from '@/lib/domain/server.ts';
 export { downloadTextFile } from '@/lib/download/download.ts';
 export { bytesToString, mapUnitToLocale, mbToBytes } from '@/lib/format/size.ts';
 export { formatMilliseconds } from '@/lib/format/time.ts';
+export { redactConsoleLine } from '@/lib/network/redact.ts';
 export { queryKeys } from '@/lib/queryKeys.ts';
 export {
   getUserSetting,
@@ -74,6 +84,7 @@ export {
   useUserSetting,
   useUserSettingsLoaded,
 } from '@/lib/userSettings.ts';
+export { default as AuthWrapper } from '@/pages/auth/AuthWrapper.tsx';
 export { default as BulkActionBar } from '@/pages/dashboard/home/BulkActionBar.tsx';
 export { default as ServerAddGroupModal } from '@/pages/dashboard/home/modals/ServerAddGroupModal.tsx';
 export { default as ServerPowerControls } from '@/pages/server/console/stats/ServerPowerControls.tsx';
@@ -85,8 +96,9 @@ export { useServerListShowOthers } from '@/plugins/server/useServerListShowOther
 export { useBlocker } from '@/plugins/useBlocker.ts';
 export { useAdminCan, useServerCan } from '@/plugins/usePermissions.ts';
 export { useVisualViewportBottomInset } from '@/plugins/viewport/useVisualViewport.ts';
-export { SocketRequest } from '@/plugins/websocket/useWebsocketEvent.ts';
+export { SocketEvent, SocketRequest } from '@/plugins/websocket/useWebsocketEvent.ts';
 export { useAuth } from '@/providers/AuthProvider.tsx';
+export { useCurrentWindow } from '@/providers/CurrentWindowProvider.tsx';
 export { useToast } from '@/providers/ToastProvider.tsx';
 export { useTranslations as useCoreTranslations } from '@/providers/TranslationProvider.tsx';
 export { useGlobalStore } from '@/stores/global.ts';

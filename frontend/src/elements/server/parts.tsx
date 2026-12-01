@@ -15,7 +15,7 @@ import { useExtTranslations } from '../../translations.ts';
 import { SAMPLES, sparkPath } from '../console/telemetry.ts';
 import { NETWORK_FLOOR, useLimits, useTelemetry } from '../console/Telemetry.tsx';
 import { addressOf, type Phase, phaseOf } from '../home/home.ts';
-import { levelOf, percentOf } from './overview.ts';
+import { levelOf, percentOf, ringOffset } from './overview.ts';
 
 /** The server overview's pieces; the console page's inspector shares the connect details. */
 
@@ -116,25 +116,67 @@ function Spark({ samples, max, live }: { samples: number[]; max: number; live: b
   );
 }
 
-/** One figure of the usage strip, with a bar when it has a limit (`percent`) or a sparkline (`chart`). */
+/**
+ * A ring meter: a track and the share used drawn round it from the top (`ringOffset`, a circle of `pathLength` 100),
+ * turning amber then red as the bars do, the percentage in its middle; an empty track without a limit.
+ */
+function Ring({ percent }: { percent: number | null }) {
+  return (
+    <span className='zoron-ring' data-level={levelOf(percent)} aria-hidden='true'>
+      <svg viewBox='0 0 36 36'>
+        <circle className='zoron-ring-track' cx='18' cy='18' r='15.5' />
+        <circle
+          className='zoron-ring-fill'
+          cx='18'
+          cy='18'
+          r='15.5'
+          pathLength={100}
+          strokeDasharray='100'
+          strokeDashoffset={ringOffset(percent)}
+        />
+      </svg>
+      {percent !== null && <span className='zoron-ring-value'>{Math.round(percent)}%</span>}
+    </span>
+  );
+}
+
+/**
+ * One figure of the usage strip, with a bar when it has a limit (`percent`), a sparkline (`chart`) or a ring meter
+ * before it (`ring`).
+ */
 function Stat({
   label,
   value,
   detail,
   percent,
   chart,
+  ring,
 }: {
   label: string;
   value: string;
   detail: string;
   percent?: number | null;
   chart?: ReactNode;
+  ring?: number | null;
 }) {
-  return (
-    <div className='zoron-stat'>
+  const text = (
+    <>
       <span className='text-sm text-(--mantine-color-dimmed)'>{label}</span>
       <span className='zoron-stat-value whitespace-nowrap font-semibold tabular-nums tracking-tight'>{value}</span>
       <span className='truncate text-xs text-(--mantine-color-dimmed)'>{detail}</span>
+    </>
+  );
+  if (ring !== undefined) {
+    return (
+      <div className='zoron-stat' data-ring>
+        <Ring percent={ring} />
+        <div className='flex min-w-0 flex-col gap-1'>{text}</div>
+      </div>
+    );
+  }
+  return (
+    <div className='zoron-stat'>
+      {text}
       {chart}
       {percent !== undefined && (
         <div className='zoron-meter' data-level={levelOf(percent)}>
@@ -150,7 +192,8 @@ function Stat({
 /**
  * Live CPU, memory, disk and network against the server's limits, from its websocket, in one card split by
  * hairlines, in the theme's `overviewUsage` style: a bar against each limit, a sparkline of each figure's last
- * minute (seeded from core's history where the panel has it), or the figures alone. The network is a rate in every
+ * minute (seeded from core's history where the panel has it), the figures alone, or a ring meter before each figure
+ * with a limit to measure against (the network has none, so it stands alone). The network is a rate in every
  * style, as the console shows it, so one word never means two things.
  */
 export function UsageStrip({ usage }: { usage: OverviewUsage }) {
@@ -171,6 +214,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
   const disk = stats?.diskBytes ?? 0;
   const bars = usage === 'bars';
   const graphs = usage === 'graphs';
+  const rings = usage === 'rings';
   const rate = (samples: number[]) => t('console.rate', { amount: bytesToString(live ? (samples.at(-1) ?? 0) : 0, 1) });
 
   return (
@@ -180,6 +224,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
         value={`${cpu.toFixed(1)}%`}
         detail={ofLimit(limits.cpu.text)}
         percent={bars ? percentOf(cpu, limits.cpu.max) : undefined}
+        ring={rings ? percentOf(cpu, limits.cpu.max) : undefined}
         chart={graphs && <Spark samples={history.cpu} max={limits.cpu.max ?? 100} live={live} />}
       />
       <Stat
@@ -187,6 +232,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
         value={bytesToString(memory, 1)}
         detail={ofLimit(limits.memory.text)}
         percent={bars ? percentOf(memory, limits.memory.max) : undefined}
+        ring={rings ? percentOf(memory, limits.memory.max) : undefined}
         chart={graphs && <Spark samples={history.memory} max={limits.memory.max ?? 0} live={live} />}
       />
       <Stat
@@ -194,6 +240,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
         value={bytesToString(disk, 1)}
         detail={ofLimit(limits.disk.text)}
         percent={bars ? percentOf(disk, limits.disk.max) : undefined}
+        ring={rings ? percentOf(disk, limits.disk.max) : undefined}
         // the disk is there while the server is stopped, so its line keeps going
         chart={graphs && <Spark samples={history.disk} max={limits.disk.max ?? 0} live />}
       />

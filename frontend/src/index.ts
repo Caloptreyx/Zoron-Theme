@@ -2,28 +2,31 @@ import { faGauge, faPalette } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { createElement, lazy } from 'react';
 import { Extension, type ExtensionContext } from 'shared';
+import { AuthBody, AuthFrame, AuthLogo } from './elements/auth/AuthFrame.tsx';
 import { ConsoleSwitch } from './elements/console/Console.tsx';
 import TerminalButtons from './elements/console/TerminalButtons.tsx';
 import { closeTerminal, initTerminal, openTerminal, prepareTerminal } from './elements/console/xterm.ts';
 import Greeting from './elements/Greeting.tsx';
 import { HomeSwitch } from './elements/home/Home.tsx';
-import LoginLinks from './elements/LoginLinks.tsx';
 import { ServerHome } from './elements/server/Overview.tsx';
+import { ServerStripSwitch } from './elements/server/ServerStrip.tsx';
 import Shell from './elements/shell/Shell.tsx';
-import { AccountContentContainer, Sidebar } from './lib/core.ts';
+import { AccountContentContainer, AppIcon, AuthWrapper, ServerContentContainer, Sidebar } from './lib/core.ts';
 import { THEME_UPDATE_PERMISSION } from './lib/permissions.ts';
-import { corePages } from './lib/routes.ts';
+import { AUTH_PREVIEW_PATHS, corePages } from './lib/routes.ts';
 import { watchSideScrollers } from './lib/scrollers.ts';
 import { bootTheme, currentTheme, listenForPreview, startTheme } from './lib/store.ts';
-import ThemeEditor, { LOGIN_PREVIEW_PATH } from './pages/ThemeEditor.tsx';
+import ThemeEditor from './pages/ThemeEditor.tsx';
 import { getExtTranslations } from './translations.ts';
 
 // core awaits its startup requests (settings, and icons from panel 1.2.7) before it initialises extensions and
 // mounts, its boot spinner in the stock colours meanwhile: the cached theme paints as this module loads instead
 bootTheme();
 
-// the login preview route is the only place that loads it outside core's own lazy auth router
+// the sign in previews are the only place that loads these outside core's own lazy auth router
 const Login = lazy(() => import('@/pages/auth/Login.tsx'));
+const Register = lazy(() => import('@/pages/auth/Register.tsx'));
+const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword.tsx'));
 
 class DevCaloptreyxZoronExtension extends Extension {
   public cardIcon = createElement(FontAwesomeIcon, { icon: faPalette });
@@ -44,8 +47,24 @@ class DevCaloptreyxZoronExtension extends Extension {
       .enterContainerAll((container) => container.prependComponent(Greeting))
       .enterContainerGrouped((container) => container.prependComponent(Greeting));
 
-    // `loginLinks`: chips on every sign in page (core renders the auth slot above its logo; app.css moves them under it)
-    ctx.extensionRegistry.pages.auth.prependComponent(LoginLinks);
+    // the sign in pages (elements/auth): core's wrapper in Zoron's layout (the login and OAuth pages named, for their
+    // buttons; the registries are compared at render time), its logo with the links and welcome text under it, and its
+    // children followed by the links under the form and the footer text. Every slot of core's stays where it was.
+    AuthWrapper.addPropsInterceptor((props) => ({
+      ...props,
+      children: createElement(AuthBody, { children: props.children }),
+    }));
+    AuthWrapper.addRenderInterceptor((element, props) => {
+      const auth = window.extensionContext.extensionRegistry.pages.auth;
+      const page =
+        props.registry === auth.login.container
+          ? 'login'
+          : props.registry === auth.oauth.container
+            ? 'oauth'
+            : undefined;
+      return createElement(AuthFrame, { ...props, element, page });
+    });
+    AppIcon.addRenderInterceptor((element, props) => createElement(AuthLogo, { ...props, element }));
 
     // `homePage` (on by default): core's two server lists become Zoron's servers page (elements/home); the registries
     // are compared at render time, where core passes the merged ones
@@ -54,6 +73,12 @@ class DevCaloptreyxZoronExtension extends Extension {
       if (props.registry !== home.containerAll && props.registry !== home.containerGrouped) return element;
       return createElement(HomeSwitch, { ...props, element });
     });
+
+    // `serverStrip` (off by default): a strip with the server's name, state, address, uptime and power above every
+    // server page in core's ServerContentContainer but the overview and the console (elements/server/ServerStrip.tsx)
+    ServerContentContainer.addRenderInterceptor((element, props) =>
+      createElement(ServerStripSwitch, { ...props, element }),
+    );
 
     // `sidebar: 'rail'` (the default) swaps core's sidebar for Zoron's rail and panel; the other layouts keep core's
     Sidebar.addRenderInterceptor((element, props) => createElement(Shell, { ...props, element }));
@@ -121,10 +146,18 @@ class DevCaloptreyxZoronExtension extends Extension {
       )
       .enterTerminalHeaderRightComponents((header) => header.appendComponent(TerminalButtons));
 
-    // auth routes redirect signed in users, so the editor previews core's real login page here instead
+    // auth routes redirect signed in users, so the editor previews core's real sign in pages here instead
     ctx.extensionRegistry.routes.addGlobalRoute({
-      path: LOGIN_PREVIEW_PATH,
+      path: AUTH_PREVIEW_PATHS.login,
       element: () => createElement(Login),
+    });
+    ctx.extensionRegistry.routes.addGlobalRoute({
+      path: AUTH_PREVIEW_PATHS.register,
+      element: () => createElement(Register),
+    });
+    ctx.extensionRegistry.routes.addGlobalRoute({
+      path: AUTH_PREVIEW_PATHS.forgot,
+      element: () => createElement(ForgotPassword),
     });
 
     // the backend's `zoron-theme` admin permission group (backend/src/permissions.rs) in core's role editor

@@ -26,6 +26,43 @@ html[data-zoron] :is(.zoron-shell, .zoron-topbar) ~ :is(#dashboard-root, #server
   }
 }
 
+/*
+ * Core's own sidebar (floating, docked) gets the same raised canvas from lg up, beside `#sidebar-desktop`; below lg
+ * core's phone menu sits over the page, which stays as core lays it out.
+ */
+@container page (width >= 64rem) {
+  html:is([data-zoron-sidebar='floating'], [data-zoron-sidebar='docked'])
+    #sidebar-desktop
+    ~ :is(#dashboard-root, #server-root, #admin-root) {
+    margin: 12px;
+    min-height: calc(100vh - 24px);
+    min-height: calc(100dvh - 24px);
+    border: 1px solid var(--zoron-hairline);
+    border-radius: calc(var(--zoron-radius) + 6px);
+    background-color: var(--zoron-canvas);
+    box-shadow:
+      var(--zoron-shadow),
+      inset 0 1px 0 var(--zoron-sheen);
+    overflow: clip;
+  }
+
+  /* docked runs flush to the screen's edges: the canvas keeps the rail's 10px gutter all round */
+  html[data-zoron-sidebar='docked'] #sidebar-desktop ~ :is(#dashboard-root, #server-root, #admin-root) {
+    margin: 10px;
+    min-height: calc(100vh - 20px);
+    min-height: calc(100dvh - 20px);
+  }
+}
+
+/* core's sidebar: where the page has its own power (`data-zoron-page-power`, Shell.tsx), the server block's row leaves */
+html[data-zoron][data-zoron-page-power]
+  #sidebar-content
+  > .shrink-0:first-child
+  .mantine-Card-root
+  > div:has(.mantine-Button-root) {
+  display: none;
+}
+
 html[data-zoron] .zoron-topbar {
   background-color: color-mix(in srgb, var(--mantine-color-body) 55%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
@@ -50,9 +87,23 @@ html[data-zoron] .zoron-drawer .zoron-panel > div {
   width: 100%;
 }
 
+/* `railPanelWidth`: 224, 256 or 296px; the body keeps its width while the panel closes, so nothing rewraps */
 html[data-zoron] .zoron-panel {
-  width: 256px;
+  --zoron-panel-width: 256px;
+  width: var(--zoron-panel-width);
   transition: width 300ms var(--zoron-ease);
+}
+
+html[data-zoron] .zoron-panel[data-width='narrow'] {
+  --zoron-panel-width: 224px;
+}
+
+html[data-zoron] .zoron-panel[data-width='wide'] {
+  --zoron-panel-width: 296px;
+}
+
+html[data-zoron] .zoron-panel-body {
+  width: var(--zoron-panel-width);
 }
 
 html[data-zoron] .zoron-panel[data-collapsed] {
@@ -221,6 +272,59 @@ html[data-zoron] :is(.zoron-rail-server, .zoron-rail-folder)[data-active] {
   box-shadow:
     0 0 0 2px var(--mantine-color-body),
     0 0 0 4px var(--zoron-accent-ui);
+}
+
+/*
+ * `railFollowsNav`: the current entry takes the panel's current link style (`data-current`, html's data-zoron-nav):
+ * the icons as the panel's links, the tiles (which keep their colour) with that style's ring, halo or edge bar.
+ */
+html[data-zoron]
+  .zoron-rail[data-current]
+  .zoron-rail-btn[data-active]:not(.zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar) {
+  background: color-mix(in srgb, var(--mantine-color-text) 8%, transparent);
+  color: var(--mantine-color-bright);
+  box-shadow: none;
+}
+
+html[data-zoron]
+  .zoron-rail[data-current='pill']
+  .zoron-rail-btn[data-active]:not(.zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar) {
+  background: var(--zoron-gradient);
+  color: var(--zoron-accent-ink);
+  box-shadow:
+    0 8px 22px -10px var(--zoron-glow-color),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-zoron]
+  .zoron-rail[data-current='glow']
+  .zoron-rail-btn[data-active]:not(.zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar) {
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--zoron-accent) 40%, transparent),
+    0 0 26px -6px var(--zoron-glow-color);
+}
+
+html[data-zoron] .zoron-rail[data-current='bar'] .zoron-rail-btn[data-active]:not(.zoron-rail-avatar) {
+  box-shadow: none;
+}
+
+html[data-zoron] .zoron-rail[data-current='bar'] .zoron-rail-btn[data-active]::before {
+  background-color: var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-rail[data-current='glow'] :is(.zoron-rail-server, .zoron-rail-folder)[data-active] {
+  box-shadow:
+    0 0 0 2px var(--mantine-color-body),
+    0 0 0 4px var(--zoron-accent-ui),
+    0 6px 22px -6px var(--zoron-glow-color);
+}
+
+html[data-zoron] .zoron-rail[data-current='subtle'] :is(.zoron-rail-server, .zoron-rail-folder)[data-active] {
+  box-shadow:
+    0 0 0 2px var(--mantine-color-body),
+    0 0 0 4px color-mix(in srgb, var(--mantine-color-text) 40%, transparent);
 }
 
 /* a closed folder (one of core's server groups) is a rounded square previewing its first four servers, Discord style */
@@ -539,6 +643,116 @@ html[data-zoron] .zoron-skip:focus-visible {
 /* the column it lands on is a landmark, not a control: no ring around the whole page */
 html[data-zoron] :is(.zoron-shell, .zoron-topbar) ~ :is(#dashboard-root, #server-root, #admin-root):focus {
   outline: none;
+}
+
+/*
+ * `phoneNav: 'bar'` (Shell.tsx): below lg, Home, this server, search and Menu along the bottom edge as a tab bar,
+ * clear of the home indicator, sliding away while the on-screen keyboard is up; the page leaves it room.
+ */
+html[data-zoron] .zoron-phonebar {
+  display: none;
+}
+
+@container page (width < 64rem) {
+  html[data-zoron] .zoron-phonebar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: space-around;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--zoron-hairline);
+    background-color: color-mix(in srgb, var(--mantine-color-body) 72%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
+    transition:
+      transform 260ms var(--zoron-ease),
+      visibility 260ms;
+  }
+
+  html[data-zoron] .zoron-topbar[data-phone-bar] ~ :is(#dashboard-root, #server-root, #admin-root) {
+    margin-bottom: calc(69px + env(safe-area-inset-bottom));
+    min-height: calc(100vh - 3.5rem - 69px);
+    min-height: calc(100dvh - 3.5rem - 69px - env(safe-area-inset-bottom));
+  }
+}
+
+html[data-zoron] .zoron-phonebar[data-hidden] {
+  visibility: hidden;
+  transform: translateY(100%);
+}
+
+html[data-zoron] .zoron-phonebar-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 104px;
+  min-height: 52px;
+  border-radius: var(--zoron-control-radius, 8px);
+  color: var(--mantine-color-dimmed);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 13px;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms ease;
+}
+
+html[data-zoron] .zoron-phonebar-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 15px;
+  font-size: 1.05rem;
+  transition:
+    background-color 200ms ease,
+    transform 140ms var(--zoron-ease);
+}
+
+html[data-zoron] .zoron-phonebar-name {
+  max-width: 100%;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-zoron] .zoron-phonebar-item[data-active] {
+  color: var(--mantine-color-text);
+}
+
+html[data-zoron] .zoron-phonebar-item[data-active] .zoron-phonebar-icon {
+  background-color: color-mix(in srgb, var(--zoron-accent) 18%, transparent);
+  color: var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-phonebar-item:active .zoron-phonebar-icon {
+  transform: scale(0.94);
+}
+
+html[data-zoron] .zoron-phonebar-item:focus-visible {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-phonebar-item:hover {
+    color: var(--mantine-color-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-zoron] .zoron-phonebar {
+    transition: none;
+  }
 }
 
 /* touch: the top bar's buttons get 44px targets */

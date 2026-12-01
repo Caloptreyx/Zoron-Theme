@@ -1,4 +1,4 @@
-import type { OverviewItem, OverviewSection } from '../../lib/theme.ts';
+import type { OverviewItem, OverviewSection, OverviewShortcut } from '../../lib/theme.ts';
 import {
   fillGaps,
   GRID_COLUMNS,
@@ -79,13 +79,19 @@ export function visibleGrid(grid: readonly OverviewItem[], allowed: Record<Overv
   return shown.length === grid.length ? [...grid] : fillGaps(settleGrid(shown));
 }
 
-/** The size a block takes when it is added to the grid: usage across the page, activity tall beside the cards. */
+/**
+ * The size a block takes when it is added to the grid: usage across the page, activity tall beside the cards, the
+ * console wide and two rows tall, the quick commands a side card, the notes half the page.
+ */
 export const BLOCK_SIZE: Record<OverviewSection, { w: number; h: number }> = {
   usage: { w: GRID_COLUMNS, h: 1 },
   activity: { w: 7, h: 2 },
   connect: { w: 5, h: 1 },
   glance: { w: 5, h: 1 },
   extensions: { w: GRID_COLUMNS, h: 1 },
+  console: { w: 8, h: 2 },
+  commands: { w: 4, h: 1 },
+  notes: { w: 6, h: 1 },
 };
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -150,4 +156,86 @@ export function nudgeItem(
   const x = clamp(item.x + dx, 0, GRID_COLUMNS - item.w);
   const y = Math.max(0, item.y + dy);
   return x === item.x && y === item.y ? [...grid] : moveItem(grid, block, x, y);
+}
+
+/**
+ * The header's shortcuts: each one's page under the server's base path, and the permission core's route for it asks
+ * (any of a list), for those whose route asks one. The console is `/terminal`, where it lives while the overview is
+ * on; the resource history needs no permission, only a panel that has it (`corePages.history`).
+ */
+export const SHORTCUT_PATHS: Record<OverviewShortcut, string> = {
+  console: '/terminal',
+  history: '/console/history',
+  files: '/files',
+  backups: '/backups',
+  databases: '/databases',
+  schedules: '/schedules',
+  settings: '/settings',
+};
+
+export const SHORTCUT_PERMISSIONS = {
+  files: 'files.read',
+  backups: 'backups.read',
+  databases: ['databases.read', 'database-instances.read'],
+  schedules: 'schedules.read',
+  settings: 'settings.*',
+} as const satisfies Partial<Record<OverviewShortcut, string | readonly string[]>>;
+
+/** The picked shortcuts the visitor gets, in the theme's order: each only with its permission and where its page exists. */
+export function shownShortcuts(
+  picked: readonly OverviewShortcut[],
+  allowed: Record<OverviewShortcut, boolean>,
+): OverviewShortcut[] {
+  return picked.filter((shortcut) => allowed[shortcut]);
+}
+
+/**
+ * A ring meter's unfilled share for a used `percent` of its limit, as the dash offset of a circle drawn with a
+ * `pathLength` of 100: 100 is an empty ring (no limit, or nothing used), 0 a full one; one decimal.
+ */
+export function ringOffset(percent: number | null): number {
+  if (percent === null || !Number.isFinite(percent)) return 100;
+  return Math.round((100 - clamp(percent, 0, 100)) * 10) / 10;
+}
+
+// CSI (colours, cursor moves), OSC (titles, links; ended by BEL or ST), and the other two character escapes
+// oxlint-disable-next-line no-control-regex -- escape sequences are what it removes
+const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])/g;
+// oxlint-disable-next-line no-control-regex -- control characters are what it removes
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+
+/**
+ * A console line as plain text for the overview's console block: escape sequences (colours, cursor moves, titles)
+ * removed, a carriage return keeping what was written after it as a terminal would, tabs as spaces, other control
+ * characters dropped, trailing space trimmed.
+ */
+export function plainLine(raw: string): string {
+  const text = raw.replace(ANSI, '');
+  const cut = text.replace(/\r+$/, '').lastIndexOf('\r');
+  return (cut === -1 ? text : text.slice(cut + 1)).replace(/\t/g, '  ').replace(CONTROL, '').trimEnd();
+}
+
+/**
+ * `lines` with each line of `chunks` added (split at line breaks, a closing one ending the last line rather than
+ * starting an empty one; each as plainLine() reads it), the newest `max` kept.
+ */
+export function appendLines(lines: readonly string[], chunks: readonly string[], max: number): string[] {
+  const next = [...lines];
+  for (const chunk of chunks) {
+    const parts = chunk.split('\n');
+    if (parts.length > 1 && parts.at(-1) === '') parts.pop();
+    for (const line of parts) next.push(plainLine(line));
+  }
+  return next.length > max ? next.slice(next.length - max) : next;
+}
+
+/**
+ * Whether the server strip goes above the server page at `pathname`: every page under `/server/<id>/` but the first
+ * (the overview, or the console with the overview off) and `/terminal` (the console), whose headers have it all.
+ */
+export function stripShown(pathname: string): boolean {
+  const page = /^\/server\/[^/]+(\/.*)?$/.exec(pathname);
+  if (!page) return false;
+  const rest = (page[1] ?? '').replace(/\/+$/, '');
+  return rest !== '' && rest !== '/terminal';
 }

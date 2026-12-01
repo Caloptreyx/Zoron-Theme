@@ -7,7 +7,16 @@ import { ConsoleArrange } from './ConsoleArrange.tsx';
 import { gridPatch, OverviewArrange } from './OverviewArrange.tsx';
 
 /** The pages Studio's preview can show; ThemeEditor turns each into a path. */
-export const PREVIEW_PAGES = ['servers', 'server', 'console', 'account', 'admin', 'login'] as const;
+export const PREVIEW_PAGES = [
+  'servers',
+  'server',
+  'console',
+  'account',
+  'admin',
+  'login',
+  'register',
+  'forgot',
+] as const;
 export type PreviewPage = (typeof PREVIEW_PAGES)[number];
 
 export const PAGE_LABEL = {
@@ -17,6 +26,8 @@ export const PAGE_LABEL = {
   account: 'preview.account',
   admin: 'preview.admin',
   login: 'preview.login',
+  register: 'preview.register',
+  forgot: 'preview.forgot',
 } as const satisfies Record<PreviewPage, string>;
 
 /**

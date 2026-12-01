@@ -1,10 +1,13 @@
 import {
+  faBolt,
   faClockRotateLeft,
   faGaugeHigh,
   faLayerGroup,
+  faNoteSticky,
   faPlug,
   faPlus,
   faPuzzlePiece,
+  faTerminal,
   faXmark,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
@@ -12,6 +15,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { GRID_COLUMNS, gridRows, resizeItem, sortGrid } from '../../lib/grid.ts';
 import {
+  CLASSIC_OVERVIEW_BLOCKS,
   OVERVIEW_SECTIONS,
   OVERVIEW_TEMPLATES,
   type OverviewItem,
@@ -23,10 +27,10 @@ import {
 import { useExtTranslations } from '../../translations.ts';
 import { BLOCK_SIZE, dropGrid, nudgeItem, snapCell, snapSize } from '../server/overview.ts';
 
-/** The blocks on `grid` in reading order, or every block when it is empty: what a template lays out. */
+/** The blocks on `grid` in reading order, or the classic five when it is empty: what a template lays out. */
 export function templateGrid(grid: readonly OverviewItem[], template: OverviewTemplate): OverviewItem[] {
   const shown = sortGrid(grid).map((item) => item.block);
-  return overviewTemplate(shown.length > 0 ? shown : OVERVIEW_SECTIONS, template);
+  return overviewTemplate(shown.length > 0 ? shown : CLASSIC_OVERVIEW_BLOCKS, template);
 }
 
 /** The template `grid` is laid out as, or null for one of its own. */
@@ -67,6 +71,9 @@ const ICONS: Record<OverviewSection, IconDefinition> = {
   connect: faPlug,
   glance: faLayerGroup,
   extensions: faPuzzlePiece,
+  console: faTerminal,
+  commands: faBolt,
+  notes: faNoteSticky,
 };
 
 const TINT = 'bg-[color-mix(in_srgb,var(--zoron-accent)_14%,transparent)]';

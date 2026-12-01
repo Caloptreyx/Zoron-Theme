@@ -375,3 +375,75 @@ export function CommandsEditor({ sender }: { sender?: CommandSender }) {
     </div>
   );
 }
+
+/**
+ * The overview's commands block: the site's quick commands (`data-site`, marked as on the chips) then the visitor's
+ * own as buttons, a click sending one while the console can take it (same rules, titles and preview confirmation as
+ * the chips), and a last button opening the list (`CommandsEditor`) in a popover to add or remove their own. Its own
+ * block, so it shows whatever `consoleChips` is; the overview leaves it out without `control.console`.
+ */
+export function OverviewCommands() {
+  const { t } = useExtTranslations();
+  const theme = useZoronTheme();
+  const uuid = useServerStore((state) => state.server.uuid);
+  const [saved] = useQuickCommands(uuid);
+  const sender = useCommandSender();
+  const { ready, reason, send } = sender;
+  const [editing, setEditing] = useState(false);
+
+  const site = theme.consoleCommands;
+  const own = saved.filter((command) => !site.includes(command));
+  const button = (command: string, fromSite: boolean) => {
+    const label = t(fromSite ? 'console.sendSiteCommand' : 'console.sendCommand', { command });
+    return (
+      <button
+        key={command}
+        type='button'
+        className='zoron-ov-command'
+        data-site={fromSite || undefined}
+        disabled={!ready}
+        title={reason ?? label}
+        aria-label={label}
+        onClick={() => send(command)}
+      >
+        <FontAwesomeIcon icon={faAngleRight} className='zoron-ov-command-cue' />
+        <span className='truncate'>{command}</span>
+      </button>
+    );
+  };
+
+  return (
+    <div className='flex flex-col gap-3'>
+      <div className='zoron-ov-commands' role='group' aria-label={t('console.commands', {})}>
+        {site.map((command) => button(command, true))}
+        {own.map((command) => button(command, false))}
+        <Popover
+          opened={editing}
+          onChange={setEditing}
+          position='bottom-start'
+          width='min(22rem, calc(100vw - 1.5rem))'
+          trapFocus
+        >
+          <Popover.Target>
+            <button
+              type='button'
+              className='zoron-ov-command'
+              data-edit
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              <FontAwesomeIcon icon={own.length > 0 ? faPen : faPlus} className='zoron-ov-command-cue' />
+              <span>{t(own.length > 0 ? 'console.editCommands' : 'console.addFirstCommand', {})}</span>
+            </button>
+          </Popover.Target>
+          <Popover.Dropdown p='sm'>
+            {/* the block's sender, so its preview confirmation outlives the popover closing under it */}
+            <CommandsEditor key={uuid} sender={sender} />
+          </Popover.Dropdown>
+        </Popover>
+      </div>
+      {reason && site.length + own.length > 0 && <p className='text-xs text-(--mantine-color-dimmed)'>{reason}</p>}
+      {sender.dialog}
+    </div>
+  );
+}

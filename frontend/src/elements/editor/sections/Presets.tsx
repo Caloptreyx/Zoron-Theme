@@ -26,7 +26,8 @@ import { useApplyPreset } from '../useApplyPreset.ts';
  * Undo), and it reads as picked while it matches.
  */
 function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook } & Omit<SectionProps, 'draft'>) {
-  const selected = LOOK_KEYS.every((key) => valid[key] === look[key]);
+  // a preset never changes the layout (applyPreset), so the layout doesn't decide whether it reads as picked
+  const selected = LOOK_KEYS.every((key) => key === 'sidebar' || valid[key] === look[key]);
   const apply = useApplyPreset(valid, set);
   return (
     <button

@@ -80,6 +80,7 @@ import {
   useToast,
 } from '../lib/core.ts';
 import { useCanSaveTheme } from '../lib/permissions.ts';
+import { AUTH_PREVIEW_PATHS } from '../lib/routes.ts';
 import {
   loadTheme,
   PICK_END_MSG,
@@ -93,9 +94,6 @@ import {
 } from '../lib/store.ts';
 import { DEFAULT_THEME, normalizeTheme, SAFE_URL, sameTheme, type ZoronTheme } from '../lib/theme.ts';
 import { useExtTranslations } from '../translations.ts';
-
-/** Auth routes redirect signed in users, so the editor previews core's real login page here (index.ts). */
-export const LOGIN_PREVIEW_PATH = '/zoron-preview/login';
 
 const SECTIONS: Record<SectionId, { icon: IconDefinition; Component: FC<SectionProps> }> = {
   presets: { icon: faSwatchbook, Component: PresetsSection },
@@ -138,7 +136,7 @@ const STAGE_PADDING_NARROW = 12;
 const STAGE_BAR = 40;
 /** Below this Studio is one column: the settings or the preview, switched at the bottom of the screen. */
 const NARROW = '(max-width: 899.98px)';
-const PAGE_PATH = { servers: '/', account: '/account', admin: '/admin', login: LOGIN_PREVIEW_PATH } as const;
+const PAGE_PATH = { servers: '/', account: '/account', admin: '/admin', ...AUTH_PREVIEW_PATHS } as const;
 
 /** The Navigation API (Chromium, Safari 26, Firefox 147): this window's own history entries, never its frames'. */
 interface NavigationHistory {
@@ -480,6 +478,8 @@ export default function ThemeEditor() {
     'account',
     'admin',
     'login',
+    'register',
+    'forgot',
   ];
   /** `wanted` as the preview can show it (a server's own page is its console while the overview is off), or null. */
   const usable = (wanted: PreviewPage | null) => {
@@ -801,7 +801,7 @@ export default function ThemeEditor() {
           <div className='flex items-center gap-2'>
             <Select
               size='xs'
-              w={136}
+              w={152}
               allowDeselect={false}
               aria-label={t('preview.page', {})}
               data={pageList.map((option) => ({ value: option, label: t(PAGE_LABEL[option], {}) }))}

@@ -1,11 +1,21 @@
-import { faBars, faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
+import { faBars, faHouse, faMagnifyingGlass, faServer } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Drawer } from '@mantine/core';
-import { type MouseEvent, type ReactElement, useEffect, useState } from 'react';
+import { type MouseEvent, type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ActionIcon, useGlobalStore, useQuickActionsStore, useRelativePageStore } from '../../lib/core.ts';
-import { useZoronTheme } from '../../lib/store.ts';
+import type { RailPanelWidth } from '../../lib/theme.ts';
+import {
+  ActionIcon,
+  useGlobalStore,
+  useQuickActionsStore,
+  useRelativePageStore,
+  useServerStore,
+  useVisualViewportBottomInset,
+} from '../../lib/core.ts';
+import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
+import { TileSquare } from '../tiles/TileFace.tsx';
+import { type TileServer, useServerTile } from '../tiles/useTiles.ts';
 import {
   accountCards,
   type Area,
@@ -15,10 +25,8 @@ import {
   panelNodes,
   type SidebarProps,
 } from './nav.ts';
+import { PANEL_KEY, panelCollapsed, phoneBarItems, serverOf, storedPanel } from './options.ts';
 import { AppMark, Rail } from './Rail.tsx';
-
-/** The panel's collapsed state, per browser. */
-const PANEL_KEY = 'zoron:panel';
 
 /** Each area's router content column, where "Skip to content" lands. */
 const ROOT_IDS = { home: 'dashboard-root', server: 'server-root', admin: 'admin-root' } as const satisfies Record<
@@ -29,13 +37,33 @@ const ROOT_IDS = { home: 'dashboard-root', server: 'server-root', admin: 'admin-
 /**
  * `sidebar: 'rail'` replaces core's sidebar on the dashboard, server and admin pages: an icon rail of areas and
  * servers, a collapsible context panel with core's own links, and below lg a top bar whose menu opens both in a
- * drawer. The setup wizard (its sidebar lists its steps) and the other layouts keep core's element.
+ * drawer (or, with `phoneNav: 'bar'`, a bar along the bottom edge). The setup wizard (its sidebar lists its steps)
+ * and the other layouts keep core's element; there html carries `data-zoron-page-power` while the page has its own
+ * power controls, so the server block in core's header leaves its row out as the panel's does.
  */
 export default function Shell({ element, ...props }: SidebarProps & { element: ReactElement }) {
   const theme = useZoronTheme();
   const { pathname } = useLocation();
-  if (theme.sidebar !== 'rail' || pathname.startsWith('/oobe')) return element;
+  const core = theme.sidebar !== 'rail' || pathname.startsWith('/oobe');
+  const corePower = core && pageOwnsPower(pathname, theme);
+  useEffect(() => {
+    if (!corePower) return;
+    const root = document.documentElement;
+    root.setAttribute('data-zoron-page-power', '');
+    return () => root.removeAttribute('data-zoron-page-power');
+  }, [corePower]);
+  if (core) return element;
   return <RailShell {...props} />;
+}
+
+/** The visitor's own panel toggle; the preview frame shares the editor's storage, so it neither reads nor writes it. */
+function readPanel(): boolean | null {
+  if (inPreviewFrame) return null;
+  try {
+    return storedPanel(localStorage.getItem(PANEL_KEY));
+  } catch {
+    return null;
+  }
 }
 
 function RailShell({ header, footer, children }: SidebarProps) {
@@ -48,13 +76,10 @@ function RailShell({ header, footer, children }: SidebarProps) {
   const quickActionsOpen = useQuickActionsStore((state) => state.open);
   const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
   const [drawer, setDrawer] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(PANEL_KEY) === 'collapsed';
-    } catch {
-      return false;
-    }
-  });
+  // null until the visitor toggles the panel: it then follows the theme's default, live in Studio's preview
+  const [toggled, setToggled] = useState(readPanel);
+  const collapsed = panelCollapsed(toggled, theme);
+  const phoneBar = theme.phoneNav === 'bar';
 
   // as core's drawer: closed by a navigation and by the quick actions palette opening over it
   useEffect(() => setDrawer(false), [pathname]);
@@ -70,10 +95,10 @@ function RailShell({ header, footer, children }: SidebarProps) {
 
   const toggle = () => {
     const next = !collapsed;
-    setCollapsed(next);
+    setToggled(next);
+    if (inPreviewFrame) return;
     try {
-      if (next) localStorage.setItem(PANEL_KEY, 'collapsed');
-      else localStorage.removeItem(PANEL_KEY);
+      localStorage.setItem(PANEL_KEY, next ? 'collapsed' : 'open');
     } catch {
       // storage blocked: the state lasts until the next load
     }
@@ -101,19 +126,25 @@ function RailShell({ header, footer, children }: SidebarProps) {
 
       <div className='zoron-shell sticky top-0 z-40 hidden h-screen shrink-0 lg:flex'>
         <Rail area={area} account={account} collapsed={collapsed} onToggle={toggle} />
-        <Panel area={area} nodes={nodes} ownsPower={ownsPower} collapsed={collapsed} />
+        <Panel area={area} nodes={nodes} ownsPower={ownsPower} collapsed={collapsed} width={theme.railPanelWidth} />
       </div>
 
-      <div className='zoron-topbar sticky top-0 z-50 flex h-14 items-center gap-2 px-3 lg:hidden'>
-        <ActionIcon
-          variant='subtle'
-          color='gray'
-          size='lg'
-          aria-label={t('shell.menu', {})}
-          onClick={() => setDrawer(true)}
-        >
-          <FontAwesomeIcon icon={faBars} />
-        </ActionIcon>
+      {/* with the phone bar, its Menu and search take the top bar's buttons, which keeps the page's title */}
+      <div
+        className='zoron-topbar sticky top-0 z-50 flex h-14 items-center gap-2 px-3 lg:hidden'
+        data-phone-bar={phoneBar || undefined}
+      >
+        {!phoneBar && (
+          <ActionIcon
+            variant='subtle'
+            color='gray'
+            size='lg'
+            aria-label={t('shell.menu', {})}
+            onClick={() => setDrawer(true)}
+          >
+            <FontAwesomeIcon icon={faBars} />
+          </ActionIcon>
+        )}
         <Link
           to='/'
           className={`flex min-w-0 items-center gap-2 ${pageHeader ? 'shrink-0' : ''}`}
@@ -134,16 +165,20 @@ function RailShell({ header, footer, children }: SidebarProps) {
         ) : (
           <div className='flex-1' />
         )}
-        <ActionIcon
-          variant='subtle'
-          color='gray'
-          size='lg'
-          aria-label={t('shell.search', {})}
-          onClick={() => setQuickActionsOpen(true)}
-        >
-          <FontAwesomeIcon icon={faMagnifyingGlass} />
-        </ActionIcon>
+        {!phoneBar && (
+          <ActionIcon
+            variant='subtle'
+            color='gray'
+            size='lg'
+            aria-label={t('shell.search', {})}
+            onClick={() => setQuickActionsOpen(true)}
+          >
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </ActionIcon>
+        )}
       </div>
+
+      {phoneBar && <PhoneBar area={area} drawer={drawer} onMenu={() => setDrawer(true)} />}
 
       <Drawer
         opened={drawer}
@@ -165,17 +200,126 @@ function RailShell({ header, footer, children }: SidebarProps) {
   );
 }
 
+/**
+ * `phoneNav: 'bar'`: below lg, Home, the server the page is on, search and Menu (the drawer) along the bottom edge,
+ * named under their icons as a tab bar is. It steps aside while the on-screen keyboard is up.
+ */
+function PhoneBar({ area, drawer, onMenu }: { area: Area; drawer: boolean; onMenu: () => void }) {
+  const { t } = useExtTranslations();
+  const { pathname } = useLocation();
+  const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
+  const keyboard = useVisualViewportBottomInset() > 0;
+  const server = area === 'server' ? serverOf(pathname) : null;
+  return (
+    <nav
+      className='zoron-phonebar'
+      aria-label={t('shell.phoneBar', {})}
+      data-hidden={keyboard || undefined}
+      inert={keyboard}
+    >
+      {phoneBarItems(server).map((item) => {
+        if (item === 'home')
+          return (
+            <PhoneBarEntry
+              key={item}
+              label={t('shell.home', {})}
+              to='/'
+              active={area === 'home' && !pathname.startsWith('/account')}
+            >
+              <FontAwesomeIcon icon={faHouse} />
+            </PhoneBarEntry>
+          );
+        if (item === 'server') return server && <PhoneServer key={item} id={server} />;
+        if (item === 'search')
+          return (
+            <PhoneBarEntry key={item} label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
+              <FontAwesomeIcon icon={faMagnifyingGlass} />
+            </PhoneBarEntry>
+          );
+        return (
+          <PhoneBarEntry key={item} label={t('shell.menu', {})} expanded={drawer} onClick={onMenu}>
+            <FontAwesomeIcon icon={faBars} />
+          </PhoneBarEntry>
+        );
+      })}
+    </nav>
+  );
+}
+
+function PhoneBarEntry({
+  label,
+  to,
+  active = false,
+  expanded,
+  onClick,
+  children,
+}: {
+  label: string;
+  to?: string;
+  active?: boolean;
+  expanded?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const body = (
+    <>
+      <span className='zoron-phonebar-icon' aria-hidden>
+        {children}
+      </span>
+      <span className='zoron-phonebar-name'>{label}</span>
+    </>
+  );
+  return to ? (
+    <Link
+      to={to}
+      className='zoron-phonebar-item'
+      data-active={active || undefined}
+      aria-current={active ? 'page' : undefined}
+    >
+      {body}
+    </Link>
+  ) : (
+    <button type='button' className='zoron-phonebar-item' aria-expanded={expanded} onClick={onClick}>
+      {body}
+    </button>
+  );
+}
+
+/** The server the page is on: its tile and name once core's store holds it, a plain server icon until then. */
+function PhoneServer({ id }: { id: string }) {
+  const { t } = useExtTranslations();
+  const server = useServerStore((state) => state.server);
+  if (server && (server.uuidShort === id || server.uuid === id)) return <PhoneServerTile id={id} server={server} />;
+  return (
+    <PhoneBarEntry label={t('shell.server', {})} to={`/server/${id}`} active>
+      <FontAwesomeIcon icon={faServer} />
+    </PhoneBarEntry>
+  );
+}
+
+function PhoneServerTile({ id, server }: { id: string; server: TileServer }) {
+  const tile = useServerTile(server);
+  return (
+    <PhoneBarEntry label={tile.label} to={`/server/${id}`} active>
+      <TileSquare tile={tile} size={24} />
+    </PhoneBarEntry>
+  );
+}
+
 function Panel({
   area,
   nodes,
   ownsPower,
   collapsed,
+  width = 'default',
 }: {
   area: Area;
   nodes: PanelNodes;
   /** the page has its own power controls, so the server block leaves its out */
   ownsPower: boolean;
   collapsed: boolean;
+  /** `railPanelWidth`; the drawer's panel fills what the rail leaves instead */
+  width?: RailPanelWidth;
 }) {
   const { t } = useExtTranslations();
   return (
@@ -183,9 +327,10 @@ function Panel({
       id='sidebar-content'
       className='zoron-panel h-full shrink-0 overflow-hidden'
       data-collapsed={collapsed || undefined}
+      data-width={width}
       inert={collapsed}
     >
-      <div className='flex h-full w-[256px] flex-col py-3 pr-3 pl-1'>
+      <div className='zoron-panel-body flex h-full flex-col py-3 pr-3 pl-1'>
         {/* a server page opens with core's server block, which names it */}
         {area !== 'server' && (
           <h2 className='px-2 pt-2 pb-3 text-lg font-semibold tracking-tight'>

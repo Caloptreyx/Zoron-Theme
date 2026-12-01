@@ -1,20 +1,28 @@
 import {
+  faBoxArchive,
   faChevronRight,
   faClock,
   faClockRotateLeft,
+  faCopy,
+  faDatabase,
+  faFolderOpen,
   faGamepad,
+  faGear,
   faServer,
+  faStopwatch,
   faTerminal,
+  type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type FC, type ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { OverviewSection } from '../../lib/theme.ts';
+import type { OverviewSection, OverviewShortcut } from '../../lib/theme.ts';
 import {
   Avatar,
   Button,
   Card,
+  CopyOnClick,
   ExtensionSlot,
   formatMilliseconds,
   getAllocations,
@@ -34,11 +42,41 @@ import { sortGrid } from '../../lib/grid.ts';
 import { corePages } from '../../lib/routes.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
+import { OverviewCommands } from '../console/QuickCommands.tsx';
 import { addressOf, phaseOf } from '../home/home.ts';
 import { TileButton } from '../tiles/TileEditor.tsx';
 import { useServerTile } from '../tiles/useTiles.ts';
-import { eventLabel, newest, timeAgo, visibleGrid } from './overview.ts';
+import { ConsoleTail } from './ConsoleTail.tsx';
+import {
+  eventLabel,
+  newest,
+  SHORTCUT_PATHS,
+  SHORTCUT_PERMISSIONS,
+  shownShortcuts,
+  timeAgo,
+  visibleGrid,
+} from './overview.ts';
 import { ConnectDetails, Section, StatusChip, UsageStrip } from './parts.tsx';
+
+const SHORTCUT_ICONS: Record<OverviewShortcut, IconDefinition> = {
+  console: faTerminal,
+  history: faClockRotateLeft,
+  files: faFolderOpen,
+  backups: faBoxArchive,
+  databases: faDatabase,
+  schedules: faStopwatch,
+  settings: faGear,
+};
+
+const SHORTCUT_LABELS = {
+  console: 'overview.console',
+  history: 'overview.history',
+  files: 'overview.files',
+  backups: 'overview.backups',
+  databases: 'overview.databases',
+  schedules: 'overview.schedules',
+  settings: 'overview.settings',
+} as const satisfies Record<OverviewShortcut, string>;
 
 /**
  * The page a server opens on (route `/`). With `serverOverview` on it is Zoron's overview, else the console, which
@@ -88,8 +126,9 @@ function GlanceRow({ to, label, value, detail }: { to: string | null; label: str
  * Zoron's server overview: the server's name, status, game, node and uptime with core's own power controls, a way to
  * the console and, where the panel has it (1.2.9), to core's resource history; live CPU, memory, disk and network
  * from the server's websocket; recent activity; how to connect (address, SFTP, the ID); and backups, schedules and
- * addresses at a glance. The theme places the blocks on a snap grid and picks the usage style, how much activity,
- * the head and the description. Each block needs the permission its page needs and is left out without it; the
+ * addresses at a glance; the console's newest lines, the quick commands and the site's notes where the theme adds
+ * them. The theme places the blocks on a snap grid and picks the usage style, how much activity, the head (plain,
+ * banner, compact or hero), its shortcuts and the description. Each block needs the permission its page needs and is left out without it; the
  * blocks beside it then close the gap.
  */
 function Overview() {
@@ -104,6 +143,12 @@ function Overview() {
   const canBackups = useServerCan('backups.read');
   const canSchedules = useServerCan('schedules.read');
   const canAllocations = useServerCan('allocations.read');
+  const canConsole = useServerCan('control.console');
+  // core's console route asks for `control.read-console` from panel 1.2.11; before, reading it came with the console
+  const canReadConsole = useServerCan('control.read-console') || canConsole;
+  const canFiles = useServerCan(SHORTCUT_PERMISSIONS.files);
+  const canDatabases = useServerCan([...SHORTCUT_PERMISSIONS.databases]);
+  const canSettings = useServerCan(SHORTCUT_PERMISSIONS.settings);
   const keys = queryKeys.server(server.uuid);
   const base = `/server/${server.uuidShort}`;
 
@@ -116,6 +161,9 @@ function Overview() {
     connect: true,
     glance: canBackups || canSchedules || canAllocations,
     extensions: slots.statCards.length + slots.statBlocks.length > 0,
+    console: canReadConsole,
+    commands: canConsole,
+    notes: theme.overviewNotes !== '',
   };
   const grid = sortGrid(visibleGrid(theme.overviewGrid, allowed));
   const blocks = grid.map((item) => item.block);
@@ -149,7 +197,33 @@ function Overview() {
   const address = addressOf(server);
   const displayAddress = useRedactedAddress(address);
   const banner = theme.overviewHeader === 'banner';
+  const hero = theme.overviewHeader === 'hero';
   const tile = useServerTile(server);
+
+  // the shortcuts the theme picked that this visitor may open, on a panel that has the page
+  const shortcuts = shownShortcuts(theme.overviewShortcuts, {
+    console: true,
+    history: corePages.history,
+    files: canFiles,
+    backups: canBackups,
+    databases: canDatabases,
+    schedules: canSchedules,
+    settings: canSettings,
+  }).map((shortcut) => (
+    <Button
+      key={shortcut}
+      variant='default'
+      leftSection={<FontAwesomeIcon icon={SHORTCUT_ICONS[shortcut]} />}
+      onClick={() => navigate(`${base}${SHORTCUT_PATHS[shortcut]}`)}
+    >
+      {t(SHORTCUT_LABELS[shortcut], {})}
+    </Button>
+  ));
+  const power = (
+    <div className='zoron-ov-power w-full md:w-fit'>
+      <ServerPowerControls />
+    </div>
+  );
 
   const lastBackup = newest(backups.data?.data ?? [], (backup) => backup.completed ?? backup.created);
   const lastRun = newest(schedules.data?.data ?? [], (schedule) => schedule.lastRun);
@@ -160,10 +234,12 @@ function Overview() {
   const header = (
     <header className='zoron-ov-head flex flex-col gap-4 md:flex-row md:items-start md:justify-between'>
       <div className='flex min-w-0 items-start gap-4'>
-        <TileButton server={server} size={banner ? 56 : 40} />
+        <TileButton server={server} size={hero ? 64 : banner ? 56 : 40} />
         <div className='min-w-0'>
           <div className='flex flex-wrap items-center gap-3'>
-            <h1 className='truncate text-2xl font-semibold tracking-tight sm:text-3xl'>{tile.label}</h1>
+            <h1 className={`truncate text-2xl font-semibold tracking-tight ${hero ? 'sm:text-4xl' : 'sm:text-3xl'}`}>
+              {tile.label}
+            </h1>
             <StatusChip phase={phase} />
           </div>
           <p className='mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-(--mantine-color-dimmed)'>
@@ -188,25 +264,29 @@ function Overview() {
         </div>
       </div>
       <div className='flex shrink-0 flex-wrap gap-2'>
-        <Button
-          variant='default'
-          leftSection={<FontAwesomeIcon icon={faTerminal} />}
-          onClick={() => navigate(`${base}/terminal`)}
-        >
-          {t('overview.console', {})}
-        </Button>
-        {corePages.history && (
-          <Button
-            variant='default'
-            leftSection={<FontAwesomeIcon icon={faClockRotateLeft} />}
-            onClick={() => navigate(`${base}/console/history`)}
-          >
-            {t('overview.history', {})}
-          </Button>
+        {shortcuts}
+        {power}
+      </div>
+    </header>
+  );
+
+  // 'compact': one line of the tile, name, state, address, the shortcuts and power, wrapping only where it must
+  const compactHeader = (
+    <header className='zoron-ov-head zoron-ov-compact'>
+      <div className='flex min-w-0 items-center gap-3'>
+        <TileButton server={server} size={32} />
+        <h1 className='truncate text-lg font-semibold tracking-tight'>{tile.label}</h1>
+        <StatusChip phase={phase} />
+        {address && (
+          <CopyOnClick content={address} className='zoron-ov-compact-address'>
+            <span className='truncate'>{displayAddress}</span>
+            <FontAwesomeIcon icon={faCopy} className='shrink-0 opacity-50' />
+          </CopyOnClick>
         )}
-        <div className='zoron-ov-power w-full md:w-fit'>
-          <ServerPowerControls />
-        </div>
+      </div>
+      <div className='zoron-ov-compact-actions'>
+        {shortcuts}
+        {power}
       </div>
     </header>
   );
@@ -314,12 +394,43 @@ function Overview() {
         <ExtensionSlot components={slots.statBlocks} name='console-stat-block' />
       </div>
     ),
+    console: <ConsoleTail key={server.uuid} lines={theme.overviewConsoleLines} base={base} />,
+    commands: (
+      <Section title={t('console.commands', {})}>
+        <OverviewCommands />
+      </Section>
+    ),
+    // the site's own plain text (normalizeTheme's plainText), its line breaks kept by CSS
+    notes: (
+      <Section title={t('overview.notes', {})}>
+        <p className='zoron-ov-notes'>{theme.overviewNotes}</p>
+      </Section>
+    ),
   };
 
   return (
     <ServerContentContainer title={t('overview.title', {})} hideTitleComponent>
       <div className='zoron-ov flex flex-col gap-5'>
-        {banner ? <Card className='zoron-ov-banner'>{header}</Card> : header}
+        {theme.overviewHeader === 'compact' ? (
+          compactHeader
+        ) : hero ? (
+          // the site's image (SAFE_URL, so it cannot leave the url()) under a veil of the page colour, or the accents
+          <Card
+            className='zoron-ov-hero'
+            data-image={theme.overviewHeroImage ? '' : undefined}
+            style={
+              theme.overviewHeroImage
+                ? ({ '--zoron-hero-image': `url("${theme.overviewHeroImage}")` } as CSSProperties)
+                : undefined
+            }
+          >
+            {header}
+          </Card>
+        ) : banner ? (
+          <Card className='zoron-ov-banner'>{header}</Card>
+        ) : (
+          header
+        )}
 
         {/* in reading order, so the one column a narrow page shows follows the grid row by row */}
         <div className='zoron-ov-grid'>

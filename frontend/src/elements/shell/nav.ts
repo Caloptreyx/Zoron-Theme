@@ -85,15 +85,16 @@ export function accountCards(footer: ReactNode): ReactNode[] {
 }
 
 /**
- * Whether the page has its own power controls, so the server block pinned in the panel leaves its out: the overview
- * (its header) and the console, core's or Zoron's with power in one of its bars.
+ * Whether the page has its own power controls, so the server block in the panel (or core's sidebar) leaves its out:
+ * the overview (its header), the console, core's or Zoron's with power in one of its bars, and with `serverStrip`
+ * every other server page (the strip above it).
  */
 export function pageOwnsPower(
   pathname: string,
-  theme: Pick<ZoronTheme, 'serverOverview' | 'consolePage' | 'consoleBar' | 'consoleFooter'>,
+  theme: Pick<ZoronTheme, 'serverOverview' | 'consolePage' | 'consoleBar' | 'consoleFooter' | 'serverStrip'>,
 ): boolean {
   const page = /^\/server\/[^/]+(\/terminal)?\/?$/.exec(pathname);
-  if (!page) return false;
+  if (!page) return theme.serverStrip && /^\/server\/[^/]+\/[^/]/.test(pathname);
   const terminal = page[1] !== undefined;
   // `/` is the overview while it is on, else the console; `/terminal` is the console only while the overview is on
   if (!terminal && theme.serverOverview) return true;

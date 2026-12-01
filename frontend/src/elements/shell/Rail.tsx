@@ -25,13 +25,15 @@ import {
   faFolderPlus,
   faHouse,
   faMagnifyingGlass,
+  faMoon,
   faPalette,
   faPen,
   faShieldHalved,
+  faSun,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useComputedColorScheme } from '@mantine/core';
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
@@ -42,8 +44,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
+import type { ZoronTheme } from '../../lib/theme.ts';
 import type { Area } from './nav.ts';
 import {
   Avatar,
@@ -68,7 +71,9 @@ import {
   useUserStore,
 } from '../../lib/core.ts';
 import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
+import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
+import { LOGIN_LINK_GLYPHS } from '../LoginLinks.tsx';
 import { TileEditor } from '../tiles/TileEditor.tsx';
 import { TileGlyph, tileStyle } from '../tiles/TileFace.tsx';
 import { useServerTile, useTileOf } from '../tiles/useTiles.ts';
@@ -79,7 +84,6 @@ import {
   FOLDER_PREVIEW,
   FOLDERS_KEY,
   folderColor,
-  looseServers,
   parseOpenFolders,
   type RailDrag,
   type RailDropAction,
@@ -88,14 +92,13 @@ import {
   type RailServer,
   stepAction,
 } from './folders.ts';
+import { opensNewTab, otherScheme, railCurrent, railList } from './options.ts';
 
 /** The fields of core's server list entries the rail reads. */
 type Server = RailServer & { uuidShort: string; isSuspended: boolean; egg?: { name: string } };
 /** What a dragged tile carries: the drag, and the name (and a server's egg) its floating copy is drawn from. */
 type DragData = { drag: RailDrag; name: string; egg?: { name: string } };
 
-/** How many loose servers (in no group) the rail lists; the rest are a search or the servers page away. */
-const RAIL_SERVERS = 8;
 /** The droppable for the rail's free space, where a server dropped leaves its folder. */
 const LOOSE_ID = 'zoron-loose';
 
@@ -105,13 +108,16 @@ export function AppMark() {
   return <img src={(light && app.iconLight) || app.icon} alt={app.name} className='size-9 shrink-0 object-contain' />;
 }
 
-/** The phone drawer's rail, where nothing hovers: each entry shows its name under it instead of in a tooltip. */
+/** A rail that names each entry under it (the phone drawer, where nothing hovers, or `railLabels`), not in a tooltip. */
 const LabelledContext = createContext(false);
 
 /** One rail entry: a square that rounds less when hovered or current, with core's tooltip naming it. */
 function RailButton({
   label,
+  caption = label,
+  tip = label,
   to,
+  href,
   active = false,
   expanded,
   popup = false,
@@ -122,7 +128,13 @@ function RailButton({
   children,
 }: {
   label: string;
+  /** the name under the entry in a labelled rail, where the label is too long for it */
+  caption?: string;
+  /** the tooltip, where it differs from the label */
+  tip?: string;
   to?: string;
+  /** an address outside the panel, opened in a new tab */
+  href?: string;
   active?: boolean;
   expanded?: boolean;
   /** opens a menu */
@@ -143,19 +155,24 @@ function RailButton({
   };
   const name = labelled && (
     <span className='zoron-rail-name' aria-hidden>
-      {label}
+      {caption}
     </span>
   );
   return (
     <Tooltip
-      label={label}
+      label={tip}
       position='right'
       withArrow
       openDelay={150}
       disabled={quiet || labelled}
       classNames={{ tooltip: 'zoron-tip' }}
     >
-      {to ? (
+      {href ? (
+        <a href={href} target='_blank' rel='noopener noreferrer' draggable={false} {...shared}>
+          {children}
+          {name}
+        </a>
+      ) : to ? (
         // not natively draggable: the rail's own drag and drop moves servers
         <Link to={to} draggable={false} aria-current={active ? 'page' : undefined} {...shared}>
           {children}
@@ -735,12 +752,20 @@ function swallowNextClick() {
 }
 
 /**
- * The folders and loose servers, with Discord's drag and drop: a server onto a loose one makes a folder, onto a
- * folder moves it in, between the servers of an open folder takes that place, onto free space takes it out of its
- * folder; a folder dragged between folders reorders them. A mouse drags after 6px; a finger after a 250ms press, so
- * a swipe still scrolls.
+ * The folders and loose servers (as many as `list` asks for), with Discord's drag and drop: a server onto a loose one
+ * makes a folder, onto a folder moves it in, between the servers of an open folder takes that place, onto free space
+ * takes it out of its folder; a folder dragged between folders reorders them. A mouse drags after 6px; a finger after
+ * a 250ms press, so a swipe still scrolls.
  */
-function RailServers({ current, signedIn }: { current: string | null; signedIn: boolean }) {
+function RailServers({
+  current,
+  signedIn,
+  list,
+}: {
+  current: string | null;
+  signedIn: boolean;
+  list: Pick<ZoronTheme, 'railServers' | 'railServerCount'>;
+}) {
   const { user } = useAuth();
   const groups = useUserStore((state) => state.serverGroups);
   const groupsLoaded = useLoadServerGroups();
@@ -757,7 +782,8 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
   const servers = useQuery({
     queryKey: ['zoron', 'rail-servers', user?.uuid],
     queryFn: () => getServers(1),
-    enabled: signedIn,
+    // folders fetch their own servers: the list is only for the loose ones
+    enabled: signedIn && list.railServers === 'all' && list.railServerCount > 0,
     staleTime: 60_000,
   });
   const [openFolders, setOpenFolders] = useState(() => {
@@ -846,7 +872,7 @@ function RailServers({ current, signedIn }: { current: string | null; signedIn: 
           ))}
           {/* until the groups load, a grouped server can't be told from a loose one */}
           {groupsLoaded &&
-            looseServers(servers.data?.data ?? [], groups, RAIL_SERVERS).map((server) => (
+            railList(servers.data?.data ?? [], groups, list).loose.map((server) => (
               <ServerButton
                 key={server.uuid}
                 server={server}
@@ -906,10 +932,47 @@ const AREAS: { area: Area; to: string; icon: IconDefinition; label: 'shell.home'
 ];
 
 /**
- * The rail: the app, search, Home and Admin, the user's folders and servers, the panel's toggle (`onToggle`, the
- * desktop's) and the avatar. The avatar opens core's account menu (the account, colour scheme, address redaction,
- * logging out) from core's own account card, `account`, kept mounted but hidden here in place of the panel's footer.
- * `labelled` (the phone drawer) names each entry under it.
+ * `railSchemeToggle`: one press for the other scheme (from 'auto' too, which it then leaves), as core's account menu
+ * sets it, the new scheme opening out from the button where the browser has view transitions and motion is on.
+ */
+function SchemeButton() {
+  const { t } = useExtTranslations();
+  const motion = useZoronTheme().motion;
+  const { setColorScheme } = useMantineColorScheme();
+  const next = otherScheme(useComputedColorScheme('dark'));
+  const label = t(next === 'light' ? 'shell.toLight' : 'shell.toDark', {});
+
+  const change = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const still = motion === 'none' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still || !document.startViewTransition) {
+      setColorScheme(next);
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const transition = document.startViewTransition(() => flushSync(() => setColorScheme(next)));
+    void transition.ready.then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 450, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' },
+      ),
+    );
+  };
+
+  return (
+    <RailButton label={label} caption={t(next === 'light' ? 'shell.light' : 'shell.dark', {})} onClick={change}>
+      <FontAwesomeIcon icon={next === 'light' ? faSun : faMoon} />
+    </RailButton>
+  );
+}
+
+/**
+ * The rail: the app, search, Home and Admin, the user's folders and servers, the site's pinned links, the scheme
+ * switch, the panel's toggle (`onToggle`, the desktop's) and the avatar, each part as the theme's rail options ask.
+ * The avatar opens core's account menu (the account, colour scheme, address redaction, logging out) from core's own
+ * account card, `account`, kept mounted but hidden here in place of the panel's footer. `labelled` (the phone drawer)
+ * or `railLabels` names each entry under it.
  */
 export function Rail({
   area,
@@ -925,12 +988,15 @@ export function Rail({
   onToggle?: () => void;
 }) {
   const { t } = useExtTranslations();
+  const theme = useZoronTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
   const accountRef = useRef<HTMLDivElement>(null);
   const current = area === 'server' ? (pathname.split('/')[2] ?? null) : null;
+  const named = labelled || theme.railLabels;
+  const look = railCurrent(theme);
 
   // core opens the card's menu on a right click at the pointer: the same, beside the avatar; without the card (a
   // core that renamed it), the avatar is a plain way to the account
@@ -947,19 +1013,22 @@ export function Rail({
   };
 
   return (
-    <LabelledContext.Provider value={labelled}>
+    <LabelledContext.Provider value={named}>
       <nav
         className='zoron-rail flex h-full w-[72px] shrink-0 flex-col items-center gap-2 py-3'
         aria-label={t('shell.menu', {})}
-        data-labelled={labelled || undefined}
+        data-labelled={named || undefined}
+        data-current={look === 'classic' ? undefined : look}
       >
         <Link to='/' className='mb-1 grid size-11 place-items-center' aria-label={t('shell.home', {})}>
           <AppMark />
         </Link>
-        <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
-          <FontAwesomeIcon icon={faMagnifyingGlass} />
-        </RailButton>
-        {AREAS.filter((entry) => !entry.admin || isAdmin(user)).map((entry) => (
+        {theme.railSearch && (
+          <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </RailButton>
+        )}
+        {AREAS.filter((entry) => !entry.admin || (theme.railAdmin && isAdmin(user))).map((entry) => (
           <RailButton
             key={entry.area}
             label={t(entry.label, {})}
@@ -971,12 +1040,42 @@ export function Rail({
           </RailButton>
         ))}
 
-        <div className='zoron-rail-sep' />
+        {theme.railServers === 'none' ? (
+          <div className='flex-1' />
+        ) : (
+          <>
+            <div className='zoron-rail-sep' />
+            <RailServers current={current} signedIn={!!user && !user.suspended} list={theme} />
+          </>
+        )}
 
-        <RailServers current={current} signedIn={!!user && !user.suspended} />
-
+        {theme.railLinks.length > 0 && (
+          <>
+            <div className='zoron-rail-sep' />
+            {theme.railLinks.map((link, index) => {
+              const external = opensNewTab(link.url);
+              return (
+                <RailButton
+                  key={index}
+                  label={external ? t('shell.newTab', { name: link.label }) : link.label}
+                  tip={link.label}
+                  caption={link.label}
+                  to={external ? undefined : link.url}
+                  href={external ? link.url : undefined}
+                >
+                  <FontAwesomeIcon icon={LOGIN_LINK_GLYPHS[link.icon]} />
+                </RailButton>
+              );
+            })}
+          </>
+        )}
+        {theme.railSchemeToggle && <SchemeButton />}
         {onToggle && (
-          <RailButton label={collapsed ? t('shell.expand', {}) : t('shell.collapse', {})} onClick={onToggle}>
+          <RailButton
+            label={collapsed ? t('shell.expand', {}) : t('shell.collapse', {})}
+            caption={t('shell.panel', {})}
+            onClick={onToggle}
+          >
             <FontAwesomeIcon icon={collapsed ? faAnglesRight : faAnglesLeft} />
           </RailButton>
         )}

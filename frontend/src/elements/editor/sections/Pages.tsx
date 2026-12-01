@@ -1,10 +1,10 @@
 import type { SectionProps } from './types.ts';
-import { HOME_LAYOUTS, type ZoronTheme } from '../../../lib/theme.ts';
+import { CONTENT_WIDTHS, HOME_LAYOUTS, PAGE_TITLES, TAB_STYLES, type ZoronTheme } from '../../../lib/theme.ts';
 import { gameGlyph, serverTile } from '../../../lib/tiles.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { TileSquare } from '../../tiles/TileFace.tsx';
 import { ChoiceTiles, Group, ToggleField } from '../controls.tsx';
-import { HomeLayoutMock } from '../mocks.tsx';
+import { HomeLayoutMock, PageFrameMock } from '../mocks.tsx';
 
 /** Made up servers and their eggs, drawn as `tileGlyphs` draws them under its switch. */
 const SAMPLE_SERVERS = [
@@ -89,6 +89,42 @@ export function PagesSection({ valid, set }: SectionProps) {
             />
           ))}
         </div>
+      </Group>
+      <Group title={t('frame.title', {})} hint={t('frame.hint', {})}>
+        <ChoiceTiles
+          field='tabStyle'
+          label={t('frame.tabs', {})}
+          columns={3}
+          value={valid.tabStyle}
+          onChange={(tabStyle) => set({ tabStyle })}
+          options={TAB_STYLES.map((tabs) => ({
+            value: tabs,
+            label: t(`frame.${tabs}`, {}),
+            preview: <PageFrameMock look={valid} tabs={tabs} width={valid.contentWidth} title={valid.pageTitle} />,
+          }))}
+        />
+        <ChoiceTiles
+          field='contentWidth'
+          label={t('frame.width', {})}
+          value={valid.contentWidth}
+          onChange={(contentWidth) => set({ contentWidth })}
+          options={CONTENT_WIDTHS.map((width) => ({
+            value: width,
+            label: t(`frame.${width}`, {}),
+            preview: <PageFrameMock look={valid} tabs={valid.tabStyle} width={width} title={valid.pageTitle} />,
+          }))}
+        />
+        <ChoiceTiles
+          field='pageTitle'
+          label={t('frame.pageTitle', {})}
+          value={valid.pageTitle}
+          onChange={(pageTitle) => set({ pageTitle })}
+          options={PAGE_TITLES.map((title) => ({
+            value: title,
+            label: t(`frame.${title}`, {}),
+            preview: <PageFrameMock look={valid} tabs={valid.tabStyle} width={valid.contentWidth} title={title} />,
+          }))}
+        />
       </Group>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { Textarea } from '@mantine/core';
 import { useState } from 'react';
 import type { SectionProps } from './types.ts';
 import { ActionIcon, Button, SegmentedControl, TextInput } from '../../../lib/core.ts';
@@ -25,13 +26,18 @@ import {
   type Density,
   type DetailsOpen,
   MAX_OVERVIEW_ACTIVITY,
+  MAX_OVERVIEW_CONSOLE_LINES,
+  MAX_OVERVIEW_NOTES,
   MAX_SITE_COMMAND,
   MAX_SITE_COMMANDS,
   MIN_OVERVIEW_ACTIVITY,
+  MIN_OVERVIEW_CONSOLE_LINES,
   OVERVIEW_HEADERS,
+  OVERVIEW_SHORTCUTS,
   OVERVIEW_TEMPLATES,
   OVERVIEW_USAGE,
   type OverviewTemplate,
+  SAFE_URL,
   siteCommand,
   terminalPalette,
 } from '../../../lib/theme.ts';
@@ -175,18 +181,23 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
 
 /**
  * Studio's Server page tab: how a server's two pages are laid out. First Arrange (each page's canvas drawn on the stage
- * at full width, Stage.tsx), the page a server opens on, then ready made layouts for the console and the overview
- * (tiles that write the fields Customize edits, never stored as a name; a theme that matches none reads as Custom) and
- * when the console's details panel opens; then Customize, a disclosure holding every single setting those layouts set:
- * the arrange canvases, the figures, the spacing, the commands for everyone. The settings search opens it when it picks
- * a setting inside (ThemeEditor). Groups shown on a page the preview isn't on offer to show it (ShownOn).
+ * at full width, Stage.tsx), the page a server opens on and whether the console is Zoron's, then ready made layouts
+ * for the console and the overview (tiles that write the fields Customize edits, never stored as a name; a theme that
+ * matches none reads as Custom), when the console's details panel opens, the overview's head and its shortcuts, and
+ * the strip over the other server pages; then Customize, a disclosure holding every single setting those layouts set:
+ * the arrange canvases, the figures, the spacing, the commands for everyone (which feed the console's chips and the
+ * overview's commands block, so they stay editable whatever the chips are), the overview's console lines and notes.
+ * The settings search opens it when it picks a setting inside (ThemeEditor). Groups shown on a page the preview
+ * isn't on offer to show it (ShownOn).
  */
-export function ServerSection({ valid, set }: SectionProps) {
+export function ServerSection({ draft, valid, set }: SectionProps) {
   const { t } = useExtTranslations();
   const palette = terminalPalette(valid, true);
   const consoleLayout = consoleLayoutOf(valid);
   const overviewLayout = templateOf(valid.overviewGrid);
   const panel = valid.consolePage && valid.consoleInspector !== 'off';
+  const heroInvalid = draft.overviewHeroImage !== '' && !SAFE_URL.test(draft.overviewHeroImage);
+  const notesLength = [...draft.overviewNotes].length;
 
   // an empty pick is a hidden Figures piece; picking one again from none puts the piece back before power
   const setMetrics = (consoleMetrics: ConsoleMetric[]) => {
@@ -254,6 +265,13 @@ export function ServerSection({ valid, set }: SectionProps) {
             ]}
           />
         </Setting>
+        <ToggleField
+          field='consolePage'
+          label={t('consoleSection.consolePage', {})}
+          description={t('consoleSection.consolePageHint', {})}
+          checked={valid.consolePage}
+          onChange={(consolePage) => set({ consolePage })}
+        />
       </Group>
 
       <Group
@@ -314,7 +332,7 @@ export function ServerSection({ valid, set }: SectionProps) {
       {valid.serverOverview && (
         <Group title={t('overviewSection.layout', {})} action={<ShownOn page='server' />}>
           <ChoiceTiles<OverviewTemplate | 'custom'>
-            columns={overviewLayout ? 3 : 4}
+            columns={3}
             value={overviewLayout ?? 'custom'}
             onChange={(template) => {
               if (template !== 'custom') set(gridPatch(templateGrid(valid.overviewGrid, template)));
@@ -339,7 +357,7 @@ export function ServerSection({ valid, set }: SectionProps) {
           <ChoiceTiles
             field='overviewUsage'
             label={t('overviewSection.usageStyle', {})}
-            columns={3}
+            columns={4}
             value={valid.overviewUsage}
             onChange={(overviewUsage) => set({ overviewUsage })}
             options={OVERVIEW_USAGE.map((usage) => ({
@@ -359,8 +377,40 @@ export function ServerSection({ valid, set }: SectionProps) {
               preview: <OverviewHeaderMock look={valid} header={header} />,
             }))}
           />
+          {valid.overviewHeader === 'hero' && (
+            <Setting field='overviewHeroImage'>
+              <TextInput
+                label={t('overviewSection.heroImage', {})}
+                description={t('overviewSection.heroImageHint', {})}
+                placeholder='https://'
+                value={draft.overviewHeroImage}
+                error={heroInvalid ? t('backdrop.imageInvalid', {}) : undefined}
+                onChange={(e) => set({ overviewHeroImage: e.currentTarget.value.trim() })}
+              />
+            </Setting>
+          )}
+          {/* switching one on adds it at the end, so switching them on in turn orders them */}
+          <ToggleChips
+            field='overviewShortcuts'
+            label={t('overviewSection.shortcuts', {})}
+            value={valid.overviewShortcuts}
+            keepOrder
+            onChange={(overviewShortcuts) => set({ overviewShortcuts })}
+            options={OVERVIEW_SHORTCUTS.map((shortcut) => ({ value: shortcut, label: t(`overview.${shortcut}`, {}) }))}
+          />
+          <p className='-mt-1 text-xs text-(--mantine-color-dimmed)'>{t('overviewSection.shortcutsHint', {})}</p>
         </Group>
       )}
+
+      <Group title={t('overviewSection.subPages', {})} hint={t('overviewSection.subPagesHint', {})}>
+        <ToggleField
+          field='serverStrip'
+          label={t('overviewSection.strip', {})}
+          description={t('overviewSection.stripHint', {})}
+          checked={valid.serverStrip}
+          onChange={(serverStrip) => set({ serverStrip })}
+        />
+      </Group>
 
       <details className='zoron-customize group/customize flex flex-col'>
         <summary className='flex cursor-pointer list-none items-start gap-2 rounded-lg py-1 select-none [&::-webkit-details-marker]:hidden'>
@@ -379,57 +429,53 @@ export function ServerSection({ valid, set }: SectionProps) {
         </summary>
 
         <div className='mt-5 flex flex-col gap-7'>
-          <Group title={t('consoleSection.console', {})} action={valid.consolePage && <ShownOn page='console' />}>
-            <ToggleField
-              field='consolePage'
-              label={t('consoleSection.consolePage', {})}
-              description={t('consoleSection.consolePageHint', {})}
-              checked={valid.consolePage}
-              onChange={(consolePage) => set({ consolePage })}
-            />
-            {valid.consolePage && (
-              <>
-                <Setting field='consoleDensity'>
-                  <div className='flex flex-col gap-1.5'>
-                    <span className='text-sm'>{t('consoleSection.density', {})}</span>
-                    <SegmentedControl
-                      fullWidth
-                      value={valid.consoleDensity}
-                      onChange={(density) => set({ consoleDensity: density as Density })}
-                      data={DENSITIES.map((density) => ({ value: density, label: t(`layout.${density}`, {}) }))}
-                    />
-                  </div>
-                </Setting>
+          {valid.consolePage && (
+            <Group title={t('consoleSection.console', {})} action={<ShownOn page='console' />}>
+              <Setting field='consoleDensity'>
                 <div className='flex flex-col gap-1.5'>
-                  <span className='text-sm'>{t('consoleSection.arrange', {})}</span>
-                  <p className='text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.arrangeHint', {})}</p>
-                  {arranging === 'console' ? onStage : <ConsoleArrange valid={valid} set={set} />}
+                  <span className='text-sm'>{t('consoleSection.density', {})}</span>
+                  <SegmentedControl
+                    fullWidth
+                    value={valid.consoleDensity}
+                    onChange={(density) => set({ consoleDensity: density as Density })}
+                    data={DENSITIES.map((density) => ({ value: density, label: t(`layout.${density}`, {}) }))}
+                  />
+                  <p className='text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.densityHint', {})}</p>
                 </div>
-                {/* the canvas above orders the figures; switching one on here adds it at the end */}
-                <ToggleChips
-                  field='consoleMetrics'
-                  label={t('consoleSection.metrics', {})}
-                  value={valid.consoleMetrics}
-                  keepOrder
-                  onChange={setMetrics}
-                  options={CONSOLE_METRICS.map((metric) => ({ value: metric, label: t(METRIC_LABEL[metric], {}) }))}
-                />
-                <p className='-mt-1 text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.metricsHint', {})}</p>
-                <ChoiceTiles
-                  field='consoleGraphs'
-                  label={t('consoleSection.graphs', {})}
-                  columns={4}
-                  value={valid.consoleGraphs}
-                  onChange={(consoleGraphs) => set({ consoleGraphs })}
-                  options={CONSOLE_GRAPHS.map((graph) => ({
-                    value: graph,
-                    label: t(GRAPH_LABEL[graph], {}),
-                    preview: <ConsoleGraphMock look={valid} palette={palette} graph={graph} />,
-                  }))}
-                />
-                {valid.consoleChips !== 'off' && <SiteCommands valid={valid} set={set} />}
-              </>
-            )}
+              </Setting>
+              <div className='flex flex-col gap-1.5'>
+                <span className='text-sm'>{t('consoleSection.arrange', {})}</span>
+                <p className='text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.arrangeHint', {})}</p>
+                {arranging === 'console' ? onStage : <ConsoleArrange valid={valid} set={set} />}
+              </div>
+              {/* the canvas above orders the figures; switching one on here adds it at the end */}
+              <ToggleChips
+                field='consoleMetrics'
+                label={t('consoleSection.metrics', {})}
+                value={valid.consoleMetrics}
+                keepOrder
+                onChange={setMetrics}
+                options={CONSOLE_METRICS.map((metric) => ({ value: metric, label: t(METRIC_LABEL[metric], {}) }))}
+              />
+              <p className='-mt-1 text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.metricsHint', {})}</p>
+              <ChoiceTiles
+                field='consoleGraphs'
+                label={t('consoleSection.graphs', {})}
+                columns={4}
+                value={valid.consoleGraphs}
+                onChange={(consoleGraphs) => set({ consoleGraphs })}
+                options={CONSOLE_GRAPHS.map((graph) => ({
+                  value: graph,
+                  label: t(GRAPH_LABEL[graph], {}),
+                  preview: <ConsoleGraphMock look={valid} palette={palette} graph={graph} />,
+                }))}
+              />
+            </Group>
+          )}
+
+          {/* the console's chips and the overview's commands block both show these, so they stay whatever the chips are */}
+          <Group title={t('consoleSection.chips', {})} hint={t('consoleSection.commandsGroupHint', {})}>
+            <SiteCommands valid={valid} set={set} />
           </Group>
 
           {valid.serverOverview && (
@@ -453,6 +499,35 @@ export function ServerSection({ valid, set }: SectionProps) {
                 max={MAX_OVERVIEW_ACTIVITY}
                 onChange={(overviewActivityCount) => set({ overviewActivityCount })}
               />
+              <SliderField
+                field='overviewConsoleLines'
+                label={t('overviewSection.consoleLines', {})}
+                value={valid.overviewConsoleLines}
+                min={MIN_OVERVIEW_CONSOLE_LINES}
+                max={MAX_OVERVIEW_CONSOLE_LINES}
+                onChange={(overviewConsoleLines) => set({ overviewConsoleLines })}
+              />
+              <Setting field='overviewNotes'>
+                <div className='flex flex-col gap-1.5'>
+                  <div className='flex items-center justify-between gap-2 text-sm'>
+                    <span>{t('overviewSection.notes', {})}</span>
+                    <span className='rounded-md bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
+                      {t('overviewSection.notesCount', { count: notesLength, max: MAX_OVERVIEW_NOTES })}
+                    </span>
+                  </div>
+                  <Textarea
+                    autosize
+                    minRows={3}
+                    maxRows={10}
+                    aria-label={t('overviewSection.notes', {})}
+                    placeholder={t('overviewSection.notesPlaceholder', {})}
+                    value={draft.overviewNotes}
+                    maxLength={MAX_OVERVIEW_NOTES}
+                    onChange={(e) => set({ overviewNotes: e.currentTarget.value })}
+                  />
+                  <p className='text-xs text-(--mantine-color-dimmed)'>{t('overviewSection.notesHint', {})}</p>
+                </div>
+              </Setting>
               <ToggleField
                 field='overviewDescription'
                 label={t('overviewSection.description', {})}

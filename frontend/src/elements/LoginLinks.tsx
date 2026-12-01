@@ -16,22 +16,29 @@ export const LOGIN_LINK_GLYPHS: Record<LoginLinkIcon, IconDefinition> = {
 };
 
 /**
- * `loginLinks`: a row of chips on every sign in page (core's auth pages slot, before the logo; app.css moves them
- * under it), such as a demo's shared login or a link to the docs. Addresses passed SAFE_URL in normalizeTheme();
- * root relative ones load in place, the rest open in a new tab. Without links an empty marker stays, so app.css can
- * still find core's sign in column and keep its text off a phone's edge.
+ * `loginLinks`: a row of chips on every sign in page, such as a demo's shared login or a link to the docs, where
+ * `loginLinksPlace` puts them (elements/auth/AuthFrame.tsx; `place` styles the row). Addresses passed SAFE_URL in
+ * normalizeTheme(); root relative ones load in place, the rest open in a new tab. `narrow`: a copy for phones of a row
+ * the split layout's brand panel holds from 48rem.
  */
-export default function LoginLinks() {
+export default function LoginLinks({
+  place,
+  narrow = false,
+}: {
+  place: 'logo' | 'top' | 'form' | 'panel';
+  narrow?: boolean;
+}) {
   const { t } = useExtTranslations();
   const { loginLinks } = useZoronTheme();
-  if (loginLinks.length === 0) return <span className='zoron-auth-mark' hidden />;
+  if (loginLinks.length === 0) return null;
 
   return (
     // three or more fill their rows edge to edge, so a wrap never leaves one chip alone under the others
     <nav
       aria-label={t('login.links', {})}
-      className='zoron-login-links'
-      data-fill={loginLinks.length >= 3 || undefined}
+      className={narrow ? 'zoron-login-links zoron-auth-narrow' : 'zoron-login-links'}
+      data-place={place}
+      data-fill={((place === 'logo' || place === 'form') && loginLinks.length >= 3) || undefined}
     >
       {loginLinks.map((link, index) => {
         const external = !link.url.startsWith('/');

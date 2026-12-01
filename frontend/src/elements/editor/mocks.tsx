@@ -7,16 +7,25 @@ import {
   type ConsoleBarItem,
   type ConsoleGraph,
   FONT_STACKS,
+  type ContentWidth,
   type Font,
   type HomeLayout,
+  type LoginButtons,
+  type LoginLayout,
+  type LoginLinkPlace,
   type NavStyle,
   type OverviewHeader,
   type OverviewItem,
   type OverviewUsage,
+  type PageTitle,
   type Pattern,
+  type PhoneNav,
   type PresetLook,
+  type RailPanelWidth,
+  type RailServers,
   type Sidebar,
   type Surface,
+  type TabStyle,
   type TerminalPalette,
   type TerminalScheme,
   type TerminalSkin,
@@ -189,8 +198,128 @@ export function SidebarMock({ look, sidebar }: { look: Look; sidebar: Sidebar })
         <div className='h-1.5 rounded-sm' style={{ background: gradient(look) }} />
         {lines}
       </div>
-      {card(look, { inset: '18% 8% 18% 42%' })}
+      {/* the raised content canvas, as the rail's */}
+      {card(look, {
+        inset: sidebar === 'docked' ? '5% 4% 5% 36%' : '6% 5% 6% 40%',
+        background: alpha(mix(look.surface, look.background, 0.55), 0.8),
+      })}
     </>,
+  );
+}
+
+/** The panel beside the rail at `railPanelWidth`, the page's canvas taking what it leaves. */
+export function RailWidthMock({ look, width }: { look: Look; width: RailPanelWidth }) {
+  const panel = { narrow: 18, default: 26, wide: 36 }[width];
+  return frame(
+    look,
+    'aurora',
+    <>
+      <div className='absolute top-1.5 bottom-1.5 left-1 flex flex-col items-center gap-1'>
+        {(['current', 'b', 'c', 'd'] as const).map((square) => (
+          <div
+            key={square}
+            className='size-2.5 rounded-[3px]'
+            style={{ background: square === 'current' ? gradient(look) : alpha(look.text, 0.18) }}
+          />
+        ))}
+      </div>
+      <div className='absolute top-2 bottom-2 flex flex-col gap-1' style={{ left: 18, width: panel }}>
+        {(['72%', '58%', '64%', '50%'] as const).map((line, index) => (
+          <div
+            key={index}
+            className='h-1.5 rounded-sm'
+            style={{ width: line, background: alpha(look.text, index === 0 ? 0.3 : 0.18) }}
+          />
+        ))}
+      </div>
+      {card(look, {
+        inset: `6% 5% 6% ${18 + panel + 6}px`,
+        background: alpha(mix(look.surface, look.background, 0.55), 0.8),
+      })}
+    </>,
+  );
+}
+
+/** What the rail lists (`railServers`): Home, then a folder and loose server tiles, the folders alone, or nothing. */
+export function RailServersMock({ look, servers }: { look: Look; servers: RailServers }) {
+  const folder = (key: number) => (
+    <div
+      key={`folder-${key}`}
+      className='grid size-3 grid-cols-2 gap-px rounded-[3px] p-px'
+      style={{ background: alpha(look.text, 0.14) }}
+    >
+      {HOME_TILES.slice(key * 4, key * 4 + 4).map((tile) => (
+        <div key={tile.name} className='rounded-[1px]' style={{ background: tile.background }} />
+      ))}
+    </div>
+  );
+  const tiles =
+    servers === 'none'
+      ? []
+      : servers === 'folders'
+        ? [folder(0), folder(1)]
+        : [
+            folder(0),
+            ...HOME_TILES.slice(4, 6).map((tile) => (
+              <div key={tile.name} className='size-3 rounded-full' style={{ background: tile.background }} />
+            )),
+          ];
+  return frame(
+    look,
+    'aurora',
+    <>
+      <div className='absolute top-1.5 bottom-1.5 left-1.5 flex w-4 flex-col items-center gap-1'>
+        <div className='size-3 rounded-[4px]' style={{ background: gradient(look) }} />
+        <div className='h-px w-2.5' style={{ background: alpha(look.text, 0.25) }} />
+        {tiles}
+        <div className='mt-auto size-3 rounded-full' style={{ background: alpha(look.text, 0.3) }} />
+      </div>
+      {card(look, { inset: '6% 5% 6% 30%', background: alpha(mix(look.surface, look.background, 0.55), 0.8) })}
+    </>,
+  );
+}
+
+/** A phone: the top bar's menu (`'drawer'`), or a tab bar along the bottom edge, its first entry current. */
+export function PhoneNavMock({ look, nav }: { look: Look; nav: PhoneNav }) {
+  const ink = alpha(look.text, 0.45);
+  return frame(
+    look,
+    'aurora',
+    <div
+      className='absolute inset-y-1 left-1/2 flex w-10 -translate-x-1/2 flex-col overflow-hidden rounded-[5px]'
+      style={{ background: look.background, border: `1px solid ${alpha(look.text, 0.18)}` }}
+    >
+      <div className='flex h-2.5 shrink-0 items-center gap-1 px-1'>
+        {nav === 'drawer' && (
+          <div className='flex w-1.5 flex-col gap-px'>
+            {[0, 1, 2].map((line) => (
+              <div key={line} className='h-px' style={{ background: ink }} />
+            ))}
+          </div>
+        )}
+        <div className='h-1 w-3 rounded-sm' style={{ background: alpha(look.text, 0.3) }} />
+      </div>
+      <div
+        className='mx-0.5 flex-1 rounded-[3px]'
+        style={{ background: alpha(mix(look.surface, look.background, 0.55), 0.9) }}
+      />
+      {nav === 'bar' ? (
+        <div
+          className='flex h-2.5 shrink-0 items-center justify-around px-0.5'
+          style={{ borderTop: `1px solid ${alpha(look.text, 0.12)}` }}
+        >
+          {[0, 1, 2, 3].map((entry) => (
+            <div
+              key={entry}
+              className='h-1 w-1.5 rounded-full'
+              style={{ background: entry === 0 ? look.accent : ink }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className='h-0.5 shrink-0' />
+      )}
+    </div>,
   );
 }
 
@@ -630,7 +759,12 @@ export function OverviewLayoutMock({ look, grid }: { look: Look; grid: readonly 
               gridColumn: `${item.x + 1} / span ${item.w}`,
               gridRow: `${item.y + 1} / span ${item.h}`,
               borderRadius: radius,
-              background: item.block === 'usage' ? alpha(look.accent, 0.22) : alpha(look.surface, 0.85),
+              background:
+                item.block === 'usage'
+                  ? alpha(look.accent, 0.22)
+                  : item.block === 'console'
+                    ? mix(look.background, '#000000', 0.35)
+                    : alpha(look.surface, 0.85),
               border: `1px solid ${alpha(look.text, 0.12)}`,
             }}
           />
@@ -717,7 +851,8 @@ const USAGE_SAMPLES = [
 
 /**
  * Two figures of the usage strip (`overviewUsage`) on one card split by a hairline: a label and a value over a bar
- * against the limit, a sparkline drawn by the console's builders, or the value alone and larger.
+ * against the limit, a sparkline drawn by the console's builders, the value alone and larger, or a ring meter before
+ * the label and value.
  */
 export function OverviewUsageMock({ look, usage }: { look: Look; usage: OverviewUsage }) {
   const edge = alpha(look.text, 0.12);
@@ -725,13 +860,42 @@ export function OverviewUsageMock({ look, usage }: { look: Look; usage: Overview
     <div className='flex h-full' style={{ background: look.surface }}>
       {USAGE_SAMPLES.map((samples, i) => {
         const path = sparkPath(samples, 60, 20, 20, samples.length);
+        const label = <div className='h-1 w-4 rounded-sm' style={{ background: alpha(look.text, 0.3) }} />;
+        if (usage === 'rings') {
+          return (
+            <div
+              key={samples.join()}
+              className='flex min-w-0 flex-1 items-center gap-1.5 px-2'
+              style={{ borderLeft: i > 0 ? `1px solid ${edge}` : undefined }}
+            >
+              <svg viewBox='0 0 36 36' className='size-6 shrink-0 -rotate-90' aria-hidden='true'>
+                <circle cx='18' cy='18' r='14' fill='none' stroke={alpha(look.text, 0.1)} strokeWidth={5} />
+                <circle
+                  cx='18'
+                  cy='18'
+                  r='14'
+                  fill='none'
+                  stroke={look.accent}
+                  strokeWidth={5}
+                  pathLength={100}
+                  strokeDasharray='100'
+                  strokeDashoffset={55 - i * 20}
+                />
+              </svg>
+              <div className='flex min-w-0 flex-col gap-1'>
+                {label}
+                <div className='h-1.5 w-6 rounded-sm' style={{ background: alpha(look.text, 0.8) }} />
+              </div>
+            </div>
+          );
+        }
         return (
           <div
             key={samples.join()}
             className='flex min-w-0 flex-1 flex-col justify-center gap-1 px-2'
             style={{ borderLeft: i > 0 ? `1px solid ${edge}` : undefined }}
           >
-            <div className='h-1 w-4 rounded-sm' style={{ background: alpha(look.text, 0.3) }} />
+            {label}
             <div
               className={`${usage === 'numbers' ? 'h-2.5 w-9' : 'h-1.5 w-7'} rounded-sm`}
               style={{ background: alpha(look.text, 0.8) }}
@@ -765,36 +929,253 @@ export function OverviewUsageMock({ look, usage }: { look: Look; usage: Overview
 const SAMPLE_TILE = serverTile('Survival');
 
 /**
- * The overview's head (`overviewHeader`): the server's tile, name, a status chip and the buttons on the page, or
- * the same with a larger tile in a band tinted with the accent.
+ * The overview's head (`overviewHeader`): the server's tile, name, a status chip and the buttons on the page; the
+ * same with a larger tile in a band tinted with the accent; one slim line with the address chip; or a tall header,
+ * the head at its foot, over a wash of the accents (the site's image in its place on the page).
  */
 export function OverviewHeaderMock({ look, header }: { look: Look; header: OverviewHeader }) {
   const banner = header === 'banner';
+  const hero = header === 'hero';
+  const radius = Math.max(3, (look.radius ?? 16) / 3);
+  const buttons = (
+    <>
+      <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
+      <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: look.accent }} />
+    </>
+  );
+  const name = (
+    <div className='flex items-center gap-1'>
+      <div className='h-1.5 w-8 rounded-sm' style={{ background: alpha(look.text, 0.75) }} />
+      <div className='h-1.5 w-3 rounded-full' style={{ background: alpha('#22c55e', 0.5) }} />
+    </div>
+  );
+  if (header === 'compact') {
+    return frame(
+      look,
+      'spotlight',
+      <div className='absolute flex items-center gap-1 px-1.5' style={{ inset: '36% 6%' }}>
+        <div className='size-2 shrink-0 rounded-[3px]' style={{ background: SAMPLE_TILE.background }} />
+        {name}
+        <div className='h-1.5 w-5 rounded-sm' style={{ border: `1px solid ${alpha(look.text, 0.25)}` }} />
+        <div className='flex-1' />
+        {buttons}
+      </div>,
+    );
+  }
   return frame(
     look,
     'spotlight',
     <div
-      className='absolute flex items-center gap-1.5 px-1.5'
+      className={`absolute flex gap-1.5 px-1.5 ${hero ? 'items-end pb-1.5' : 'items-center'}`}
       style={{
-        inset: '22% 6%',
-        borderRadius: Math.max(3, (look.radius ?? 16) / 3),
-        background: banner ? mix(look.surface, look.accent, 0.12) : undefined,
-        border: banner ? `1px solid ${alpha(look.accent, 0.3)}` : undefined,
+        inset: hero ? '10% 6%' : '22% 6%',
+        borderRadius: radius,
+        background: hero
+          ? `linear-gradient(to top, ${alpha(look.background, 0.9)} 25%, transparent), linear-gradient(120deg, ${alpha(look.accent, 0.55)}, ${alpha(look.accent2, 0.3)})`
+          : banner
+            ? mix(look.surface, look.accent, 0.12)
+            : undefined,
+        border: banner || hero ? `1px solid ${alpha(look.accent, 0.3)}` : undefined,
       }}
     >
       <div
-        className={`${banner ? 'size-4' : 'size-3'} shrink-0 rounded-[4px]`}
+        className={`${hero ? 'size-5' : banner ? 'size-4' : 'size-3'} shrink-0 rounded-[4px]`}
         style={{ background: SAMPLE_TILE.background }}
       />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <div className='flex items-center gap-1'>
-          <div className='h-1.5 w-8 rounded-sm' style={{ background: alpha(look.text, 0.75) }} />
-          <div className='h-1.5 w-3 rounded-full' style={{ background: alpha('#22c55e', 0.5) }} />
-        </div>
+        {name}
         <div className='h-1 w-10 rounded-sm' style={{ background: alpha(look.text, 0.25) }} />
       </div>
-      <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
-      <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: look.accent }} />
+      {buttons}
     </div>,
+  );
+}
+
+/**
+ * The frame every page shares (Studio's Pages tab): the page's title at its size, core's tab bar in `tabs`' style (a
+ * pill bar, an underline, or one outlined segmented control) and the content under it, across the column or held to
+ * a narrower centred width.
+ */
+export function PageFrameMock({
+  look,
+  tabs,
+  width,
+  title,
+}: {
+  look: Look;
+  tabs: TabStyle;
+  width: ContentWidth;
+  title: PageTitle;
+}) {
+  const radius = Math.max(2, (look.controlRadius ?? 10) / 4);
+  const edge = alpha(look.text, 0.14);
+  const tab = (current: boolean, i: number): CSSProperties => {
+    if (tabs === 'underline') return { boxShadow: current ? `inset 0 -1.5px 0 ${look.accent}` : undefined };
+    if (tabs === 'segmented')
+      return {
+        background: current ? alpha(look.accent, 0.22) : undefined,
+        borderLeft: i > 0 ? `1px solid ${edge}` : undefined,
+      };
+    return { background: current ? look.surface : undefined, borderRadius: radius };
+  };
+  return frame(
+    look,
+    'spotlight',
+    <div className='absolute flex flex-col gap-[3px]' style={{ inset: width === 'contained' ? '12% 20%' : '12% 6%' }}>
+      <div
+        className={`${title === 'compact' ? 'h-1 w-7' : 'h-2 w-12'} shrink-0 rounded-sm`}
+        style={{ background: alpha(look.text, 0.7) }}
+      />
+      <div
+        className='flex h-2.5 shrink-0 gap-[2px] self-start overflow-hidden'
+        style={
+          tabs === 'underline'
+            ? { alignSelf: 'stretch', boxShadow: `inset 0 -1px 0 ${edge}` }
+            : tabs === 'segmented'
+              ? { gap: 0, border: `1px solid ${edge}`, borderRadius: radius }
+              : { padding: 1, background: alpha(look.text, 0.08), borderRadius: radius + 1 }
+        }
+      >
+        {[0, 1, 2].map((i) => (
+          <div key={i} className='flex w-5 items-center justify-center' style={tab(i === 0, i)}>
+            <div className='h-[2px] w-3 rounded-sm' style={{ background: alpha(look.text, i === 0 ? 0.7 : 0.3) }} />
+          </div>
+        ))}
+      </div>
+      <div
+        className='min-h-0 flex-1'
+        style={{ borderRadius: radius, background: alpha(look.surface, 0.85), border: `1px solid ${edge}` }}
+      />
+    </div>,
+  );
+}
+
+/** A sign in form at thumbnail scale: the logo, a heading, a field and the button; `chips` under the logo. */
+function loginForm(look: Look, chips: ReactNode = null, below: ReactNode = null) {
+  return (
+    <div className='flex w-10 flex-col items-center gap-[3px]'>
+      <div className='size-2 shrink-0 rounded-[3px]' style={{ background: look.accent }} />
+      {chips}
+      <div className='h-1 w-7 rounded-sm' style={{ background: alpha(look.text, 0.6) }} />
+      <div className='h-1.5 w-full rounded-[2px]' style={{ background: alpha(look.text, 0.12) }} />
+      <div className='h-1.5 w-full rounded-[2px]' style={{ background: look.accent }} />
+      {below}
+    </div>
+  );
+}
+
+/** Three link chips in a row. */
+const loginChips = (look: Look) => (
+  <div className='flex gap-[2px]'>
+    {[0, 1, 2].map((chip) => (
+      <div key={chip} className='h-1 w-2 rounded-full' style={{ background: alpha(look.text, 0.3) }} />
+    ))}
+  </div>
+);
+
+/** A made up photo for the sign in image drawings: two hues off the draft's accents, darkened. */
+const loginPhoto = (look: Look) =>
+  `linear-gradient(150deg,${mix(look.accent2, '#13261d', 0.65)},${mix(look.accent, '#2a1d14', 0.7)})`;
+
+/**
+ * The sign in layouts (`loginLayout`): the form on the backdrop, in a surface card, beside a brand panel (the backdrop
+ * with the welcome text), or in a card over a full bleed image under the page colour's veil.
+ */
+export function LoginLayoutMock({ look, layout }: { look: Look; layout: LoginLayout }) {
+  const radius = Math.max(3, (look.radius ?? 16) / 3);
+  const card = {
+    borderRadius: radius,
+    background: alpha(look.surface, 0.9),
+    border: `1px solid ${alpha(look.text, 0.12)}`,
+  };
+  if (layout === 'split') {
+    return frame(
+      look,
+      'aurora',
+      <>
+        <div
+          className='absolute inset-y-0 left-0 flex w-1/2 items-center justify-center'
+          style={{ background: look.background }}
+        >
+          {loginForm(look)}
+        </div>
+        <div
+          className='absolute flex flex-col justify-end gap-[3px] p-1.5'
+          style={{
+            inset: '3px 3px 3px calc(50% + 1px)',
+            borderRadius: radius,
+            border: `1px solid ${alpha(look.text, 0.12)}`,
+          }}
+        >
+          <div className='h-1.5 w-3/4 rounded-sm' style={{ background: alpha(look.text, 0.75) }} />
+          <div className='h-1 w-1/2 rounded-sm' style={{ background: alpha(look.text, 0.3) }} />
+        </div>
+      </>,
+      {},
+      0.9,
+    );
+  }
+  const form =
+    layout === 'centred' ? (
+      loginForm(look)
+    ) : (
+      <div className='p-1' style={card}>
+        {loginForm(look)}
+      </div>
+    );
+  return frame(
+    look,
+    'spotlight',
+    <>
+      {layout === 'image' && (
+        <div className='absolute inset-0' style={{ background: loginPhoto(look) }}>
+          <div className='absolute inset-0' style={{ background: alpha(look.background, 0.35) }} />
+        </div>
+      )}
+      <div className='absolute inset-0 flex items-center justify-center'>{form}</div>
+    </>,
+  );
+}
+
+/** Where the link chips sit (`loginLinksPlace`): under the logo, in a bar along the page's top, or under the form. */
+export function LoginLinksMock({ look, place }: { look: Look; place: LoginLinkPlace }) {
+  return frame(
+    look,
+    'spotlight',
+    <>
+      {place === 'top' && <div className='absolute top-1 right-1.5'>{loginChips(look)}</div>}
+      <div className='absolute inset-0 flex items-center justify-center'>
+        {loginForm(look, place === 'logo' ? loginChips(look) : null, place === 'form' ? loginChips(look) : null)}
+      </div>
+    </>,
+  );
+}
+
+/**
+ * The passkey and OAuth buttons (`loginButtons`): the theme's buttons (core's light passkey button, a filled one per
+ * provider), or quiet full width outlines with the provider's icon.
+ */
+export function LoginButtonsMock({ look, buttons }: { look: Look; buttons: LoginButtons }) {
+  const radius = Math.max(2, (look.controlRadius ?? 10) / 2.5);
+  const quiet = { borderRadius: radius, border: `1px solid ${alpha(look.text, 0.22)}` };
+  return (
+    <div className='flex h-full flex-col justify-center gap-1 px-4' style={{ background: look.surface }}>
+      {[alpha(look.accent, 0.22), look.accent].map((fill, row) => (
+        <div
+          key={row}
+          className='flex h-2.5 items-center gap-1 px-1'
+          style={buttons === 'quiet' ? quiet : { borderRadius: radius, background: fill }}
+        >
+          <div
+            className='size-1.5 rounded-full'
+            style={{ background: buttons === 'quiet' ? alpha(look.text, 0.6) : alpha(look.text, 0.45) }}
+          />
+          <div
+            className='h-1 w-8 rounded-sm'
+            style={{ background: alpha(look.text, buttons === 'quiet' ? 0.5 : 0.4) }}
+          />
+        </div>
+      ))}
+    </div>
   );
 }

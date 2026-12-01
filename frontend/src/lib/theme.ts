@@ -1,5 +1,5 @@
 import { alpha, contrastRatio, HEX, hsl, luminance, mix, readable, shades } from './color.ts';
-import { GRID_COLUMNS, type GridItem, gridRows, normalizeGrid, settleGrid } from './grid.ts';
+import { GRID_COLUMNS, GRID_MAX_HEIGHT, type GridItem, gridRows, normalizeGrid, settleGrid } from './grid.ts';
 
 /**
  * The saved theme is operator supplied JSON that ends up in a stylesheet served to every visitor (the login page
@@ -39,25 +39,51 @@ export const TRANSITIONS = ['rise', 'fade', 'zoom', 'none'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 
 /**
- * The server overview's blocks: live usage, recent activity, how to connect, backups, schedules and addresses, and
- * other extensions' cards (core's console `statCards` and `statBlocks` slots; left out while none are installed).
+ * The server overview's blocks: live usage, recent activity, how to connect, backups, schedules and addresses, other
+ * extensions' cards (core's console `statCards` and `statBlocks` slots; left out while none are installed), the
+ * console's newest lines, the quick commands as buttons, and the site's own notes.
  */
-export const OVERVIEW_SECTIONS = ['usage', 'activity', 'connect', 'glance', 'extensions'] as const;
+export const OVERVIEW_SECTIONS = [
+  'usage',
+  'activity',
+  'connect',
+  'glance',
+  'extensions',
+  'console',
+  'commands',
+  'notes',
+] as const;
 export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
+/**
+ * The five blocks the overview had before the console, commands and notes blocks: the default grid and a theme saved
+ * before the grid lay these out, so neither changes; the newer blocks join only from Studio.
+ */
+export const CLASSIC_OVERVIEW_BLOCKS = [
+  'usage',
+  'activity',
+  'connect',
+  'glance',
+  'extensions',
+] as const satisfies readonly OverviewSection[];
 /** A block on the overview's snap grid (lib/grid.ts). */
 export type OverviewItem = GridItem<OverviewSection>;
 /**
  * Ready made overview grids (`overviewTemplate()`), which Studio offers to start from and which themes saved before
  * the grid had as `overviewLayout`: activity beside a column of the connect and glance cards (usage across the
- * top), one block a row, or usage and activity across with the connect and glance cards side by side.
+ * top), one block a row, or usage and activity across with the connect and glance cards side by side; then two built
+ * around the console block: 'focus' (usage across, the console wide beside a column of the rest) and 'dashboard'
+ * (two blocks a row).
  */
-export const OVERVIEW_TEMPLATES = ['split', 'stacked', 'wide'] as const;
+export const OVERVIEW_TEMPLATES = ['split', 'stacked', 'wide', 'focus', 'dashboard'] as const;
 export type OverviewTemplate = (typeof OVERVIEW_TEMPLATES)[number];
-/** The usage figures: a bar against the limit, a sparkline of the last minute, or the figures alone. */
-export const OVERVIEW_USAGE = ['bars', 'graphs', 'numbers'] as const;
+/** The usage figures: a bar against the limit, a sparkline of the last minute, the figures alone, or a ring meter. */
+export const OVERVIEW_USAGE = ['bars', 'graphs', 'numbers', 'rings'] as const;
 export type OverviewUsage = (typeof OVERVIEW_USAGE)[number];
-/** The overview's head: the name on the page, or a tinted band with the server's tile. */
-export const OVERVIEW_HEADERS = ['plain', 'banner'] as const;
+/**
+ * The overview's head: the name on the page, a tinted band with the server's tile, one slim line, or a tall header
+ * over the site's image (`overviewHeroImage`) or an accent gradient.
+ */
+export const OVERVIEW_HEADERS = ['plain', 'banner', 'compact', 'hero'] as const;
 export type OverviewHeader = (typeof OVERVIEW_HEADERS)[number];
 /** How many activity entries the overview may list; one page of core's activity holds 25. */
 export const MIN_OVERVIEW_ACTIVITY = 3;
@@ -176,7 +202,15 @@ export const PHONE_NAVS = ['drawer', 'bar'] as const;
 export type PhoneNav = (typeof PHONE_NAVS)[number];
 
 /** Buttons the overview's header may show beside power, in this order; each needs its page's permission. */
-export const OVERVIEW_SHORTCUTS = ['console', 'history', 'files', 'backups', 'databases', 'schedules', 'settings'] as const;
+export const OVERVIEW_SHORTCUTS = [
+  'console',
+  'history',
+  'files',
+  'backups',
+  'databases',
+  'schedules',
+  'settings',
+] as const;
 export type OverviewShortcut = (typeof OVERVIEW_SHORTCUTS)[number];
 /** The overview's console block: how many of the newest lines it shows. */
 export const MIN_OVERVIEW_CONSOLE_LINES = 8;
@@ -519,7 +553,7 @@ export const DEFAULT_THEME: ZoronTheme = {
   homeLayoutChoice: true,
   tileGlyphs: true,
   serverOverview: true,
-  overviewGrid: overviewTemplate(OVERVIEW_SECTIONS, 'split'),
+  overviewGrid: overviewTemplate(CLASSIC_OVERVIEW_BLOCKS, 'split'),
   overviewUsage: 'bars',
   overviewActivityCount: 8,
   overviewHeader: 'plain',
@@ -1035,14 +1069,27 @@ export function consoleLayoutOf(theme: ZoronTheme): ConsoleLayout | null {
 
 /**
  * `blocks` (the shown ones, in order) laid on the grid as `template` lays them. 'split' gives usage a row and sets
- * activity, as tall as the blocks listed next to it, beside a narrower column of them, on the side it was listed;
- * 'stacked' is one block a row; 'wide' gives usage and activity rows and sets neighbouring connect and glance cards
- * side by side at equal widths. Other extensions' cards always take a row of their own.
+ * activity, as tall as the blocks listed next to it (at most GRID_MAX_HEIGHT rows), beside a narrower column of them,
+ * on the side it was listed; 'stacked' is one block a row; 'wide' gives usage and activity rows and sets neighbouring
+ * cards side by side at equal widths. 'focus' and 'dashboard' are built around the console block and lay it out even
+ * when `blocks` lacks it, under usage across the top (likewise added): 'focus' sets the console 8 columns wide beside
+ * a column of the rest (the quick commands first, added too), 'dashboard' sets the console and the rest two a row.
+ * Other extensions' cards always take a row of their own.
  */
 export function overviewTemplate(blocks: readonly OverviewSection[], template: OverviewTemplate): OverviewItem[] {
   const items: OverviewItem[] = [];
   let y = 0;
   const row = (block: OverviewSection, x = 0, w = GRID_COLUMNS, h = 1) => items.push({ block, x, y, w, h });
+  // side by side at equal widths in as few rows as hold them, at most four a row (each GRID_MIN_WIDTH wide then)
+  const shared = (side: readonly OverviewSection[]) => {
+    const rows = Math.ceil(side.length / 4);
+    for (let r = 0, i = 0; r < rows; r++, y++) {
+      const count = Math.ceil((side.length - i) / (rows - r));
+      const w = GRID_COLUMNS / count;
+      for (let k = 0; k < count; k++) row(side[i + k], k * w, w);
+      i += count;
+    }
+  };
   if (template === 'stacked') {
     for (const block of blocks) {
       row(block);
@@ -1050,14 +1097,32 @@ export function overviewTemplate(blocks: readonly OverviewSection[], template: O
     }
     return items;
   }
+  if (template === 'focus' || template === 'dashboard') {
+    const rest = blocks.filter((block) => block !== 'usage' && block !== 'console' && block !== 'extensions');
+    row('usage');
+    y++;
+    if (template === 'focus') {
+      const side: OverviewSection[] = rest.includes('commands') ? rest : ['commands', ...rest];
+      const beside = side.slice(0, GRID_MAX_HEIGHT);
+      const MAIN = 8;
+      row('console', 0, MAIN, beside.length);
+      beside.forEach((block, i) => items.push({ block, x: MAIN, y: y + i, w: GRID_COLUMNS - MAIN, h: 1 }));
+      y += beside.length;
+      shared(side.slice(GRID_MAX_HEIGHT));
+    } else {
+      const pairs: OverviewSection[] = ['console', ...rest];
+      for (let i = 0; i < pairs.length; i += 2) shared(pairs.slice(i, i + 2));
+    }
+    if (blocks.includes('extensions')) row('extensions');
+    return settleGrid(items);
+  }
   // the main column takes 7 of the 12 columns, near the 3 to 2 the overview had before its grid
   const MAIN = 7;
   let run: OverviewSection[] = [];
   const flush = () => {
     const side = run.filter((block) => block !== 'activity');
     if (template === 'wide') {
-      side.forEach((block, i) => row(block, i * (GRID_COLUMNS / side.length), GRID_COLUMNS / side.length));
-      if (side.length > 0) y++;
+      shared(side);
     } else if (side.length === run.length || side.length === 0) {
       for (const block of run) {
         row(block);
@@ -1065,7 +1130,7 @@ export function overviewTemplate(blocks: readonly OverviewSection[], template: O
       }
     } else {
       const mainFirst = run[0] === 'activity';
-      row('activity', mainFirst ? 0 : GRID_COLUMNS - MAIN, MAIN, side.length);
+      row('activity', mainFirst ? 0 : GRID_COLUMNS - MAIN, MAIN, Math.min(side.length, GRID_MAX_HEIGHT));
       side.forEach((block, i) => {
         items.push({ block, x: mainFirst ? MAIN : 0, y: y + i, w: GRID_COLUMNS - MAIN, h: 1 });
       });
@@ -1087,17 +1152,18 @@ export function overviewTemplate(blocks: readonly OverviewSection[], template: O
 }
 
 /**
- * The saved grid; a theme saved before the grid had `overviewSections` (the shown blocks in order) and
- * `overviewLayout` (a template), which become the grid they drew. `extensions` (`overviewExtensions`) decides the
- * extensions block, so a grid saved before it existed gets it at the bottom.
+ * The saved grid; a theme saved before the grid had `overviewSections` (the shown blocks in order, of the classic
+ * five) and `overviewLayout` (a template), which become the grid they drew. `extensions` (`overviewExtensions`)
+ * decides the extensions block, so a grid saved before it existed gets it at the bottom.
  */
 function overviewGrid(r: Record<string, unknown>, fallback: OverviewItem[], extensions: boolean): OverviewItem[] {
   let grid = normalizeGrid(r.overviewGrid, OVERVIEW_SECTIONS);
   if (!grid && (Array.isArray(r.overviewSections) || r.overviewLayout !== undefined)) {
+    const classic: readonly OverviewSection[] = CLASSIC_OVERVIEW_BLOCKS;
     const blocks = Array.isArray(r.overviewSections)
-      ? [...new Set(r.overviewSections)].filter((block): block is OverviewSection => OVERVIEW_SECTIONS.includes(block))
-      : [...OVERVIEW_SECTIONS];
-    grid = overviewTemplate(blocks, choice(r.overviewLayout, OVERVIEW_TEMPLATES, 'split'));
+      ? [...new Set(r.overviewSections)].filter((block): block is OverviewSection => classic.includes(block))
+      : [...classic];
+    grid = overviewTemplate(blocks, choice(r.overviewLayout, ['split', 'stacked', 'wide'] as const, 'split'));
   }
   grid ??= fallback;
   const has = grid.some((item) => item.block === 'extensions');
@@ -1270,9 +1336,12 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
   };
 }
 
-/** A preset's look laid over `base`, which keeps the fields a preset leaves alone. */
+/**
+ * A preset's look laid over `base`, which keeps the fields a preset leaves alone. `sidebar` stays in PresetLook (stored
+ * custom presets carry it) but is never applied: the layout is about the site, so a preset keeps the base's.
+ */
 export function applyPreset(base: ZoronTheme, look: PresetLook): ZoronTheme {
-  return normalizeTheme({ ...base, ...look }, base);
+  return normalizeTheme({ ...base, ...look, sidebar: base.sidebar }, base);
 }
 
 /** Field by field equality; comparing JSON would depend on key order, which differs between sources. */
@@ -1864,6 +1933,9 @@ export function themeAttributes(t: ZoronTheme): Record<string, string> {
     zoronTitles: t.gradientTitles ? 'gradient' : 'plain',
     zoronTerminal: t.terminalScheme === 'panel' ? 'panel' : 'custom',
     zoronTermSkin: t.terminalSkin,
+    zoronTabs: t.tabStyle,
+    zoronWidth: t.contentWidth,
+    zoronPageTitle: t.pageTitle,
   };
 }
 

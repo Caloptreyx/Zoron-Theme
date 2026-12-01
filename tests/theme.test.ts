@@ -10,6 +10,7 @@ import {
   CONSOLE_LAYOUTS,
   CONSOLE_METRICS,
   consoleLayoutOf,
+  CLASSIC_OVERVIEW_BLOCKS,
   consoleLayoutPatch,
   DEFAULT_THEME,
   generatePalette,
@@ -21,7 +22,6 @@ import {
   MIN_OVERVIEW_ACTIVITY,
   NAMED_TERMINALS,
   normalizeTheme,
-  OVERVIEW_SECTIONS,
   overviewTemplate,
   PRESETS,
   sameTheme,
@@ -162,7 +162,7 @@ describe('normalizeTheme', () => {
     );
     assert.deepEqual(
       normalizeTheme({ overviewLayout: 'wide' }).overviewGrid,
-      overviewTemplate(OVERVIEW_SECTIONS, 'wide'),
+      overviewTemplate(CLASSIC_OVERVIEW_BLOCKS, 'wide'),
     );
     assert.deepEqual(
       normalizeTheme({ overviewSections: [], overviewLayout: 'stacked', overviewExtensions: false }).overviewGrid,
@@ -180,7 +180,7 @@ describe('normalizeTheme', () => {
       { block: 'glance', x: 0, y: 0, w: 12, h: 1 },
       { block: 'usage', x: 0, y: 1, w: 12, h: 1 },
     ]);
-    assert.deepEqual(overviewTemplate(OVERVIEW_SECTIONS, 'wide'), [
+    assert.deepEqual(overviewTemplate(CLASSIC_OVERVIEW_BLOCKS, 'wide'), [
       { block: 'usage', x: 0, y: 0, w: 12, h: 1 },
       { block: 'activity', x: 0, y: 1, w: 12, h: 1 },
       { block: 'connect', x: 0, y: 2, w: 6, h: 1 },
@@ -199,7 +199,7 @@ describe('normalizeTheme', () => {
     assert.equal(normalizeTheme({ overviewUsage: 'numbers' }).overviewUsage, 'numbers');
     assert.equal(normalizeTheme({ overviewUsage: 'pie' }).overviewUsage, 'bars');
     assert.equal(normalizeTheme({ overviewHeader: 'banner' }).overviewHeader, 'banner');
-    assert.equal(normalizeTheme({ overviewHeader: 'hero' }).overviewHeader, 'plain');
+    assert.equal(normalizeTheme({ overviewHeader: 'jumbo' }).overviewHeader, 'plain');
   });
 
   test('servers page fields: cards by default, layout allow listed, flags flags', () => {
@@ -431,7 +431,7 @@ describe('presets', () => {
     assert.ok(mono);
     const applied = applyPreset(site, mono.look);
     assert.equal(applied.accent, mono.look.accent);
-    assert.equal(applied.sidebar, 'rail');
+    assert.equal(applied.sidebar, 'docked');
     assert.equal(applied.greeting, false);
     assert.equal(applied.homePage, false);
     assert.equal(applied.serverOverview, false);

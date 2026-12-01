@@ -15,8 +15,8 @@ backend/src/permissions.rs        the `zoron-theme.update` admin permission; the
 backend/src/updates.rs            Admin → Updates: the newest GitHub release carrying the zip above the installed version,
                                   with every newer release's bullet points (Mint's checker; 10 minute cache, ETag)
 backend/src/mail.rs               the panel emails: the opt-in Carbon layout (`mails/carbon.html`) and its colour sync
-frontend/src/index.ts             entry: applies the theme, greeting, servers page, server routes, console hooks, login
-                                  preview route, admin route
+frontend/src/index.ts             entry: applies the theme, greeting, servers page, server routes, console hooks, sign
+                                  in page hooks and previews, admin route
 frontend/src/lib/theme.ts         the theme model, presets, normalizeTheme(), buildCss(), themeAttributes()
 frontend/src/lib/color.ts         hex colour maths (mix, contrast, shades, hsl, toHexColor)
 frontend/src/lib/boot.ts          reads the theme /zoron/boot.css carries (`--zoron-boot-theme`, parseCssString())
@@ -29,34 +29,38 @@ frontend/src/lib/grid.ts          the overview's snap grid: settle, move, resize
 frontend/src/lib/tiles.ts         server tiles: the default look, each user's own look (normalizeTiles(), pure)
 frontend/src/app.css              imports styles/ in cascade order
 frontend/src/styles/              static CSS keyed off html's data-zoron-* attributes, one file per area: fonts,
-                                  page, shell, core, pieces, overview, console, terminal, home
+                                  page, shell, core, pieces, auth, overview, console, terminal, home
 frontend/src/pages/ThemeEditor.tsx  Zoron Studio
 frontend/src/elements/editor/     sections/ (one file per Studio tab, SectionProps in types.ts), controls, mocks (the
                                   option drawings), fields.ts (each section's theme fields and their search labels),
                                   OverviewArrange.tsx and ConsoleArrange.tsx (the drag and drop canvases under the
                                   Server page tab's Customize, and on the stage in Arrange mode), Stage.tsx (what a
                                   section asks of the stage: each tab's preview page, ShownOn, Arrange mode, prefs)
-frontend/src/elements/shell/      the rail layout: Shell.tsx (context panel, phone top bar and drawer), Rail.tsx (the
-                                  rail, folders, drag and drop), nav.ts (core's sidebar nodes), folders.ts (pure rules)
+frontend/src/elements/shell/      the rail layout: Shell.tsx (context panel, phone top bar, drawer and bottom bar),
+                                  Rail.tsx (the rail, folders, drag and drop), nav.ts (core's sidebar nodes),
+                                  folders.ts and options.ts (pure rules)
 frontend/src/elements/home/       the servers page: Home.tsx (page, HomeSwitch), ServerCard.tsx, home.ts (pure rules)
 frontend/src/elements/tiles/      server tiles everywhere: useTiles.ts (the user setting), TileFace.tsx (icons, the
                                   glyph, a lone tile, the console's heading), TileEditor.tsx ("Customize tile")
 frontend/src/elements/server/     the server overview: Overview.tsx (page, ServerHome), parts.tsx (the usage strip,
                                   status chip, section card, and the connect details the console's inspector shares),
-                                  overview.ts (pure helpers)
+                                  ConsoleTail.tsx (the console block), ServerStrip.tsx (the strip over the other
+                                  server pages), overview.ts (pure helpers)
 frontend/src/elements/console/    the console page: Console.tsx (the workspace, ConsoleSwitch), Telemetry.tsx (the
                                   command bar's figures), Inspector.tsx, QuickCommands.tsx (chips, the list, their
                                   storage), xterm.ts (hooks into every console's xterm), TerminalButtons.tsx (clear,
                                   download, and TerminalLook.tsx, the visitor's own scheme and frame), console.ts and
                                   telemetry.ts (pure)
 frontend/src/elements/Greeting.tsx  the greeting above the servers list
-frontend/src/elements/LoginLinks.tsx  `loginLinks`: chips under the logo of every sign in page (core's `pages.auth` slot,
-                                  above the logo, moved under it by CSS order), e.g. a demo's shared login; edited in
-                                  Studio's Sign-in & email tab
+frontend/src/elements/auth/       the sign in pages: AuthFrame.tsx (the layout around core's AuthWrapper, the logo,
+                                  the body), auth.ts (`loginPlan`, `loginImageOf`; pure)
+frontend/src/elements/LoginLinks.tsx  `loginLinks`: the chips on every sign in page, where `loginLinksPlace` puts them,
+                                  e.g. a demo's shared login; edited in Studio's Sign-in & email tab
 frontend/src/translations.ts      every user facing string (English)
 tests/*.test.ts                   node:test cases for lib/theme.ts, lib/grid.ts, lib/color.ts, lib/terminal.ts,
                                   lib/tiles.ts, shell/folders.ts, home/home.ts, server/overview.ts, console/console.ts,
-                                  console/telemetry.ts, editor/fields.ts (not shipped)
+                                  console/telemetry.ts, editor/fields.ts, auth/auth.ts, and one per option set
+                                  (sidebar-, server- and signin-options) (not shipped)
 scripts/package.py                packs dist/dev_caloptreyx_zoron.c7s.zip locally, without panel-rs
 ```
 
@@ -127,17 +131,32 @@ fields are dropped. Never put a raw value into CSS or an attribute without it.
 
 `sidebar: 'rail'` (the default) is a `Sidebar.addRenderInterceptor` (index.ts): `Shell` returns core's element for
 the other layouts and on `/oobe` (the setup wizard's sidebar lists its steps), and otherwise renders its own
-navigation from the props core gave the Sidebar.
+navigation from the props core gave the Sidebar. With core's element it still sets `data-zoron-page-power` on html
+while `pageOwnsPower()` holds, so the server block in core's header (floating, docked) drops its power row too.
+Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in PresetLook for stored custom presets).
 
 - The rail: a "Skip to content" link first (focuses the router's content column), app icon, search (core's quick
-  actions store, `setOpen`), Home and Admin (`isAdmin`), the user's server groups as folders, then up to 8 servers in
-  no group (`getServers(1)` minus every group's `serverOrder`), the panel toggle (`zoron:panel` in localStorage) and
-  the account avatar. Home is not lit on `/account` pages; the avatar is. The avatar opens core's account menu (the
-  account, colour scheme, address redaction, logging out) by sending a right click to core's own account card
-  (`Sidebar.Footer`, `accountCards()` in nav.ts), mounted hidden in the rail; without that card it goes to `/account`.
-  In the phone drawer the rail names each entry under it (`data-labelled`, captions as in a tab bar, so the panel
-  keeps its room), as nothing hovers there. Zoron's tooltips (`classNames.tooltip` `zoron-tip`, the floating label,
-  not its trigger) are hidden without hover, so a tap never leaves one stuck.
+  actions store, `setOpen`), Home and Admin (`isAdmin`), the user's server groups as folders, then up to
+  `railServerCount` servers in no group (`getServers(1)` minus every group's `serverOrder`), the site's pinned links,
+  the scheme switch, the panel toggle (`zoron:panel` in localStorage) and the account avatar. Home is not lit on
+  `/account` pages; the avatar is. The avatar opens core's account menu (the account, colour scheme, address redaction,
+  logging out) by sending a right click to core's own account card (`Sidebar.Footer`, `accountCards()` in nav.ts),
+  mounted hidden in the rail; without that card it goes to `/account`. In the phone drawer, and on the desktop with
+  `railLabels`, the rail names each entry under it (`data-labelled`, captions as in a tab bar, so the panel keeps its
+  room; a long label such as the panel toggle's gets a short `caption`). Zoron's tooltips (`classNames.tooltip`
+  `zoron-tip`, the floating label, not its trigger) are hidden without hover, so a tap never leaves one stuck.
+- The rail options (Studio's Layout tab, a Rail, Side panel, Rail links and On phones group shown while `sidebar` is
+  'rail'; the other layouts get a note instead). Defaults draw the rail as it always was. `railFollowsNav`: the
+  current entry takes `navStyle`'s look (`data-current` on the rail: icons as the panel's links, tiles and folders
+  keep their colour with that style's ring, halo, accent edge bar or quiet ring); off, the gradient square and the
+  accent ring. `railPanelDefault`: how the panel starts until the visitor toggles it (the toggle then stores
+  'collapsed' or 'open'; an older browser with no key reads as never toggled); Studio's frame neither reads nor
+  writes the key, so the preview follows the draft. `railPanelWidth`: 224, 256 or 296px (`--zoron-panel-width`).
+  `railServers`: folders and loose servers, folders only, or none (`railList()` in options.ts); `railSearch`,
+  `railAdmin` (core's account menu keeps its Admin link). `railLinks` (as `loginLinks`, LinksField.tsx edits both,
+  icons from LoginLinks.tsx): root relative ones are router links, the rest open a new tab and say so to screen
+  readers. `railSchemeToggle`: the other scheme in one press (Mantine's `setColorScheme`, leaving 'auto'), opening
+  out from the button in a view transition as core's menu does, unless motion is off or reduced.
 - Server tiles (lib/tiles.ts, elements/tiles/): by default a glyph for the game the server's egg runs (`gameGlyph()`:
   `GAME_GLYPHS`, ordered patterns over the egg's name covering Caloptreyx/game-eggs, the stock Pterodactyl and Pelican
   eggs and common runtimes; first match wins) while the theme's `tileGlyphs` is on (Studio's Pages tab; on for the
@@ -182,8 +201,9 @@ navigation from the props core gave the Sidebar.
   minus what the rail covers (the logo `NavLink`, `QuickActionsTrigger`, links to `/` and `/admin`) and the plain
   dividers that leaves stranded. What is left of core's header (the server block) is pinned above the scrolling
   menu, as in core's sidebar; its power row is restyled as the console's quiet segmented group, and hidden where the
-  page has its own power (`pageOwnsPower()`, `data-page-power`: the overview, a console with power). Core's footer
-  (server switcher, account card) is not shown: quick search and the rail's avatar cover it. Nodes are
+  page has its own power (`pageOwnsPower()`, `data-page-power`: the overview, a console with power, and with
+  `serverStrip` every other server page). Core's footer (server switcher, account card) is not shown: quick search and
+  the rail's avatar cover it. Nodes are
   matched by component identity, so a core rename shows up as a duplicate, never a missing link. The menu and the
   rail's servers fade at an edge while there is more to scroll that way (a scroll driven animation of two
   registered properties, so browsers without it, and lists that don't scroll, show no fade).
@@ -192,10 +212,15 @@ navigation from the props core gave the Sidebar.
   on navigation and when quick actions open, as core's drawer is. Since core's sidebar never mounts, the shell sets
   core's `hasMobileNavbar` as it would (panel 1.2.4; `useRelativePageStore` in core.ts, typed loosely so 1.2.2
   builds), so pages hoist their title into the top bar, where it replaces the app's name beside the mark, and hide
-  it below lg.
+  it below lg. `phoneNav: 'bar'` moves Menu and search out of the top bar (`data-phone-bar`, which keeps the title)
+  into a fixed tab bar along the bottom edge (Home, the server the page is on with its tile from core's server store,
+  search, Menu opening the same drawer; 52px targets, padded by `env(safe-area-inset-bottom)`); the content column
+  leaves it room, and it slides away while core's `useVisualViewportBottomInset()` says the on-screen keyboard is up.
 - app.css makes the router's content column (`.zoron-shell ~ #…-root` or `.zoron-topbar ~ …`, so virtual windows
   without a sidebar are untouched) a rounded canvas (`--zoron-canvas`) with `overflow: clip`, which rounds the
-  sticky page headers without making it a scroller. Page tabs (core's SubNavigation and others) become a pill bar.
+  sticky page headers without making it a scroller; core's floating and docked sidebars get the same canvas from lg
+  up (`#sidebar-desktop ~ #…-root`; below lg core's own phone menu keeps the page as core lays it out). Page tabs
+  (core's SubNavigation and others) become a pill bar.
 - Sideways scrollers (core.css, lib/scrollers.ts): that pill bar and Zoron's chip rows (the servers page's filters,
   the console's quick commands and its toolbar's buttons) are one row each, scrolling sideways with no scrollbar. A
   trackpad scrolls them natively; `watchSideScrollers()` gives each a wheel listener that turns a vertical mouse wheel
@@ -263,9 +288,14 @@ of the overview, keeping the install log reachable.
 
 - Resource history: the interceptor notes whether the panel has core's `/console/history` route (`corePages` in
   lib/routes.ts; only a sighting sets it, as core also runs the interceptors over partial route lists for quick
-  actions and egg configurations); where it does, the overview's header has a History button beside Console, and the
+  actions and egg configurations); where it does, the overview's header may have a History shortcut, and the
   console's figures end with a history link (Telemetry.tsx, held at the row's end while the figures overflow). Core's
   own link lives in its charts, which Zoron's console drops.
+- Header shortcuts (`overviewShortcuts`, default Console and History, today's two): buttons beside power in the
+  theme's order, from `OVERVIEW_SHORTCUTS` (console, history, files, backups, databases, schedules, settings). Each
+  shows only with the permission core's route for it asks (`SHORTCUT_PERMISSIONS`, overview.ts, through
+  `useServerCan`) and, for History, where the panel has the page; `shownShortcuts` filters, `SHORTCUT_PATHS` maps
+  them under the server's base (the console is `/terminal`).
 
 - Data: the server, its power state and its live stats are core's server store (`useServerStore`, fed by the
   server's websocket). Activity, backups, schedules and allocations are fetched under core's query keys plus
@@ -276,17 +306,41 @@ of the overview, keeping the install log reachable.
   `.zoron-ov-power`: the server block's quiet segmented control (shell.css), core's filled stop square drawn as an
   outline.
 - The blocks sit on a snap grid, `overviewGrid` (lib/grid.ts): `{ block, x, y, w, h }` per shown block (usage,
-  activity, connect, glance, extensions; one not on it is hidden) on 12 columns, `w` 3 to 12, `h` 1 to 4 rows, rows as
-  tall as their cards. normalizeTheme() allow lists, de-duplicates, clamps and settles it (`settleGrid`: no overlaps,
-  every block as high as it fits, so no empty rows). Themes saved before the grid had `overviewSections` and
-  `overviewLayout`; normalizeTheme() turns those into the grid they drew (`overviewTemplate`, the same templates
-  Studio offers: 'split', usage across and activity 7 columns wide beside a column of the blocks listed next to it;
-  'stacked'; 'wide'; the extensions block always a row of its own). The page renders `visibleGrid(grid, allowed)`
-  (overview.ts: a block the visitor may not see is dropped and its neighbours widen over the gap, `fillGaps`) as one
-  `.zoron-ov-grid` of `.zoron-ov-cell`s in reading order, each with whole number custom properties (`--zoron-col`,
-  `--zoron-span`, `--zoron-row`, `--zoron-rows`) that app.css uses from 64rem; below, one column in reading order.
-  Cards stretch to fill their cell, so neighbours share edges; Recent activity does not (`data-block` on the cell):
-  it ends after its rows and its "All activity" footer link, so a new server's one entry is not a tall empty well.
+  activity, connect, glance, extensions, console, commands, notes; one not on it is hidden) on 12 columns, `w` 3 to 12,
+  `h` 1 to 4 rows, rows as tall as their cards. normalizeTheme() allow lists, de-duplicates, clamps and settles it
+  (`settleGrid`: no overlaps, every block as high as it fits, so no empty rows). The default grid and the grids of
+  themes saved before the grid (`overviewSections` and `overviewLayout`, which normalizeTheme() turns into the grid
+  they drew) only ever hold `CLASSIC_OVERVIEW_BLOCKS`, the five blocks there were then, and only the three templates
+  there were; the console, commands and notes blocks join from Studio's tray or templates. `overviewTemplate` lays
+  out the shown blocks in reading order: 'split', usage across and activity 7 columns wide (at most 4 rows tall)
+  beside a column of the blocks listed next to it; 'stacked'; 'wide', usage and activity across and the cards between
+  them side by side, at most four a row at whole equal widths; 'focus', usage across and the console 8 columns wide
+  (as tall as the column, at most 4 rows) beside a column of the rest led by the quick commands, overflow in shared
+  rows under it; 'dashboard', usage across, then the console and the rest two a row. 'focus' and 'dashboard' add the
+  blocks they are built around (usage, the console; for 'focus' the commands) when they are missing. The extensions
+  block always takes a row of its own. Each template applied to its own result gives it back, so Studio reads it as
+  picked. The page renders `visibleGrid(grid, allowed)` (overview.ts: a block the visitor may not see is dropped and
+  its neighbours widen over the gap, `fillGaps`) as one `.zoron-ov-grid` of `.zoron-ov-cell`s in reading order, each
+  with whole number custom properties (`--zoron-col`, `--zoron-span`, `--zoron-row`, `--zoron-rows`) that app.css
+  uses from 64rem; below, one column in reading order. Cards stretch to fill their cell, so neighbours share edges;
+  Recent activity does not (`data-block` on the cell): it ends after its rows and its "All activity" footer link, so
+  a new server's one entry is not a tall empty well.
+- The console block (ConsoleTail.tsx, `control.read-console`, or `control.console` before panel 1.2.11): the newest
+  `overviewConsoleLines` (8 to 20) lines, live and read only, in a mono well that keeps that many rows' height and
+  puts the newest at its foot. It listens on core's
+  server websocket (`SocketEvent.CONSOLE_OUTPUT` and `DAEMON_MESSAGE`, as core's console does) and, once connected,
+  sends `SEND_LOGS` as core's console does when it mounts (the daemon answers that socket alone, and no console is
+  mounted beside the overview), so it opens with the log's last lines; a reconnect starts over. It keeps
+  MAX_OVERVIEW_CONSOLE_LINES whatever the setting, so Studio's slider sends nothing; bursts are drawn once a frame.
+  `plainLine` (overview.ts) strips escape sequences, keeps what a carriage return leaves and drops control characters;
+  `appendLines` splits and trims. Addresses are masked with core's `redactConsoleLine` while the visitor redacts them.
+  A click on the well (not one ending a selection) or the "Open the console" link goes to `/terminal`; connecting,
+  offline and empty states say so.
+- The commands block (`OverviewCommands`, QuickCommands.tsx, `control.console`): the site's `consoleCommands` (marked)
+  and the visitor's own as buttons, whatever `consoleChips` is, with the chips' sender (disabled with the reason while
+  the console can't take one; confirmed first in Studio's preview frame) and a last button opening `CommandsEditor`
+  in a popover. The notes block: `overviewNotes` (plain text up to 1000 code points, `plainText()` with line breaks,
+  rendered as text with `white-space: pre-line`), left out while empty.
 - The extensions block is core's console `statCards` and `statBlocks` slots, where other extensions put their cards
   (the details panel shows them too), in a wrapping grid; it is left out while no extension adds any.
   `overviewExtensions` (on by default) keeps it in step: normalizeTheme() adds it at the bottom of a grid that lacks
@@ -295,13 +349,26 @@ of the overview, keeping the install log reachable.
 - The rest of the theme shapes it too, read with `useZoronTheme()` so Studio's preview follows each draft:
   `overviewUsage` ('bars' against the limits, the fills scaled with `scaleX`, gliding only with motion on;
   'graphs', sparklines of the last minute from the console's `useTelemetry` and `sparkPath`; 'numbers', the figures
-  alone and larger); the network is a rate in every style, as in the console. Limits read as the console's do
+  alone and larger; 'rings', an SVG ring meter before each figure with a limit, a circle of `pathLength` 100 whose
+  dash offset is `ringOffset`, the percentage mono in its middle, amber and red as the bars; the network stands
+  alone); the network is a rate in every style, as in the console. Limits read as the console's do
   (`useLimits`, Telemetry.tsx: CPU in cores, `coreCount`; memory and disk by `limitSize`, one decimal, "1.3 GiB"),
-  `overviewActivityCount` (3 to 20 of the 25 core's first page holds), `overviewHeader` ('plain', or 'banner': the
-  head in a card tinted with the accent and a larger tile; the tint runs between the two accents only with gradient
-  buttons) and `overviewDescription`.
+  `overviewActivityCount` (3 to 20 of the 25 core's first page holds), `overviewHeader` ('plain'; 'banner': the
+  head in a card tinted with the accent and a larger tile, the tint between the two accents only with gradient
+  buttons; 'compact': one line of tile, name, state, the address to copy, the shortcuts and power; 'hero': the head at
+  the foot of a tall card over `overviewHeroImage`, SAFE_URL checked and set inline as `--zoron-hero-image`, under a
+  veil of the page colour, or a wash of the two accents without one, the text in the page's own colour) and
+  `overviewDescription`.
+- The server strip (`serverStrip`, off by default; ServerStrip.tsx): core's `ServerContentContainer` is hookable, so a
+  render interceptor in index.ts puts `ServerStripSwitch` around every server page's container: above it, a slim card
+  of the tile and name (a link to the server's first page), the status chip, the address to copy, the uptime and
+  core's `ServerPowerControls` in `.zoron-ov-power`, except where `stripShown(pathname)` says no (the first page and
+  `/terminal`, whose headers have all that), in a virtual window or a fullscreen page. Under 44rem of its own width
+  the address and uptime drop out, under 30rem the state is its dot; power is 40px tall under a coarse pointer. The
+  shell's server block hides its power on those pages too (`pageOwnsPower`).
 - overview.ts: `eventLabel` (`server:power.start` reads "Power start"), `timeAgo`, `percentOf`/`levelOf` for the
-  bars, `newest`, `visibleGrid`, and the arrange canvas's geometry: `BLOCK_SIZE` (a block added from the tray),
+  bars, `ringOffset`, `newest`, `visibleGrid`, the shortcuts, `plainLine`/`appendLines`, `stripShown`, and the arrange
+  canvas's geometry: `BLOCK_SIZE` (a block added from the tray: the console 8 by 2, commands 4 by 1, notes 6 by 1),
   `snapCell`, `snapSize`, `dropGrid`, `nudgeItem`.
 
 ## The console
@@ -387,7 +454,8 @@ none and hiding the piece are the same thing.
   titled "Details" (or the server's name above the tabs, when there are two).
   Touch targets are at least 40px; nothing depends on hover.
 - Quick commands (`consoleChips`: chips above the prompt or under the toolbar, 'panel' for the details panel's
-  Commands tab only, or 'off' for none anywhere; 'panel' without a panel is 'off'): the site's
+  Commands tab only, or 'off' for none anywhere; 'panel' without a panel is 'off'; the overview's commands block
+  shows them whatever this is): the site's
   (`consoleCommands`, set in Studio: control characters dropped, trimmed, 1 to 200 characters, unique, at most 12,
   by normalizeTheme()'s `siteCommand()`) first, then the user's own, per server, in core's user settings (account
   scope) under `zoron::quick_commands` (server uuid to list, at most 100 servers, the oldest edit dropped; at most 20
@@ -437,6 +505,51 @@ none and hiding the piece are the same thing.
   and a `storage` event carries a pick to the other windows (the popout). The editor's preview frame ignores the
   visitor's pick (`inPreviewFrame`): drafts show the admin's choice, and the popover says so there.
 
+## The sign in pages
+
+Core draws every sign in page (login, the OAuth list, the two factor checkpoint, register, forgot and reset password,
+email verification) inside `AuthWrapper` (pages/auth/AuthWrapper.tsx, hookable since panel 1.2.2): the page's
+slots, `AppIcon`, the per page container slots, the page, language and copyright, in one column 25rem wide, centred in
+a scroller sized to the viewport (`--auth-page-height`). Zoron never replaces it; three hooks in index.ts
+(elements/auth/AuthFrame.tsx), each a component so it reads the theme and Studio's drafts:
+
+- `AuthFrame` (a render interceptor on `AuthWrapper`) wraps core's element in `.zoron-auth` (`data-layout`,
+  `data-page`: 'login' or 'oauth' from the registry it was given, compared at render time; `data-logo`,
+  `data-buttons`, the dim as `--zoron-login-dim`), with an optional top bar (`.zoron-auth-top`: the corner logo, the
+  top links), core's page in `.zoron-auth-main`, and for 'split' the brand panel. It provides the page's plan
+  (`loginPlan`, auth.ts) to the two hooks inside.
+- `AuthLogo` (a render interceptor on `AppIcon`; every AppIcon outside the frame's plan passes through) renders
+  core's logo, then the links under the logo and the welcome text, inside `.zoron-auth-logo` (`display: contents`),
+  which also marks core's column for auth.css (`:has(> .zoron-auth-logo)`, no core class names). So other
+  extensions' slots above the logo stay there (the chips were once a slot moved under the logo by CSS order, which
+  moved every other slot sibling with them).
+- `AuthBody` (a props interceptor on `AuthWrapper`) follows the page's children with the links under the form and
+  `loginFooter`, before core's appended content slot, language and copyright. The captcha is the page's own child.
+
+- `loginPlan(theme, light)`: the layout drawn ('image' without an image for the scheme is 'card'), the image
+  (`loginImageOf`: `loginImageLight` in light mode when set, else `loginImage`; only split and image show one), where
+  the links sit ('logo', 'top', 'form', or in split the panel's foot or top), where the welcome text sits (above the
+  form, or the panel), the corner logo. The scheme is read with `useComputedColorScheme(…, { getInitialValueInEffect:
+  false })`, so light mode never shows the dark image first.
+- Layouts (`loginLayout`, auth.css): 'centred' is core's page untouched; 'card' and 'image' make core's column one
+  surface card (`--zoron-card`, hairline, the card shadow, glass blur with glass surfaces; 28.5rem, inset on phones)
+  and flatten core's form card inside it; 'image' puts the image in a layer behind the frame (`.zoron-auth-image`,
+  `object-fit: cover`) under a veil of the page colour (`loginDim`), so it moves no layout as it loads and the backdrop
+  shows until then; 'split' (from 48rem) is a grid of the form's side on the page colour and an inset, rounded brand
+  panel showing the backdrop or the image (the veil stronger toward the text), the welcome text and links at its
+  foot, top links at its top. Under 48rem split shows the form only: what the panel holds also renders in the column
+  or top bar as `.zoron-auth-narrow` copies, hidden from 48rem. The first frame (boot.rs) can't know the route, so the
+  sign in image appears when the script runs.
+- Logo (`loginLogoSize`, `loginLogoPlace`): small and large resize core's AppIcon (its `img`, and its `h1` name; a
+  banner by width, a large one up to 36rem centred over the column); 'corner' leaves it out of the column and renders
+  core's AppIcon again in the top bar.
+- Text (`loginTitle`, `loginSubtitle`, `loginFooter`): plain text (`plainText()`), rendered as React text.
+- Buttons (`loginButtons: 'quiet'`): CSS on core's markup: on the login page the buttons after its
+  `.mantine-Divider-root` that carry a left section icon (passkey and OAuth; Forgot password and Back have none, each
+  step's main button comes before the divider), on the OAuth list page every button with one, become transparent full
+  width outlines; the provider's icon is core's.
+- The links (`.zoron-login-links`, `data-place`): 30px chips; a coarse pointer gets a 40px hit area (`::after`).
+
 ## Email templates
 
 `emailTemplates` ("Use Zoron email templates", Studio's Sign-in & email tab) is off by default: the panel sends its own emails.
@@ -454,8 +567,8 @@ disables those controls without it.
 `/admin/zoron` (permission `settings.read` or `zoron-theme.update`) and the extension's card page. It previews the
 panel in an iframe: the frame's Zoron posts `zoron:ready`, the editor posts each draft (`zoron:preview`, debounced
 50ms) with the scheme to show. Inside the frame the scheme and the theme cache are never written to localStorage,
-which the frame shares with the editor. Auth routes redirect signed in users, so the login preview is core's
-`Login` at `/zoron-preview/login`.
+which the frame shares with the editor. Auth routes redirect signed in users, so the sign in previews are core's
+`Login`, `Register` and `ForgotPassword` at `AUTH_PREVIEW_PATHS` (lib/routes.ts, `/zoron-preview/…`, global routes).
 
 Saving sends the loaded `version` as `base`; a 409 offers to load the other save or overwrite it. Saving is off
 until the stored theme has loaded. Undo and redo are debounced whole drafts. Colour fields keep half typed text
@@ -465,9 +578,10 @@ in the draft; the preview and drawings use the last valid normalized draft.
   shows ("Type › Body font"); every field belongs to exactly one tab (a test checks it) and has search keywords
   (`search.keywords.<field>`, a type error when missing). Tabs: Presets, Colours, Backdrop, Surfaces, Type, Layout
   (navigation, current link, buttons, density), Pages (the servers page and the greeting), Server page, Terminal,
-  Sign-in & email (sign-in links, email templates), Motion. It drives the dot on a tab whose fields differ from the
-  saved theme, "Revert to saved" (shown on such a tab: its fields back to the saved theme) and the tab menu's
-  "Default values" (back to `DEFAULT_THEME`, confirmed), each one undo step and not on Presets; the Save button's
+  Sign-in & email (layout, image, logo, text, links, buttons, email templates), Motion. It drives the dot on a tab
+  whose fields differ from the saved theme, "Revert to saved" (shown on such a tab: its fields back to the saved
+  theme) and the tab menu's "Default values" (back to `DEFAULT_THEME`, confirmed), each one undo step and not on
+  Presets; the Save button's
   review (changed settings by tab, who sees them, the email templates' effect; Ctrl / ⌘ + S saves without it); and
   the settings search above the tab (SettingsSearch.tsx: label, tab name and keywords, plus a read-only "Name &
   logo" entry for core's Admin → Settings that opens Colours): every control carries its field as
@@ -481,11 +595,12 @@ in the draft; the preview and drawings use the last valid normalized draft.
   unique, at most `MAX_CUSTOM_PRESETS`). They are saved, undone, exported and imported with the theme like any field,
   so every visitor's theme JSON carries them; they hold looks only. "Reset to the default look" keeps them.
 - The preview's page picker lists the first server's overview and console (`/terminal` while the overview is on,
-  otherwise the console is the server's own page): the admin's own first server, else the first of everyone else's.
-  It follows the tab (`sectionPage()` in Stage.tsx: Server page → the page a server opens on, Terminal → Console,
-  Sign-in & email → Login, Pages → Servers; other tabs keep the page shown) unless the admin picked a page by hand in
-  that tab. A group whose settings show on another page carries "Shown on Console · Show" (`ShownOn`, in the group's
-  `action`; sections reach the stage through `StudioContext`). Each page is a new frame, so switching adds no history.
+  otherwise the console is the server's own page): the admin's own first server, else the first of everyone else's;
+  and the sign in, register and forgot password pages. It follows the tab (`sectionPage()` in Stage.tsx: Server page
+  → the page a server opens on, Terminal → Console, Sign-in & email → Sign in, Pages → Servers; other tabs keep the
+  page shown) unless the admin picked a page by hand in that tab. A group whose settings show on another page carries
+  "Shown on Console · Show" (`ShownOn`, in the group's `action`; sections reach the stage through `StudioContext`).
+  Each page is a new frame, so switching adds no history.
 - The stage: the desktop frame is at least 1280px wide and between 16:9 and 5:4 tall (tablet and phone their own
   portrait range), the stage scrolling past it; Fit or 100% zoom; with no device picked, the largest whose scale stays
   at 0.55 or more. A "Live panel" chip says the frame is the real panel. The settings column can be hidden. The
@@ -498,16 +613,21 @@ in the draft; the preview and drawings use the last valid normalized draft.
   blocks, sign-in links, the page background as the backdrop) and swallows every press; a click posts `zoron:pick`
   with the field, which the editor (same origin and source checks as the bridge) opens like a search result. Escape
   in either window, or a pick, ends it.
-- The Server page tab lays out both server pages. Server opens on (`serverOverview`, Overview or Console); Console
+- The Server page tab lays out both server pages. Server opens on (`serverOverview`, Overview or Console) with the
+  Zoron console switch (`consolePage`) under it; Console
   layout, tiles (`ConsoleLayoutMock`) of `CONSOLE_LAYOUTS` (theme.ts: Workspace, Mirrored, Focus, Minimal) that write
   `consoleLayoutPatch()` (bars, details side, chips, `consoleDetailsOpen`, and every figure when a layout shows the
   figures and none are picked) and read as picked while `consoleLayoutOf()` matches, a Custom tile otherwise (a note
   instead while Zoron's console is off); Details panel, when it opens (`consoleDetailsOpen`, while there is one);
-  Overview layout (while the overview is on), tiles of the templates (`templateGrid`/`templateOf` in
-  OverviewArrange.tsx: the shown blocks as `overviewTemplate` lays them; Custom otherwise), usage figures and
-  header. Then Customize, a `<details>` the settings search opens when it picks a setting inside (ThemeEditor):
-  Console (the Zoron console switch, spacing, the arrange canvas, the figures, graphs, and the commands for everyone
-  while quick commands are not 'off') and Overview (the arrange canvas, activity entries, description). Arrange, at
+  Overview layout (while the overview is on), tiles of the five templates (`templateGrid`/`templateOf` in
+  OverviewArrange.tsx: the shown blocks, or the classic five with none, as `overviewTemplate` lays them; Custom
+  otherwise), usage figures, header (with the hero image field, checked as the backdrop image is, while 'hero') and
+  the header shortcuts (`ToggleChips` with `keepOrder`, so one switched on joins the end); Other server pages
+  (`serverStrip`). Then Customize, a `<details>` the settings search opens when it picks a setting inside
+  (ThemeEditor): Console (while Zoron's is on: spacing with a note pointing at Layout's page density, the arrange
+  canvas, the figures, graphs), Quick commands (the commands for everyone, always, since the overview's commands block
+  shows them whatever the chips are) and Overview (the arrange canvas, activity entries, the console block's lines,
+  the notes with a code point counter, description). Arrange, at
   the top of the tab, draws either canvas on the stage at the stage's width (`ArrangeStage`) above the preview of its
   page, leaving a note in its place in Customize; on a phone it scrolls to the canvas in Customize instead.
 - The overview's arrange canvas (OverviewArrange.tsx, `overviewGrid`): the 12 columns, rows drawn 44px tall (64px on
@@ -522,7 +642,13 @@ in the draft; the preview and drawings use the last valid normalized draft.
   Each gesture is one `set()` (with `overviewExtensions` following the grid), so one undo step.
 - The Pages tab: the servers page switch, then while it is on `homeLayout` (each tile a `HomeLayoutMock`),
   `homeGroups` and `homeLayoutChoice`; the greeting; Server tiles (`tileGlyphs`, over a row of sample tiles drawn
-  with the draft's setting).
+  with the draft's setting); Page frame, three rows of `PageFrameMock` tiles for what every page shares, each an
+  html attribute from `themeAttributes()` that core.css keys off (the defaults match no rule beyond today's):
+  `tabStyle` (`data-zoron-tabs`: 'pill', the pill bar; 'underline', the row on a hairline with a 2px accent line
+  under the current tab; 'segmented', one outlined control with hairlines between the tabs, the current one tinted),
+  `contentWidth` (`data-zoron-width`: 'contained' holds core's Container's first column, the announcements and the
+  routed page, to 80rem and centres it; Studio left out) and `pageTitle` (`data-zoron-page-title`: 'compact' sets
+  core's order 1 titles at 1.375rem).
 - The console's arrange canvas (ConsoleArrange.tsx): a drawing of the workspace with a top and a bottom bar, the
   terminal in the scheme's colours with a chip slot under its toolbar and one above its prompt, a labelled side slot
   left and right (the placed details panel holds a Commands tab slot, for chips kept to the panel), and a "Hidden"

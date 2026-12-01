@@ -2,7 +2,8 @@
 
 /* ---------- page chrome ---------- */
 
-/* sub pages (core's SubNavigation and other tab rows) as a segmented pill bar instead of underlined tabs */
+/* sub pages (core's SubNavigation and other tab rows) as a segmented pill bar instead of underlined tabs; `tabStyle`
+   (below) swaps the pill bar for an underline or one outlined control */
 html[data-zoron] :is(#dashboard-root, #server-root, #admin-root) .mantine-Tabs-list:not([data-orientation='vertical']) {
   width: fit-content;
   max-width: 100%;
@@ -42,6 +43,86 @@ html[data-zoron]
   box-shadow:
     0 1px 2px var(--zoron-shadow-color),
     inset 0 1px 0 var(--zoron-sheen);
+}
+
+/* `tabStyle` 'underline': the row on one hairline, the current tab marked by its text and a 2px accent line */
+html[data-zoron-tabs='underline']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical']) {
+  width: auto;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 -1px 0 var(--zoron-hairline);
+}
+
+html[data-zoron-tabs='underline']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab {
+  border-radius: 0;
+}
+
+html[data-zoron-tabs='underline']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab[data-active] {
+  background-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--zoron-accent-ui);
+}
+
+/* `tabStyle` 'segmented': one outlined control, hairlines between the tabs, the current one tinted with the accent */
+html[data-zoron-tabs='segmented']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical']) {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--zoron-control-radius);
+  background-color: transparent;
+}
+
+html[data-zoron-tabs='segmented']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab {
+  border-radius: 0;
+}
+
+html[data-zoron-tabs='segmented']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab
+  + .mantine-Tabs-tab {
+  border-left: 1px solid var(--mantine-color-default-border);
+}
+
+html[data-zoron-tabs='segmented']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab[data-active] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 14%, transparent);
+  box-shadow: none;
+}
+
+/* `contentWidth` 'contained': each page (core's Container's first column: announcements and the routed page) held to
+   80rem and centred; Studio, a full screen page of its own, is left out */
+html[data-zoron-width='contained']
+  :is(#dashboard-root, #server-root, #admin-root)
+  > div
+  > div:first-child:not(:has(.zoron-editor)) {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+}
+
+/* `pageTitle` 'compact': core's page titles a step smaller, giving the content the room */
+html[data-zoron-page-title='compact']
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Title-root[data-order='1'] {
+  font-size: 1.375rem;
+  line-height: 1.3;
 }
 
 /*
