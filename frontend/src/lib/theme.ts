@@ -161,6 +161,59 @@ export type LoginLinkIcon = (typeof LOGIN_LINK_ICONS)[number];
 export const MAX_LOGIN_LINKS = 4;
 export const MAX_LOGIN_LINK_LABEL = 48;
 
+/** The rail's context panel: how it starts for a visitor who never toggled it, and its width (224, 256, 296 px). */
+export const RAIL_PANEL_DEFAULTS = ['open', 'closed'] as const;
+export type RailPanelDefault = (typeof RAIL_PANEL_DEFAULTS)[number];
+export const RAIL_PANEL_WIDTHS = ['narrow', 'default', 'wide'] as const;
+export type RailPanelWidth = (typeof RAIL_PANEL_WIDTHS)[number];
+/** The servers the rail lists: folders and loose servers, folders only, or none. */
+export const RAIL_SERVERS = ['all', 'folders', 'none'] as const;
+export type RailServers = (typeof RAIL_SERVERS)[number];
+/** How many servers in no group the rail lists at most. */
+export const MAX_RAIL_SERVER_COUNT = 12;
+/** Phones: the top bar's menu opens the drawer, or a bar along the bottom edge (Home, this server, search, Menu). */
+export const PHONE_NAVS = ['drawer', 'bar'] as const;
+export type PhoneNav = (typeof PHONE_NAVS)[number];
+
+/** Buttons the overview's header may show beside power, in this order; each needs its page's permission. */
+export const OVERVIEW_SHORTCUTS = ['console', 'history', 'files', 'backups', 'databases', 'schedules', 'settings'] as const;
+export type OverviewShortcut = (typeof OVERVIEW_SHORTCUTS)[number];
+/** The overview's console block: how many of the newest lines it shows. */
+export const MIN_OVERVIEW_CONSOLE_LINES = 8;
+export const MAX_OVERVIEW_CONSOLE_LINES = 20;
+/** The overview's notes block: the site's own plain text, line breaks kept. */
+export const MAX_OVERVIEW_NOTES = 1000;
+/** Every page's tab bar (core's sub navigation): a pill bar, an underline, or one segmented control. */
+export const TAB_STYLES = ['pill', 'underline', 'segmented'] as const;
+export type TabStyle = (typeof TAB_STYLES)[number];
+/** Page content across the whole column, or held to a readable width and centred. */
+export const CONTENT_WIDTHS = ['full', 'contained'] as const;
+export type ContentWidth = (typeof CONTENT_WIDTHS)[number];
+/** Page titles at core's size, or a smaller one that gives the content more room. */
+export const PAGE_TITLES = ['large', 'compact'] as const;
+export type PageTitle = (typeof PAGE_TITLES)[number];
+
+/**
+ * The sign in pages: the form on the backdrop as core lays it out, in a surface card, beside a brand panel, or in a
+ * card over a full bleed image.
+ */
+export const LOGIN_LAYOUTS = ['centred', 'card', 'split', 'image'] as const;
+export type LoginLayout = (typeof LOGIN_LAYOUTS)[number];
+export const LOGIN_LOGO_SIZES = ['small', 'medium', 'large'] as const;
+export type LoginLogoSize = (typeof LOGIN_LOGO_SIZES)[number];
+/** The logo above the form, or in the page's top left corner. */
+export const LOGIN_LOGO_PLACES = ['form', 'corner'] as const;
+export type LoginLogoPlace = (typeof LOGIN_LOGO_PLACES)[number];
+/** The link chips under the logo, in a bar along the page's top, or under the form. */
+export const LOGIN_LINK_PLACES = ['logo', 'top', 'form'] as const;
+export type LoginLinkPlace = (typeof LOGIN_LINK_PLACES)[number];
+/** The passkey and OAuth buttons as the theme's buttons, or quiet full width ones with the provider's icon. */
+export const LOGIN_BUTTONS = ['theme', 'quiet'] as const;
+export type LoginButtons = (typeof LOGIN_BUTTONS)[number];
+export const MAX_LOGIN_TITLE = 60;
+export const MAX_LOGIN_SUBTITLE = 160;
+export const MAX_LOGIN_FOOTER = 200;
+
 export interface LoginLink {
   label: string;
   /** http(s) or root relative, checked by SAFE_URL. */
@@ -168,7 +221,55 @@ export interface LoginLink {
   icon: LoginLinkIcon;
 }
 
-export interface ZoronTheme {
+/** The new options' fields, kept together; ZoronTheme extends it. */
+export interface ZoronOptions {
+  /** The rail's current item takes `navStyle`'s look; off (the default) keeps the gradient pill. */
+  railFollowsNav: boolean;
+  railPanelDefault: RailPanelDefault;
+  railPanelWidth: RailPanelWidth;
+  /** Names under the rail's icons, the rail 72px wide. */
+  railLabels: boolean;
+  railServers: RailServers;
+  /** Servers in no group the rail lists, 0 to MAX_RAIL_SERVER_COUNT. */
+  railServerCount: number;
+  railSearch: boolean;
+  railAdmin: boolean;
+  /** Site links pinned at the rail's bottom, like `loginLinks`. */
+  railLinks: LoginLink[];
+  /** A light and dark switch above the rail's avatar. */
+  railSchemeToggle: boolean;
+  phoneNav: PhoneNav;
+
+  /** http(s) or root relative (SAFE_URL); empty: the hero header shows an accent gradient. */
+  overviewHeroImage: string;
+  /** The overview header's buttons beside power, in order, each at most once. */
+  overviewShortcuts: OverviewShortcut[];
+  overviewConsoleLines: number;
+  overviewNotes: string;
+  tabStyle: TabStyle;
+  contentWidth: ContentWidth;
+  pageTitle: PageTitle;
+  /** A strip with the server's name, state, address, uptime and power above every server sub page. */
+  serverStrip: boolean;
+
+  loginLayout: LoginLayout;
+  /** The sign in pages' own image (SAFE_URL), and an optional one for light mode; empty for none. */
+  loginImage: string;
+  loginImageLight: string;
+  /** Percent of the page colour veiling the sign in image. */
+  loginDim: number;
+  loginLogoSize: LoginLogoSize;
+  loginLogoPlace: LoginLogoPlace;
+  /** Plain text over the form; empty shows none. */
+  loginTitle: string;
+  loginSubtitle: string;
+  /** Plain text under the form; empty shows none. */
+  loginFooter: string;
+  loginLinksPlace: LoginLinkPlace;
+  loginButtons: LoginButtons;
+}
+
+export interface ZoronTheme extends ZoronOptions {
   accent: string;
   /** The gradient's second stop and the backdrop's second colour. */
   accent2: string;
@@ -445,6 +546,36 @@ export const DEFAULT_THEME: ZoronTheme = {
   emailLogo: '',
   emailFooter: '',
   customPresets: [],
+  railFollowsNav: false,
+  railPanelDefault: 'open',
+  railPanelWidth: 'default',
+  railLabels: false,
+  railServers: 'all',
+  railServerCount: 8,
+  railSearch: true,
+  railAdmin: true,
+  railLinks: [],
+  railSchemeToggle: false,
+  phoneNav: 'drawer',
+  overviewHeroImage: '',
+  overviewShortcuts: ['console', 'history'],
+  overviewConsoleLines: 12,
+  overviewNotes: '',
+  tabStyle: 'pill',
+  contentWidth: 'full',
+  pageTitle: 'large',
+  serverStrip: false,
+  loginLayout: 'centred',
+  loginImage: '',
+  loginImageLight: '',
+  loginDim: 55,
+  loginLogoSize: 'medium',
+  loginLogoPlace: 'form',
+  loginTitle: '',
+  loginSubtitle: '',
+  loginFooter: '',
+  loginLinksPlace: 'logo',
+  loginButtons: 'theme',
 };
 
 export type PresetId =
@@ -763,6 +894,32 @@ function loginLinks(v: unknown, fallback: LoginLink[]): LoginLink[] {
   return out;
 }
 
+/**
+ * Plain text an admin wrote for every visitor: control characters dropped (line breaks kept when `lines`), trimmed,
+ * cut to `max` code points so a cut never splits an emoji. React renders it as text, never as markup.
+ */
+export function plainText(v: unknown, max: number, lines = false): string | null {
+  if (typeof v !== 'string') return null;
+  const kept = lines
+    ? // oxlint-disable-next-line no-control-regex -- control characters are what it removes
+      v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
+    : // oxlint-disable-next-line no-control-regex -- control characters are what it removes
+      v.replace(/[\u0000-\u001f\u007f]/g, '');
+  return [...kept.trim()].slice(0, max).join('');
+}
+
+/** A URL SAFE_URL accepts, at most MAX_URL long; '' clears it; anything else keeps `fallback`. */
+function safeUrl(v: unknown, fallback: string): string {
+  if (v === '') return '';
+  return typeof v === 'string' && v.length <= MAX_URL && SAFE_URL.test(v) ? v : fallback;
+}
+
+/** Each allow listed item at most once, in the given order. */
+function uniqueChoices<T extends string>(v: unknown, list: readonly T[], fallback: T[]): T[] {
+  if (!Array.isArray(v)) return fallback;
+  return [...new Set(v)].filter((item): item is T => list.includes(item as T));
+}
+
 /** The allow listed figures in `v`, each once, in the order given. */
 function consoleMetrics(v: unknown, fallback: ConsoleMetric[]): ConsoleMetric[] {
   if (!Array.isArray(v)) return fallback;
@@ -1075,6 +1232,41 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
     emailFooter:
       typeof r.emailFooter === 'string' ? Array.from(r.emailFooter.trim()).slice(0, 200).join('') : d.emailFooter,
     customPresets: customPresets(r.customPresets, d.customPresets),
+    railFollowsNav: flag(r.railFollowsNav, d.railFollowsNav),
+    railPanelDefault: choice(r.railPanelDefault, RAIL_PANEL_DEFAULTS, d.railPanelDefault),
+    railPanelWidth: choice(r.railPanelWidth, RAIL_PANEL_WIDTHS, d.railPanelWidth),
+    railLabels: flag(r.railLabels, d.railLabels),
+    railServers: choice(r.railServers, RAIL_SERVERS, d.railServers),
+    railServerCount: int(r.railServerCount, 0, MAX_RAIL_SERVER_COUNT, d.railServerCount),
+    railSearch: flag(r.railSearch, d.railSearch),
+    railAdmin: flag(r.railAdmin, d.railAdmin),
+    railLinks: loginLinks(r.railLinks, d.railLinks),
+    railSchemeToggle: flag(r.railSchemeToggle, d.railSchemeToggle),
+    phoneNav: choice(r.phoneNav, PHONE_NAVS, d.phoneNav),
+    overviewHeroImage: safeUrl(r.overviewHeroImage, d.overviewHeroImage),
+    overviewShortcuts: uniqueChoices(r.overviewShortcuts, OVERVIEW_SHORTCUTS, d.overviewShortcuts),
+    overviewConsoleLines: int(
+      r.overviewConsoleLines,
+      MIN_OVERVIEW_CONSOLE_LINES,
+      MAX_OVERVIEW_CONSOLE_LINES,
+      d.overviewConsoleLines,
+    ),
+    overviewNotes: plainText(r.overviewNotes, MAX_OVERVIEW_NOTES, true) ?? d.overviewNotes,
+    tabStyle: choice(r.tabStyle, TAB_STYLES, d.tabStyle),
+    contentWidth: choice(r.contentWidth, CONTENT_WIDTHS, d.contentWidth),
+    pageTitle: choice(r.pageTitle, PAGE_TITLES, d.pageTitle),
+    serverStrip: flag(r.serverStrip, d.serverStrip),
+    loginLayout: choice(r.loginLayout, LOGIN_LAYOUTS, d.loginLayout),
+    loginImage: safeUrl(r.loginImage, d.loginImage),
+    loginImageLight: safeUrl(r.loginImageLight, d.loginImageLight),
+    loginDim: int(r.loginDim, 0, 95, d.loginDim),
+    loginLogoSize: choice(r.loginLogoSize, LOGIN_LOGO_SIZES, d.loginLogoSize),
+    loginLogoPlace: choice(r.loginLogoPlace, LOGIN_LOGO_PLACES, d.loginLogoPlace),
+    loginTitle: plainText(r.loginTitle, MAX_LOGIN_TITLE) ?? d.loginTitle,
+    loginSubtitle: plainText(r.loginSubtitle, MAX_LOGIN_SUBTITLE) ?? d.loginSubtitle,
+    loginFooter: plainText(r.loginFooter, MAX_LOGIN_FOOTER) ?? d.loginFooter,
+    loginLinksPlace: choice(r.loginLinksPlace, LOGIN_LINK_PLACES, d.loginLinksPlace),
+    loginButtons: choice(r.loginButtons, LOGIN_BUTTONS, d.loginButtons),
   };
 }
 
