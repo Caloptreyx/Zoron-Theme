@@ -50,11 +50,13 @@ validated JSON document that every visitor gets. Nothing is baked in at build ti
   account, admin) are restyled through CSS, not replaced; some fixes need a panel change instead.
 - The settings Zoron offers are product truth and must keep working: twelve presets plus custom presets; colours
   (two accents, background, surface, text, status colours, light mode overrides); backdrops, patterns (none, grid,
-  dots, noise) and background images; surface styles (glass, solid, outline); radius, borders, shadow, glow; sidebar
-  (rail, floating, docked); button and current-link styles; fonts (Geist, Inter, Plus Jakarta Sans, Space Grotesk,
-  Outfit, system, panel) and mono fonts; opt-in gradient page titles; density and UI scale; motion and page
-  transitions; servers page layouts; server overview grid; console bars, figures, graphs, details panel, chips,
-  density; terminal schemes and frames; sign-in page links; opt-in email templates.
+  dots, noise) and background images; surface styles (glass, solid, outline); radius, borders, shadow, glow;
+  navigation (rail, sidebar, dock, a top bar in four designs, core's floating and docked sidebars) with folding,
+  menu sections, server block placement and a floating frame; layout presets; button and current-link styles; fonts
+  (Geist, Inter, Plus Jakarta Sans, Space Grotesk, Outfit, system, panel) and mono fonts; opt-in gradient page titles;
+  density and UI scale; motion and page transitions; servers page layouts (cards, compact, list, table, detailed,
+  tiles, board) with sections by group, node or game; server overview grid; console bars, figures, graphs, details
+  panel, chips, density; terminal schemes and frames; sign-in page links; opt-in email templates.
 - The saved theme is public (served to the sign-in page too): `normalizeTheme()` validates every field.
 - Fonts ship with the extension (the panel's CSP allows fonts from `'self'` only).
 - Every user-facing string lives in `frontend/src/translations.ts` (English only today).
@@ -63,9 +65,9 @@ validated JSON document that every visitor gets. Nothing is baked in at build ti
 ## Brand Commitments
 
 - Name: **Zoron Theme** / **Zoron Studio**, by Caloptreyx. Logo files in `docs/` (logo, logo-dark, logo-light).
-- The default look is the **Steel** preset (since 1.0.11): near neutral graphite, one steel blue for actions only, flat
+- The default look is the **Steel** preset (since 2.0): near neutral graphite, one steel blue for actions only, flat
   solid surfaces, no glow, Geist and Geist Mono, a neutral light mode with its own deeper blue. **Carbon**, the default
-  before, stays a preset, and themes saved before 1.0.11 keep it. Aurora (violet to cyan glass) and the other presets
+  before, stays a preset, and themes saved before 2.0 keep it. Aurora (violet to cyan glass) and the other presets
   remain choices.
 - Zoron's own pieces follow the design-taste-frontend / redesign-existing-projects skills: gradient only where a
   preset asks for it, sentence case labels, no looping animation on idle content, one card per group of figures,

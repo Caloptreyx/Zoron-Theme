@@ -36,7 +36,7 @@ import {
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
+import { Tooltip as MantineTooltip, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
@@ -201,40 +201,38 @@ export function RailButton({
       )}
     </>
   );
-  return (
-    <Tooltip
-      label={tip}
-      position='right'
-      withArrow
-      openDelay={150}
-      disabled={quiet || !tips}
-      classNames={{ tooltip: 'zoron-tip' }}
-      // a row fills the sidebar's width, so no inline wrapper round it
-      unwrapped={rows}
+  const trigger = href ? (
+    <a href={href} target='_blank' rel='noopener noreferrer' draggable={false} {...shared}>
+      {body}
+    </a>
+  ) : to ? (
+    // not natively draggable: the rail's own drag and drop moves servers
+    <Link to={to} draggable={false} aria-current={active ? 'page' : undefined} {...shared}>
+      {body}
+    </Link>
+  ) : (
+    <button
+      type='button'
+      onClick={onClick}
+      aria-expanded={expanded}
+      aria-haspopup={popup ? 'menu' : undefined}
+      aria-pressed={pressed}
+      {...shared}
     >
-      {href ? (
-        <a href={href} target='_blank' rel='noopener noreferrer' draggable={false} {...shared}>
-          {body}
-        </a>
-      ) : to ? (
-        // not natively draggable: the rail's own drag and drop moves servers
-        <Link to={to} draggable={false} aria-current={active ? 'page' : undefined} {...shared}>
-          {body}
-        </Link>
-      ) : (
-        <button
-          type='button'
-          onClick={onClick}
-          aria-expanded={expanded}
-          aria-haspopup={popup ? 'menu' : undefined}
-          aria-pressed={pressed}
-          {...shared}
-        >
-          {body}
-        </button>
-      )}
-    </Tooltip>
+      {body}
+    </button>
   );
+  const tooltip = {
+    label: tip,
+    position: 'right',
+    withArrow: true,
+    openDelay: 150,
+    disabled: quiet || !tips,
+    classNames: { tooltip: 'zoron-tip' },
+  } as const;
+  // a row fills the sidebar's width, so no inline wrapper round it: Mantine's own tooltip (core's wraps its trigger in
+  // a span before panel 1.2.11's `unwrapped`); a row names itself, so it needs none of core's naming
+  return rows ? <MantineTooltip {...tooltip}>{trigger}</MantineTooltip> : <Tooltip {...tooltip}>{trigger}</Tooltip>;
 }
 
 /** The target under the pointer and the part of it, while a drop there would do something. */

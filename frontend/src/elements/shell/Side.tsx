@@ -1,9 +1,10 @@
 import { faAnglesLeft, faAnglesRight } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { Tooltip as MantineTooltip } from '@mantine/core';
 import { type FocusEvent, type PointerEvent, type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { Area, PanelNodes } from './nav.ts';
-import { Avatar, Tooltip, useAuth, useGlobalStore } from '../../lib/core.ts';
+import { Avatar, useAuth, useGlobalStore } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { ServerBlockButton } from './Block.tsx';
@@ -63,16 +64,16 @@ export function LinkTips({
       onBlur={() => setTip(null)}
     >
       {children}
-      <Tooltip
+      {/* Mantine's own tooltip: core's wraps its trigger in a span before panel 1.2.11's `unwrapped` */}
+      <MantineTooltip
         label={tip?.label ?? ''}
         opened={tip !== null && tip.label !== ''}
         position='right'
         withArrow
         classNames={{ tooltip: 'zoron-tip' }}
-        unwrapped
       >
         <span className='zoron-tip-anchor' style={{ top: tip?.top ?? 0, height: tip?.height ?? 0 }} aria-hidden />
-      </Tooltip>
+      </MantineTooltip>
     </div>
   );
 }

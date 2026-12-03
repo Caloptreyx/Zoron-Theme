@@ -37,10 +37,14 @@ frontend/src/elements/editor/     sections/ (one file per Studio tab, SectionPro
                                   Overview and console tab's Customise, and on the stage in Arrange mode), Stage.tsx
                                   (what a section asks of the stage: each tab's preview page, ShownOn, Arrange mode,
                                   prefs)
-frontend/src/elements/shell/      the rail layout: Shell.tsx (context panel, phone top bar, drawer and bottom bar),
-                                  Rail.tsx (the rail, folders, drag and drop), nav.ts (core's sidebar nodes),
-                                  folders.ts and options.ts (pure rules)
-frontend/src/elements/home/       the servers page: Home.tsx (page, HomeSwitch), ServerCard.tsx, home.ts (pure rules)
+frontend/src/elements/shell/      Zoron's navigation: Shell.tsx (dispatch; one `.zoron-shell` for rail, sidebar and
+                                  dock, folding), Chrome.tsx (skip link, phone top bar, drawer and bottom bar),
+                                  Panel.tsx (context panel), Rail.tsx (the rail, folders, drag and drop, rows for the
+                                  sidebar), Side.tsx (the sidebar), Sections.tsx (folding sections), Block.tsx (the
+                                  server block popover), TopNav.tsx (the top bar), nav.ts (core's sidebar nodes),
+                                  folders.ts, options.ts and topnav.ts (pure rules)
+frontend/src/elements/home/       the servers page: Home.tsx (page, HomeSwitch), ServerCard.tsx, HomeTable.tsx,
+                                  Resources.tsx (usage bars and cells), home.ts (pure rules)
 frontend/src/elements/tiles/      server tiles everywhere: useTiles.ts (the user setting), TileFace.tsx (icons, the
                                   glyph, a lone tile, the console's heading), TileEditor.tsx ("Customise tile")
 frontend/src/elements/server/     the server overview: Overview.tsx (page, ServerHome), parts.tsx (the usage strip,
@@ -122,10 +126,11 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   (pieces.css). Spacing: `--zoron-pad` (16px card padding), `--zoron-pad-lg` (24), `--zoron-gap` (16, card grids),
   `--zoron-stack` (24, a page's sections), all following `density`.
 - Touch (`touchSize`, `data-zoron-touch`, Studio's Layout tab): under a coarse pointer power rows (overview header,
-  server block, strip, console) and accent filled buttons are 44px, chips, copy address chips and Studio's xs/sm
-  icon buttons, xs buttons and chips 40px, the servers page's layout switch 44 by 44; 'large' lifts every Zoron
-  target to 44px (page tabs, menu rows, the side panel's links, Studio's controls, the console's controls, chips and
-  inspector rows, the sign in link chips' hit area). Shadows Zoron paints use `--zoron-shadow-color`, never black.
+  server block, strip, console) and accent filled buttons are 44px, every other Zoron control (chips, copy address
+  chips, nav entries, menu rows, Studio's controls, the servers page's menus and fields) 40px; 'large' lifts every
+  Zoron target to 44px. These minimums are px floors (`max(2.5rem, 40px)`, `max(2.75rem, 44px)`), since `uiScale`
+  and phones scale the root font. On a fine pointer no Zoron control is under 24px. Shadows Zoron paints use
+  `--zoron-shadow-color`, never black.
 - `linkStyle` (`data-zoron-links`, Studio's Layout tab): 'hover' is Mantine's underline on hover; 'underline' gives
   Mantine Anchors (not `underline='never'`) and `.zoron-ov-link` a 1px line at 35% of the link colour that turns full
   under the pointer or focus (a colour transition, none with motion off or reduced).
@@ -168,7 +173,7 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   skips a Zoron that index.html's `inactive-extensions` meta lists (1.2.9+); on older panels a disabled Zoron is only
   noticed when core's first render into `#root` finds `startTheme()` (called by `initialize()`) never ran, and the
   paint is taken back.
-- The default look is the Steel preset (`DEFAULT_THEME` spreads it, since 1.0.11): near neutral graphite one tone
+- The default look is the Steel preset (`DEFAULT_THEME` spreads it, since 2.0): near neutral graphite one tone
   apart, a steel blue (OKLCH h250) that only marks what acts, flat solid surfaces, no backdrop, grain or glow, Geist
   and Geist Mono, a neutral light mode with its own `lightAccent`; with it `railFollowsNav`, `tileColors: 'even'`,
   `loginHeading: 'name'` and `linkStyle: 'underline'` are on. Carbon, the default before, is a preset. A stored
@@ -187,13 +192,68 @@ included. Colours must be `#rrggbb`, numbers are clamped, choices are allow list
 `SAFE_URL` (http(s) or root relative, no quotes, parens, semicolons, braces, backslashes or spaces), unknown
 fields are dropped. Never put a raw value into CSS or an attribute without it.
 
-## The rail layout
+## Navigation: the rail, the sidebar, the dock and the top bar
 
-`sidebar: 'rail'` (the default) is a `Sidebar.addRenderInterceptor` (index.ts): `Shell` returns core's element for
-the other layouts and on `/oobe` (the setup wizard's sidebar lists its steps), and otherwise renders its own
-navigation from the props core gave the Sidebar. With core's element it still sets `data-zoron-page-power` on html
-while `pageOwnsPower()` holds, so the server block in core's header (floating, docked) drops its power row too.
-Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in PresetLook for stored custom presets).
+`sidebar` picks the navigation. Zoron's own layouts (`ZORON_NAVS`, `isZoronNav()`: 'rail', the default, 'sidebar',
+'dock' and 'top') are a `Sidebar.addRenderInterceptor` (index.ts): `Shell` returns core's element for core's layouts
+('floating', 'docked') and on `/oobe` (the setup wizard's sidebar lists its steps), and otherwise renders its own
+navigation from the props core gave the Sidebar: `TopShell` (TopNav.tsx) for 'top', one `.zoron-shell` (Shell.tsx;
+`data-nav`, `data-frame`, `data-collapse`, `data-open`) for the other three. With core's element it still sets
+`data-zoron-page-power` on html while `pageOwnsPower()` holds, so the server block in core's header (floating,
+docked) drops its power row too. Every Zoron layout starts with `SkipLink` and shows `PhoneChrome` (Chrome.tsx)
+below lg: the phone top bar, the drawer with Rail and Panel, and the `phoneNav: 'bar'` tab bar. The rail's options
+(`railServers`, `railServerCount`, `railSearch`, `railAdmin`, `railLinks`, the scheme and motion switches,
+`railFollowsNav`, `phoneNav`) apply to every Zoron layout. Look presets never change `sidebar` (`applyPreset()` keeps
+the base's; it stays in PresetLook for stored custom presets); layout presets do.
+
+- 'sidebar' (Side.tsx): one labelled column, 232/264/304px by `railPanelWidth`: app mark and name, search, Home,
+  Admin, then the area's page links (`panelNodes`, the server block on a server's pages) and the servers (the rail's
+  entries drawn as rows: folders fold, menus and drag and drop come along) in the order `navOrder` gives, then the
+  footer (pinned links, account row opening core's account menu, the scheme and motion switches, the fold button).
+  Folded it is a 72px icon column with tooltips, short rules for section labels and the server block behind its tile.
+- 'dock': the rail with the area's page links as tiles above the servers in one scrolling list, separators between
+  groups, one shared tooltip naming the icon under the pointer or focus (accessible names kept), names under the icons
+  with `railLabels`. The server block sits behind the server's tile with a state dot (Block.tsx, a popover holding
+  core's header nodes), at the list's head or foot by `serverBlock`.
+- `navCollapse` (rail and sidebar): 'toggle' (the button, kept per visitor in `zoron:panel`, starting per
+  `railPanelDefault`); 'hover' (rests folded and opens over the page, so the canvas never moves, while the pointer is
+  over it or keyboard focus is inside; a mouse click's focus doesn't count; folds about 280ms after leaving; on touch a
+  tap opens it and a tap outside closes it; transform and opacity only, instant while resting); 'never' (always open,
+  no button).
+- `navGroups: 'collapsible'` (Sections.tsx): core's labelled `Sidebar.Divider`s become fold buttons (`aria-expanded`,
+  a chevron) over the links up to the next labelled divider; folds kept per area in `zoron:nav-sections` (never in
+  Studio's preview frame); arriving on a page inside a folded section unfolds it.
+- `serverBlock`: 'top' pins core's server block above the menu, 'bottom' above the footer (the rail's panel then gets
+  a "Server" heading on top).
+- `navFrame: 'floating'`: the navigation is one card 10px from the window's edges and the canvas keeps 10px gutters
+  (lg and up).
+
+### The top bar
+
+`sidebar: 'top'` (TopNav.tsx, topnav.css, pure rules in topnav.ts) in `topNavStyle`:
+- 'bar': a full-width sticky bar with a hairline: the app mark and name, Servers, Admin (`railAdmin`), on server
+  pages a server chip (tile, the visitor's name for it, a state dot) opening core's server block in a popover, the
+  area's page links (core's nodes, permission wrappers kept, text only; `fitLinks`/`moreStart` measure before the
+  first paint and send what doesn't fit into a More menu, lit while the current page is in it; section rules are
+  hairlines, labels head their links in the menu), then search, pinned links, the scheme and motion switches, "Jump to
+  a server" (folders, loose servers, All servers) and the avatar (core's account menu, as the rail's).
+- 'centred': the same content as a floating card 10px inset (frame radius, card surface, glass blur), the links in a
+  pill centred on the window (`centredRoom`).
+- 'tabs': a slim first row (mark, Servers / Admin / the current server's tile and name, actions, avatar) and a second
+  row with core's server block in row form, then the page links as a sideways scrolling tab row (`SCROLLERS` in
+  lib/scrollers.ts), section labels as quiet group labels, the current tab underlined.
+- 'rail': Zoron's `Rail` at full height with no panel or toggle, and a bar across the content column with the server
+  block and the fitted links.
+
+Under the bar core's layout row becomes a column (a grid for 'rail') and the content is the rounded canvas with 10px
+gutters. Row heights are fixed per style (bar 56; centred 54 plus its inset; tabs 52 + 52, the second 60 under a
+coarse pointer; rail 56, 64 coarse) and `--zoron-topnav-h` comes from CSS on the first frame (html `:has()`), so
+nothing shifts as links load (core's link spinner is hidden in the row); it offsets core's sticky headers and
+`scroll-padding-top`. The server block (`serverPlace`: a chip for 'bar'/'centred', a row for 'tabs'/'rail') takes
+the panel's `data-page-power` rule, so power never shows twice. `contentWidth: 'contained'` lines the bar's content up
+with the 80rem page. Every control is 44px under a coarse pointer.
+
+### The rail
 
 - The rail: a "Skip to content" link first (focuses the router's content column), app icon, search (core's quick
   actions store, `setOpen`), Home and Admin (`isAdmin`), the user's server groups as folders, then up to
@@ -206,8 +266,8 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   panel keeps its room; a long label such as the panel toggle's gets a short `caption`). Zoron's tooltips
   (`classNames.tooltip` `zoron-tip`, the floating label, not its trigger) are hidden without hover, so a tap never
   leaves one stuck.
-- The rail options (Studio's Layout tab, a Rail, Side panel, Rail links and On phones group shown while `sidebar` is
-  'rail'; the other layouts get a note instead). `railFollowsNav` (on for the default look; Carbon's off): the
+- The rail options (Studio's Layout tab: each group shows for the layouts it applies to, core's layouts get a note
+  instead). `railFollowsNav` (on for the default look; Carbon's off): the
   current entry takes `navStyle`'s look (`data-current` on the rail: Home and Admin as the panel's links, with 'bar'
   and 'subtle' "you are here", the `--zoron-current-bg` tint with `--zoron-current-fg` ink, 'bar' adding the
   `--zoron-accent-ui` edge pill; tiles and folders keep their colour with that style's ring, halo, accent edge bar or
@@ -235,7 +295,7 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   initials (two words' first letters, or a lone word's first two characters: "Survival" is "Su"), on a muted gradient
   of a hue hashed from the real name (`serverTile`, `nameHash`). The hashed hues are folded out of the violet band
   (OKLCH h270 to 330; `foldHue()` mirrors an HSL hue inside its band to the nearer side, the band measured for each
-  colour: the tile's two stops, the folder's), so every name outside it keeps the colour it had before 1.0.11.
+  colour: the tile's two stops, the folder's), so every name outside it keeps the colour it had before 2.0.
   `tileColors` (`tilePaint()`): 'hash' is that; 'even' (the default look's; saved themes without the field read
   'hash') paints a default tile flat (both stops one colour) at `oklch(0.53 0.10 H)`, H the OKLCH hue of its 'hash'
   colour's first stop (`toOklch`/`oklchToHex`, lib/color.ts; out of sRGB the chroma gives way), a step darker for a hue
@@ -338,23 +398,35 @@ its first page; that is the cost of not owning the route.
 - Data: every server the user lists, up to 10 pages of core's 26 (`loadServers`, a note says when there are more);
   an admin's "other users' servers" switch is core's own setting (`useServerListShowOthers`). A group chip shows that
   group through `useGroupServers` (lib/groups.ts, the rail's query and cache). Live state is core's store
-  (`serverResourceUsage`); the page subscribes to every node its servers live on while it is open. No resource
-  usage on this page, by request: that lives on the server overview.
+  (`serverResourceUsage`); the page subscribes to every node its servers live on while it is open. Resource usage
+  shows only in the 'table' and 'detailed' layouts (picked by the admin or the visitor); the others show none.
 - home.ts: `phaseOf` (suspended, failed, installing, restoring, transferring outrank the power state; no usage reads
-  offline), the status filters and their counts, the sorts (`zoron:home-sort`), `parseLayoutPick`/`homeLayoutOf`
-  (the layout shown) and `sectionsOf` (the group sections).
+  offline), the status filters and their counts, the sorts (`SORTS`: your order, name, status, game, node, address,
+  CPU, memory, disk, uptime; picking the current one reverses it, stored as e.g. `cpu:reversed` in `zoron:home-sort`;
+  names A→Z and figures largest first; no address or no figures last), `figuresOf`, `parseLayoutPick`/`homeLayoutOf`
+  (the layout shown), `sectionsOf` (sections by `homeGroupBy`) and `boardOf` (the board's columns). The search also
+  matches the node's name.
 - Layouts (`homeLayout`): 'cards' (the card grid), 'compact' (a denser grid of small cards from 13rem: tile, name,
   game, the state as a dot and text; power only in the menu) and 'list' (one card, a container `zoron-home-list`, with
   a subgrid row per server in columns shared across rows: tile, name, status, address, uptime, power, menu; under
-  46rem of its width the address and uptime drop, under 28rem the power buttons too). With `homeLayoutChoice` (on by
-  default) a segmented switch beside the sort lets each visitor pick their own, kept in `zoron:home-layout`
-  (`parseLayoutPick`); `homeLayoutOf(theme, pick)` decides. Studio's preview frame neither reads nor writes the pick:
-  one made there stays in memory and gives way as soon as the draft's `homeLayout` changes.
-- Sections (`homeGroups`, off by default): with no group chip picked, not showing other users' servers, and some
-  shown server in a group, `sectionsOf(shown, groups, sort)` splits the shown servers into one section per group in
-  the groups' order (a folder colour dot, the name, a count), then "Other servers" for the ungrouped. With the
-  default sort a group follows its `serverOrder`, other sorts apply within each section; a server in several groups
-  shows in each; empty sections are left out.
+  46rem of its width the address and uptime drop, under 28rem the power buttons too); 'table' (HomeTable.tsx, a real
+  `<table>` in one card: select, tile and name, status, game, node, address, CPU, memory, disk with a thin bar against
+  the limit, uptime, power, menu; headers are sort buttons with `aria-sort`; columns drop as the table narrows, node
+  first, the status word last; sections are heading rows); 'detailed' (large cards with CPU, memory and disk bars
+  against limits, the overview's bar look and `percentOf`/`levelOf`); 'tiles' (64px launcher tiles, name and a state
+  dot under each, select and menu as corner badges under the pointer or focus, a tap selects while anything is
+  selected); 'board' (columns by state: running, starting or stopping, offline, needs attention only when some server
+  does; compact cards; the columns scroll sideways inside the board, and stack at 820px and below; sections are
+  ignored there). With `homeLayoutChoice` (on by default) a layout menu beside the sort lets each visitor pick their
+  own, kept in `zoron:home-layout` (`parseLayoutPick`); `homeLayoutOf(theme, pick)` decides. Studio's preview frame
+  neither reads nor writes the pick: one made there stays in memory and gives way as soon as the draft's `homeLayout`
+  changes. Every layout opens a server's menu on right click, the context menu key or a 500ms hold.
+- Sections (`homeGroups`, off by default, by `homeGroupBy`): 'folder', with no group chip picked, not showing other
+  users' servers, and some shown server in a group, one section per group in the groups' order (a folder colour dot,
+  the name, a count), then "Other servers" for the ungrouped (with the default sort a group follows its `serverOrder`,
+  other sorts apply within each section; a server in several groups shows in each); 'node' and 'game' one section per
+  node or game (the egg name, case ignored, the glyph shown where `gameGlyph()` knows it), in name order, also with a
+  group chip picked or other users' servers shown. Empty sections are left out.
 - ServerCard (a `layout` prop; every layout shares one set of power rules, menu and dialogs): the name is the link,
   stretched over the card (`::after`), so the controls above it (`.zoron-home-raise`) stay real buttons. A name of the
   user's own (server tiles, above) is the title, the real one quiet before the game; the search matches both and the
@@ -366,7 +438,7 @@ its first page; that is the cost of not owning the route.
   tile's glyph is white, or black on a light tile (`ink`, `--zoron-tile-ink`). The tile turns into a check box; any
   selection brings up core's `BulkActionBar` and a "Select all shown" chip beside the title. Phones fold the sort and
   layout into one View menu beside the search; touch targets are 44px under a coarse pointer.
-- One system on the page: chips at `--zoron-chip-h` (28px on a fine pointer), the layout switch at
+- One system on the page: chips at `--zoron-chip-h` (28px on a fine pointer), the sort and layout menus at
   `--zoron-control-h`, card padding `--zoron-pad`, grid gaps `--zoron-gap`, the page stack `--zoron-stack`, the card
   title `--zoron-card-title`, the status chip, uptime and counts at `--zoron-label` (13px). The address to copy is the
   third level: a `--zoron-well` tone with no resting edge, an accent edge under the pointer or focus.
@@ -740,12 +812,20 @@ in the draft; the preview and drawings use the last valid normalized draft.
   `--zoron-radius`, the preview stage and the arrange stage `--zoron-frame-radius`), so a radius 4 theme gets square
   pieces; the option drawings (mocks.tsx) draw each look's own radii. The mark is an ink "Z" on `--zoron-current-bg`,
   the current tab the same tint. The section fades in (`.zoron-pop`) when Studio opens, not on later switches. The
-  overview arrange grid's blocks glide to their cells only while motion is on (`useResting()`).
+  overview arrange grid's blocks move by transform only (FLIP: drawn at the new cell, shifted back, the transform
+  played), size changes jump, and nothing moves while resting (`useResting()`). While Studio is mounted html carries
+  `data-zoron-studio`, which hides Zoron's navigation behind it (shell.css) so keyboard focus never lands there.
 - Compare: holding the compare button (pointer, Space or Enter) sends the saved theme to the frame, letting go the
   draft again; it is off while nothing is unsaved.
 - Custom presets (`customPresets`): "Save current look" stores `pickLook()` of the draft under a name (`presetName()`,
   unique, at most `MAX_CUSTOM_PRESETS`). They are saved, undone, exported and imported with the theme like any field,
   so every visitor's theme JSON carries them; they hold looks only. "Reset to the default look" keeps them.
+- Layout presets (`LAYOUT_PRESETS`, theme.ts; the Presets tab's Layouts group): Classic (the rail and cards, the
+  defaults), Workspace (sidebar, folding sections, servers first, wide; table, sections by group), Launcher (top bar
+  'tabs'; tiles), Operations (top bar 'rail'; board, sections by node) and Dock (dock, hover folding, block at the
+  bottom, floating; detailed). Each sets every `LAYOUT_KEYS` field (`applyLayoutPreset`), read as picked while all
+  match (`layoutPresetOf`), applied as one undo step with a toast naming the settings and Undo
+  (`useApplyLayout`). Look presets never change a layout field, and layout presets no look field.
 - The preview's page picker lists the first server's overview and console (`/terminal` while the overview is on,
   otherwise the console is the server's own page): the admin's own first server, else the first of everyone else's;
   and the sign in, register and forgot password pages. It follows the tab (`sectionPage()` in Stage.tsx: Overview and
@@ -782,8 +862,9 @@ in the draft; the preview and drawings use the last valid normalized draft.
   the notes with a code point counter, description). Arrange, at
   the top of the tab, draws either canvas on the stage at the stage's width (`ArrangeStage`) above the preview of its
   page, leaving a note in its place in Customise; on a phone it scrolls to the canvas in Customise instead.
-- The overview's arrange canvas (OverviewArrange.tsx, `overviewGrid`): the 12 columns, rows drawn 44px tall (64px on
-  the stage), a fixed header strip on top. Drag a block to move it (the target cell is where its corner would be,
+- The overview's arrange canvas (OverviewArrange.tsx, `overviewGrid`): the 12 columns, rows drawn 56px tall (the
+  stage's `rowHeight` taller, 100px under a coarse pointer, so a one row block holds its 40/44px controls), a fixed
+  header strip on top. Drag a block to move it (the target cell is where its corner would be,
   rounded: `snapCell`; a dashed ghost marks it while the others reflow as `moveItem` leaves them), its corner to
   resize it (`snapSize`,
   `resizeItem`), its × or a drop on the "Hidden blocks" tray to hide it; drag a tray chip onto the canvas to place it
@@ -792,8 +873,9 @@ in the draft; the preview and drawings use the last valid normalized draft.
   since it holds the capture, and the canvas only fills its spare row during a drag, so the tray stays put.
   Keyboard: arrows move a block, Shift and the arrows resize it, Delete hides it, announced in a polite live region.
   Each gesture is one `set()` (with `overviewExtensions` following the grid), so one undo step.
-- The Pages tab: the servers page switch, then while it is on `homeLayout` (each tile a `HomeLayoutMock`),
-  `homeGroups` and `homeLayoutChoice`; the greeting; Server tiles (`tileGlyphs`, `tileLogos`, `tileColors` with a
+- The Pages tab: the servers page switch, then while it is on `homeLayout` (each tile a `HomeLayoutMock`,
+  homeMocks.tsx), `homeGroups` with `homeGroupBy` while it is on, and `homeLayoutChoice`; the greeting; Server tiles
+  (`tileGlyphs`, `tileLogos`, `tileColors` with a
   `TileColorsMock` per choice, over a row of sample tiles drawn with the draft's settings, one of them a Node.js
   egg); Page frame, three rows of `PageFrameMock` tiles for what every page shares, each an
   html attribute from `themeAttributes()` that core.css keys off (the defaults match no rule beyond today's):

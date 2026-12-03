@@ -7,8 +7,9 @@
   </picture>
 </h1>
 
-A theme for [Calagopus Panel](https://calagopus.com): an icon rail with your servers and folders, a full height
-console workspace, a server page of its own, and **Zoron Studio**, a live theme editor.
+A theme for [Calagopus Panel](https://calagopus.com): navigation your way (an icon rail with your servers and folders,
+a sidebar, a dock or a top bar), a servers page in seven layouts, a full height console workspace, a server page of its
+own, and **Zoron Studio**, a live theme editor.
 
 [![Calagopus 1.2.2+](https://img.shields.io/badge/Calagopus-1.2.2%2B-3b6cde)](https://calagopus.com)
 [![Latest release](https://img.shields.io/github/v/release/Caloptreyx/Zoron-Theme?label=release)](https://github.com/Caloptreyx/Zoron-Theme/releases/latest)
@@ -24,10 +25,10 @@ console workspace, a server page of its own, and **Zoron Studio**, a live theme 
 
 ## Features
 
-- **Navigation:** an icon rail with server groups, folders, drag-and-drop organization, server tiles, and responsive mobile navigation.
-- **Server views:** searchable and filterable server cards, tiles, or lists; server pages laid out from ready-made layouts or block by block; live resource metrics; other extensions' cards; and quick access to backups, schedules, and addresses.
+- **Navigation:** an icon rail with server groups, folders, drag-and-drop organization and server tiles, a labelled sidebar, an icon-only dock, or a top bar in four designs; folding side navigation, collapsible menu sections, and responsive mobile navigation.
+- **Server views:** searchable and filterable server cards, compact cards, lists, a sortable table with live usage, detailed cards with resource bars, launcher tiles, or a status board, with sections by group, node or game; server pages laid out from ready-made layouts or block by block; live resource metrics; other extensions' cards; and quick access to backups, schedules, and addresses.
 - **Console:** a full-height terminal with live stats, quick commands that follow each user across browsers, a details panel, downloadable logs, customizable terminal themes, and multiple frames.
-- **Zoron Studio:** live responsive previews, ready-made and drag-and-drop layouts, theme presets, color and typography controls, import/export, undo/redo, and per-tab settings.
+- **Zoron Studio:** live responsive previews, ready-made layouts (Classic, Workspace, Launcher, Operations, Dock) and drag-and-drop layouts, theme presets, color and typography controls, import/export, undo/redo, and per-tab settings.
 - **Appearance:** twelve presets (Steel by default), custom palettes, backdrops, surfaces, light mode, contrast checking, motion controls, and sign-in page links.
 
 Open Studio from **Admin → Zoron Studio** or the extension's card on **Admin → Extensions**. Saving needs

@@ -1,6 +1,6 @@
 ---
 name: Zoron Theme
-description: A configurable theme for Calagopus Panel; the default look is Steel (Carbon before 1.0.11).
+description: A configurable theme for Calagopus Panel; the default look is Steel (Carbon before 2.0).
 colors:
   steel-accent: "#61a3e6"
   steel-accent-step: "#8bbcef"
@@ -113,10 +113,10 @@ components:
 
 # Design System: Zoron Theme
 
-> First captured by `/impeccable document` on 2026-11-30; rewritten for 1.0.11, when the default became **Steel** and the
+> First captured by `/impeccable document` on 2026-11-30; rewritten for 2.0, when the default became **Steel** and the
 > Taste Skill's "one system" pass landed. The tokens above are Steel's; every one of them is an admin setting (Zoron
-> Studio), so treat them as the default, not a constant. Carbon, the default before 1.0.11, is a preset, and a theme
-> saved before 1.0.11 keeps Carbon's value for any look field it lacks (`LEGACY_THEME`).
+> Studio), so treat them as the default, not a constant. Carbon, the default before 2.0, is a preset, and a theme
+> saved before 2.0 keeps Carbon's value for any look field it lacks (`LEGACY_THEME`).
 
 ## Overview
 
@@ -203,13 +203,16 @@ JetBrains Mono for code; headings follow their own picker and weight (600).
 
 ## Layout
 
-- **Shell:** a 72px icon rail (app icon, search, Home, Admin, folders, servers, panel toggle, avatar), a 256px
-  context panel (`--zoron-canvas` neighbour) that collapses, and the router's content column as a rounded canvas
-  inset 10px from the viewport with `overflow: clip`.
-- **Breakpoint:** below `lg` (64rem, a `page` container query like core's) a sticky top bar replaces rail and panel;
-  its menu opens both in a drawer (`min(360px, 100vw - 3rem)`), the rail naming each tile under it.
-- **Servers page:** cards from ~21rem, compact cards from 13rem, or a list with a shared subgrid; filter chips and
-  tab bars are one sideways-scrolling row each.
+- **Shell (default):** a 72px icon rail (app icon, search, Home, Admin, folders, servers, panel toggle, avatar), a
+  256px context panel (`--zoron-canvas` neighbour) that collapses, and the router's content column as a rounded canvas
+  inset 10px from the viewport with `overflow: clip`. The same canvas sits beside the other Zoron layouts: a labelled
+  sidebar (232/264/304px), an icon-only dock (72px), or under a top bar (four designs, fixed row heights, the canvas
+  10px below). A floating frame turns the side navigation into a card with equal 10px gutters.
+- **Breakpoint:** below `lg` (64rem, a `page` container query like core's) every Zoron layout shows the same sticky
+  phone top bar; its menu opens rail and panel in a drawer (`min(360px, 100vw - 3rem)`), the rail naming each tile.
+- **Servers page:** cards from ~21rem, compact cards from 13rem, a list with a shared subgrid, a table whose columns
+  drop as it narrows, large cards with resource bars, 64px launcher tiles, or a board of state columns (stacked at
+  820px and below); filter chips and tab bars are one sideways-scrolling row each.
 - **Server overview:** a 12-column snap grid from 64rem (`overviewGrid`), one column below.
 - **Console:** one full-height workspace from its top to the viewport bottom (min 24rem), bars above and below the
   terminal, a 20rem details column docked from 52rem of workspace width, a sheet on phones.
@@ -271,8 +274,12 @@ One radius family from two admin settings: `controlRadius` (8px: inputs, buttons
 - **Rail:** 44px tiles; Home, Admin and server tiles. The current Home or Admin is a 10% ink tint with the 4px accent
   bar at the rail's edge (`railFollowsNav` with `navStyle: 'bar'`); a current server keeps its colour with a ring.
   Folders are rounded squares previewing four tiles.
-- **Context panel links:** icon and label rows; the current link per `navStyle` (Steel: `bar`).
-- **Phone:** a sticky top bar (menu, app, search) and a drawer holding rail and panel.
+- **Context panel and sidebar links:** icon and label rows; the current link per `navStyle` (Steel: `bar`). Labelled
+  sections may fold under a heading with a chevron.
+- **Dock:** the rail's 44px tiles for the page links too, names in one tooltip or under the icons.
+- **Top bar:** text links in one row (overflow in a More menu), a centred pill on a floating card, or a tab row with
+  the current tab underlined; actions and the avatar at the right edge.
+- **Phone:** a sticky top bar (menu, app, search) and a drawer holding rail and panel, in every layout.
 
 ### Server tile (signature)
 A game glyph or initials on an evenly lit flat fill (`tileColors: 'even'`: OKLCH lightness 0.53, chroma 0.10, the hue
