@@ -34,7 +34,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Loader, Select, useComputedColorScheme } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { isAxiosError } from 'axios';
-import { type FC, useEffect, useReducer, useRef, useState } from 'react';
+import { type FC, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useBeforeUnload, useNavigate } from 'react-router';
 import type { SectionProps } from '../elements/editor/sections/types.ts';
 import saveTheme from '../api/saveTheme.ts';
@@ -346,10 +346,12 @@ export default function ThemeEditor() {
       });
   }, []);
 
-  useEffect(() => {
+  // measured before the first paint, so the frame never shows at a placeholder size and jumps (a layout shift)
+  useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     let settle = 0;
+    setStage({ width: el.clientWidth, height: el.clientHeight });
     const observer = new ResizeObserver(() => {
       setStage({ width: el.clientWidth, height: el.clientHeight });
       window.clearTimeout(settle);
@@ -1027,7 +1029,7 @@ export default function ThemeEditor() {
                 </span>
               </div>
               <div
-                className={`relative shrink-0 overflow-hidden rounded-[var(--zoron-frame-radius)] border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_var(--zoron-shadow-color)] ${sized && !resting ? 'transition-[width] duration-300' : ''}`}
+                className={`relative shrink-0 overflow-hidden rounded-[var(--zoron-frame-radius)] border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_var(--zoron-shadow-color)] ${sized && !resting ? 'transition-[width] duration-300' : ''} ${stage.width ? '' : 'invisible'}`}
                 style={{ width: frameWidth, height: logicalHeight * scale }}
               >
                 {load === 'pending' && (
