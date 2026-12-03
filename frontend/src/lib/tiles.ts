@@ -8,6 +8,7 @@
  */
 
 import type { ZoronTheme } from './theme.ts';
+import { contrastRatio, HEX, hsl, mix, toHsl } from './color.ts';
 
 /** The user setting holding the map. */
 export const TILES_KEY = 'zoron::server_tiles';

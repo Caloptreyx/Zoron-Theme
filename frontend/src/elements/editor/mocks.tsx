@@ -263,9 +263,11 @@ export function RailServersMock({ look, servers }: { look: Look; servers: RailSe
         ? [folder(0), folder(1)]
         : [
             folder(0),
-            ...HOME_TILES.slice(4, 6).map((tile) => (
-              <div key={tile.name} className='size-3 rounded-full' style={{ background: tile.background }} />
-            )),
+            ...shown
+              .slice(4, 6)
+              .map((tile) => (
+                <div key={tile.name} className='size-3 rounded-full' style={{ background: tile.background }} />
+              )),
           ];
   return frame(
     look,

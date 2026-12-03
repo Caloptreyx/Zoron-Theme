@@ -349,7 +349,8 @@ const translations = defineTranslations({
       mono: 'Mono',
       sandstone: 'Sandstone',
       custom: 'Your presets',
-      customHint: "Saved with the theme, so every visitor's copy of it lists them. They hold looks only.",
+      customHint:
+        'Saved with the theme, so every admin who opens Studio sees them. They store looks, not text or links.',
       name: 'Name',
       saveLook: 'Save current look',
       nameTaken: 'A preset already has that name.',
@@ -728,8 +729,7 @@ const translations = defineTranslations({
       detailsWide: 'When there is room',
       detailsAlways: 'Always',
       detailsAsked: 'When asked',
-      detailsOpenHint:
-        'For visitors who never opened or closed it themselves; those keep their choice until you change this. Always docks it beside the terminal at every desktop width.',
+      detailsOpenHint: "For users who haven't opened or closed it yet. Always keeps it docked at every desktop width.",
       siteCommands: 'Commands for everyone',
       siteCommandsHint: 'Shown first to everyone who may use the console, before their own; they cannot remove them.',
       siteCommand: 'Command',

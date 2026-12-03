@@ -62,6 +62,7 @@ import {
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import type { Tile, TileIcon, TileLogo } from '../../lib/tiles.ts';
 import apacheLogo from '../../assets/logos/apache.svg';
 import bunLogo from '../../assets/logos/bun.svg';
 import denoLogo from '../../assets/logos/deno.svg';
