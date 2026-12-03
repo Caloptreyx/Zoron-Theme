@@ -14,6 +14,7 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { GRID_COLUMNS, gridRows, resizeItem, sortGrid } from '../../lib/grid.ts';
+import { useResting } from '../../lib/store.ts';
 import {
   CLASSIC_OVERVIEW_BLOCKS,
   OVERVIEW_SECTIONS,
@@ -136,6 +137,8 @@ export function OverviewArrange({
 }) {
   const { t } = useExtTranslations();
   const keysId = useId();
+  // the other blocks glide to their new cells as one moves, unless motion rests (the setting, reduced motion)
+  const resting = useResting();
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -300,7 +303,7 @@ export function OverviewArrange({
 
   return (
     <div ref={rootRef} className='relative flex flex-col gap-4 select-none'>
-      <div className='overflow-hidden rounded-lg border border-(--mantine-color-default-border) bg-(--mantine-color-default)'>
+      <div className='overflow-hidden rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default)'>
         <div className='flex h-6 items-center gap-2 border-b border-(--mantine-color-default-border) px-2.5 text-[0.625rem] text-(--mantine-color-dimmed)'>
           <span className='h-1 w-8 rounded-full bg-(--mantine-color-placeholder) opacity-60' />
           {t('overviewSection.header', {})}
@@ -337,7 +340,7 @@ export function OverviewArrange({
               <div
                 key={item.block}
                 data-block={item.block}
-                className={`absolute p-[3px] motion-safe:transition-[left,top,width,height] motion-safe:duration-150 ${gone ? 'invisible' : ''}`}
+                className={`absolute p-[3px] ${resting ? '' : 'transition-[left,top,width,height] duration-(--zoron-m-in) ease-(--zoron-ease-ui)'} ${gone ? 'invisible' : ''}`}
                 style={{
                   left: `${(item.x / GRID_COLUMNS) * 100}%`,
                   top: item.y * rowHeight,
@@ -347,7 +350,7 @@ export function OverviewArrange({
               >
                 {/* the dragged block stays mounted (it holds the pointer capture) and is drawn as the ghost */}
                 <div
-                  className={`relative h-full rounded-md ${
+                  className={`relative h-full rounded-[var(--zoron-control-radius)] ${
                     ghost
                       ? 'border-2 border-dashed border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_6%,transparent)]'
                       : `border ${TINT} ${resizing ? 'border-(--zoron-accent-ui)' : EDGE}`
@@ -355,7 +358,7 @@ export function OverviewArrange({
                 >
                   <button
                     type='button'
-                    className='absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-between rounded-md px-2 py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui) active:cursor-grabbing'
+                    className='absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-between rounded-[var(--zoron-control-radius)] px-2 py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui) active:cursor-grabbing'
                     aria-label={t('overviewSection.block', {
                       name,
                       w: `${item.w}`,
@@ -384,7 +387,7 @@ export function OverviewArrange({
                     <>
                       <button
                         type='button'
-                        className='absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded text-[0.625rem] text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
+                        className='absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-[var(--zoron-control-radius)] text-[0.625rem] text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
                         aria-label={t('overviewSection.hide', { name })}
                         onClick={() => hide(item.block)}
                       >
@@ -409,7 +412,7 @@ export function OverviewArrange({
 
       <div
         ref={trayRef}
-        className={`flex flex-col gap-2 rounded-lg border border-dashed p-2.5 transition-colors duration-150 ${
+        className={`flex flex-col gap-2 rounded-[var(--zoron-radius)] border border-dashed p-2.5 transition-colors duration-150 ${
           moving?.from === 'grid'
             ? moving.target === 'hide'
               ? 'border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_10%,transparent)]'
@@ -427,7 +430,7 @@ export function OverviewArrange({
                   key={block}
                   type='button'
                   aria-label={t('overviewSection.add', { name })}
-                  className={`flex cursor-grab touch-none items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium ${TINT} ${EDGE} ${
+                  className={`flex cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-2 py-1 text-xs font-medium ${TINT} ${EDGE} ${
                     moving?.block === block ? 'opacity-40' : ''
                   }`}
                   onClick={(e) => {
@@ -456,7 +459,7 @@ export function OverviewArrange({
       {moving && (
         <div
           aria-hidden
-          className='pointer-events-none absolute z-10 flex items-start gap-1.5 rounded-md border border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_22%,var(--mantine-color-body))] px-2 py-1 text-xs font-medium opacity-90 shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--zoron-accent)_55%,transparent)]'
+          className='pointer-events-none absolute z-10 flex items-start gap-1.5 rounded-[var(--zoron-control-radius)] border border-(--zoron-accent-ui) bg-[color-mix(in_srgb,var(--zoron-accent)_22%,var(--mantine-color-body))] px-2 py-1 text-xs font-medium opacity-90 shadow-[0_10px_24px_-10px_color-mix(in_srgb,var(--zoron-accent)_55%,transparent)]'
           style={{ left: moving.left + 3, top: moving.top + 3, width: moving.width - 6, height: moving.height - 6 }}
         >
           <FontAwesomeIcon icon={ICONS[moving.block]} className='mt-0.5 shrink-0 text-[0.625rem] opacity-70' />

@@ -2,16 +2,17 @@
 
 /* ---------- the rail layout (elements/shell/Shell.tsx) ---------- */
 
-/* the rail and panel sit on the backdrop; the page is a raised canvas beside them */
+/* the rail and panel sit on the backdrop; the page is a canvas beside them, on the frame radius, framed by a hairline,
+   its shadow the theme's (`--zoron-canvas-shadow`, page.css) */
 html[data-zoron] :is(.zoron-shell, .zoron-topbar) ~ :is(#dashboard-root, #server-root, #admin-root) {
   margin: 10px 10px 10px 0;
   min-height: calc(100vh - 20px);
   min-height: calc(100dvh - 20px);
   border: 1px solid var(--zoron-hairline);
-  border-radius: calc(var(--zoron-radius) + 6px);
+  border-radius: var(--zoron-frame-radius);
   background-color: var(--zoron-canvas);
   box-shadow:
-    var(--zoron-shadow),
+    var(--zoron-canvas-shadow, none),
     inset 0 1px 0 var(--zoron-sheen);
   /* clip keeps the sticky page headers inside the rounded corners without making the canvas a scroller */
   overflow: clip;
@@ -38,10 +39,10 @@ html[data-zoron] :is(.zoron-shell, .zoron-topbar) ~ :is(#dashboard-root, #server
     min-height: calc(100vh - 24px);
     min-height: calc(100dvh - 24px);
     border: 1px solid var(--zoron-hairline);
-    border-radius: calc(var(--zoron-radius) + 6px);
+    border-radius: var(--zoron-frame-radius);
     background-color: var(--zoron-canvas);
     box-shadow:
-      var(--zoron-shadow),
+      var(--zoron-canvas-shadow, none),
       inset 0 1px 0 var(--zoron-sheen);
     overflow: clip;
   }
@@ -73,7 +74,7 @@ html[data-zoron] .zoron-topbar {
    (doubled class to outrank the overlay rule below) */
 html[data-zoron] .zoron-drawer.zoron-drawer {
   border-width: 0 1px 0 0;
-  border-radius: 0 calc(var(--zoron-radius) + 10px) calc(var(--zoron-radius) + 10px) 0;
+  border-radius: 0 var(--zoron-frame-radius) var(--zoron-frame-radius) 0;
   background-color: var(--zoron-overlay);
 }
 
@@ -87,11 +88,16 @@ html[data-zoron] .zoron-drawer .zoron-panel > div {
   width: 100%;
 }
 
-/* `railPanelWidth`: 224, 256 or 296px; the body keeps its width while the panel closes, so nothing rewraps */
+/*
+ * `railPanelWidth`: 224, 256 or 296px. The width never animates, so the page beside the panel rewraps once: closing,
+ * the body slides out under the rail and the width then drops in one step (a zero length transition after the slide);
+ * opening, the width is there at once and the body slides in. Resting motion (core.css) does both at once.
+ */
 html[data-zoron] .zoron-panel {
   --zoron-panel-width: 256px;
+  --zoron-panel-slide: var(--zoron-m-panel);
   width: var(--zoron-panel-width);
-  transition: width 300ms var(--zoron-ease);
+  transition: width 0s;
 }
 
 html[data-zoron] .zoron-panel[data-width='narrow'] {
@@ -104,15 +110,24 @@ html[data-zoron] .zoron-panel[data-width='wide'] {
 
 html[data-zoron] .zoron-panel-body {
   width: var(--zoron-panel-width);
+  transition:
+    transform var(--zoron-panel-slide) var(--zoron-ease),
+    opacity var(--zoron-panel-slide) var(--zoron-ease);
 }
 
 html[data-zoron] .zoron-panel[data-collapsed] {
   width: 0;
+  transition-delay: var(--zoron-panel-slide);
+}
+
+html[data-zoron] .zoron-panel[data-collapsed] .zoron-panel-body {
+  opacity: 0;
+  transform: translateX(-100%);
 }
 
 /* core's server block and account card read as part of the panel, not cards floating on it */
 html[data-zoron] .zoron-panel .mantine-Card-root {
-  background-color: color-mix(in srgb, var(--mantine-color-text) 4%, transparent);
+  background-color: var(--zoron-well, color-mix(in srgb, var(--mantine-color-text) 4.5%, transparent));
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -187,11 +202,14 @@ html[data-zoron] .zoron-rail-sep {
   width: 28px;
   height: 2px;
   margin: 2px 0;
-  border-radius: 2px;
+  border-radius: 999px;
   background-color: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
 }
 
-/* a square that rounds less when hovered or current, Discord style, with a pill on the rail's edge */
+/*
+ * A tile on the tile ratio (`--zoron-tile-ratio`, as every server tile), Discord style with a pill on the rail's edge;
+ * no radius morph: hover and current change its tone, the pill grows by `scaleY` and a press takes the tile press.
+ */
 html[data-zoron] .zoron-rail-btn {
   position: relative;
   display: grid;
@@ -199,41 +217,44 @@ html[data-zoron] .zoron-rail-btn {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 22px;
+  border-radius: calc(44px * var(--zoron-tile-ratio));
   background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
   color: var(--mantine-color-dimmed);
   font-size: 1.05rem;
   cursor: pointer;
   transition:
-    border-radius 240ms var(--zoron-ease),
-    background-color 200ms ease,
-    color 200ms ease,
-    box-shadow 240ms ease,
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui),
     transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
+/* the edge pill: always 28px, shown by scale (0, hovered .43, current 1), so nothing animates its height */
 html[data-zoron] .zoron-rail-btn::before {
   content: '';
   position: absolute;
   left: -14px;
   top: 50%;
   width: 4px;
-  height: 0;
+  height: 28px;
   border-radius: 0 4px 4px 0;
   background-color: var(--mantine-color-text);
-  transform: translateY(-50%);
-  transition: height 240ms var(--zoron-ease);
+  transform: translateY(-50%) scaleY(0);
+  transition: transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 @media (hover: hover) {
   html[data-zoron] .zoron-rail-btn:hover {
-    border-radius: 14px;
     background-color: color-mix(in srgb, var(--mantine-color-text) 11%, transparent);
     color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
   }
+}
 
+@media (hover: hover) and (pointer: fine) {
   html[data-zoron] .zoron-rail-btn:hover::before {
-    height: 12px;
+    transform: translateY(-50%) scaleY(0.43);
+    transition-duration: var(--zoron-m-in);
   }
 }
 
@@ -259,15 +280,15 @@ html[data-zoron] .zoron-rail-btn:focus-visible {
   }
 }
 
+/* the current entry, `railFollowsNav` off: the accent gradient (Carbon's rail) */
 html[data-zoron] .zoron-rail-btn[data-active] {
-  border-radius: 14px;
   background: var(--zoron-gradient);
   color: var(--zoron-accent-ink);
   box-shadow: 0 8px 22px -10px var(--zoron-glow-color);
 }
 
 html[data-zoron] .zoron-rail-btn[data-active]::before {
-  height: 28px;
+  transform: translateY(-50%) scaleY(1);
 }
 
 /* server tiles and folders keep their own colour; the current one gets a ring instead of the gradient */
@@ -279,13 +300,14 @@ html[data-zoron] :is(.zoron-rail-server, .zoron-rail-folder)[data-active] {
 
 /*
  * `railFollowsNav`: the current entry takes the panel's current link style (`data-current`, html's data-zoron-nav):
- * the icons as the panel's links, the tiles (which keep their colour) with that style's ring, halo or edge bar.
+ * the icons as the panel's links ('bar' and 'subtle': "you are here", a 10% ink tint with bright ink), the tiles (which
+ * keep their colour) with that style's ring, halo or edge bar.
  */
 html[data-zoron]
   .zoron-rail[data-current]
   .zoron-rail-btn[data-active]:not(.zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar) {
-  background: color-mix(in srgb, var(--mantine-color-text) 8%, transparent);
-  color: var(--mantine-color-bright);
+  background: var(--zoron-current-bg, color-mix(in srgb, var(--mantine-color-text) 10%, transparent));
+  color: var(--zoron-current-fg, var(--mantine-color-bright));
   box-shadow: none;
 }
 
@@ -330,11 +352,7 @@ html[data-zoron] .zoron-rail[data-current='subtle'] :is(.zoron-rail-server, .zor
     0 0 0 4px color-mix(in srgb, var(--mantine-color-text) 40%, transparent);
 }
 
-/* a closed folder (one of core's server groups) is a rounded square previewing its first four servers, Discord style */
-html[data-zoron] .zoron-rail-folder {
-  border-radius: 14px;
-}
-
+/* a closed folder (one of core's server groups) is a rail tile previewing its first four servers, Discord style */
 html[data-zoron] .zoron-rail-folder-grid {
   display: grid;
   grid-template-columns: repeat(2, 15px);
@@ -350,14 +368,14 @@ html[data-zoron] .zoron-rail-glyph {
 html[data-zoron] .zoron-rail-folder-grid > span {
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: calc(15px * var(--zoron-tile-ratio));
   color: var(--zoron-tile-ink, #fff);
   font-size: 8px;
   font-weight: 700;
   line-height: 1;
 }
 
-/* an open folder: its head and servers on one tinted pill */
+/* an open folder: its head and servers on one tinted column, rounded as its tiles */
 html[data-zoron] .zoron-rail-folder-open {
   display: flex;
   flex-shrink: 0;
@@ -365,7 +383,7 @@ html[data-zoron] .zoron-rail-folder-open {
   align-items: center;
   gap: 8px;
   padding-bottom: 6px;
-  border-radius: 22px;
+  border-radius: calc(44px * var(--zoron-tile-ratio));
   background-color: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
 }
 
@@ -383,7 +401,7 @@ html[data-zoron] .zoron-rail-folder-head {
 
 @media (prefers-reduced-motion: no-preference) {
   html[data-zoron]:not([data-zoron-motion='none']) .zoron-rail-folder-open {
-    animation: zoron-folder-open 200ms var(--zoron-ease);
+    animation: zoron-folder-open var(--zoron-m-in) var(--zoron-ease);
   }
 }
 
@@ -411,7 +429,6 @@ html[data-zoron] .zoron-rail-drag[data-dragging] {
 }
 
 html[data-zoron] .zoron-rail-drag[data-drop='onto'] .zoron-rail-btn {
-  border-radius: 14px;
   box-shadow:
     0 0 0 2px var(--mantine-color-body),
     0 0 0 4px var(--zoron-accent-ui);
@@ -434,7 +451,7 @@ html[data-zoron] :is(.zoron-rail-drag, .zoron-rail-folder-open):is([data-drop='b
   left: 0;
   right: 0;
   height: 3px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--zoron-gradient);
   box-shadow: 0 0 10px var(--zoron-glow-color);
   pointer-events: none;
@@ -449,12 +466,11 @@ html[data-zoron] :is(.zoron-rail-drag, .zoron-rail-folder-open)[data-drop='after
 }
 
 html[data-zoron] .zoron-rail-servers[data-drop='onto'] {
-  border-radius: 16px;
+  border-radius: var(--zoron-radius);
   background-color: color-mix(in srgb, var(--zoron-accent) 8%, transparent);
 }
 
 html[data-zoron] .zoron-rail-ghost {
-  border-radius: 14px;
   box-shadow: 0 14px 30px -10px var(--zoron-shadow-color);
   cursor: grabbing;
 }
@@ -686,8 +702,8 @@ html[data-zoron] .zoron-phonebar {
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     backdrop-filter: blur(16px) saturate(150%);
     transition:
-      transform 260ms var(--zoron-ease),
-      visibility 260ms;
+      transform var(--zoron-m-slide) var(--zoron-ease),
+      visibility var(--zoron-m-slide);
   }
 
   html[data-zoron] .zoron-topbar[data-phone-bar] ~ :is(#dashboard-root, #server-root, #admin-root) {
@@ -720,7 +736,7 @@ html[data-zoron] .zoron-phonebar-item {
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color 200ms ease;
+  transition: color var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 html[data-zoron] .zoron-phonebar-icon {
@@ -728,10 +744,10 @@ html[data-zoron] .zoron-phonebar-icon {
   place-items: center;
   width: 52px;
   height: 30px;
-  border-radius: 15px;
+  border-radius: 999px;
   font-size: 1.05rem;
   transition:
-    background-color 200ms ease,
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
     transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 

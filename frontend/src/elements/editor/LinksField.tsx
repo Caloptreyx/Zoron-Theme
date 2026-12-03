@@ -30,9 +30,9 @@ export function LinksField({
         {links.map((link, index) => (
           <div
             key={index}
-            className='flex flex-col gap-1.5 rounded-lg border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-2'
+            className='flex flex-col gap-1.5 rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-2'
           >
-            <div className='flex items-center gap-1.5'>
+            <div className='flex items-end gap-1.5'>
               <Menu position='bottom-start' zIndex={400}>
                 <Menu.Target>
                   <ActionIcon variant='default' size='input-xs' aria-label={t('layout.loginIcon', {})}>
@@ -54,8 +54,7 @@ export function LinksField({
               <TextInput
                 size='xs'
                 className='flex-1'
-                placeholder={t('layout.loginLabel', {})}
-                aria-label={t('layout.loginLabel', {})}
+                label={t('layout.loginLabel', {})}
                 value={link.label}
                 maxLength={MAX_LOGIN_LINK_LABEL}
                 onChange={(event) => update(index, { label: event.currentTarget.value })}
@@ -73,8 +72,8 @@ export function LinksField({
             <TextInput
               size='xs'
               classNames={{ input: 'font-mono' }}
+              label={t('layout.loginUrl', {})}
               placeholder={t('layout.loginUrlPlaceholder', {})}
-              aria-label={t('layout.loginUrl', {})}
               value={link.url}
               onChange={(event) => update(index, { url: event.currentTarget.value.trim() })}
               error={link.url !== '' && !SAFE_URL.test(link.url) ? t('layout.loginUrlInvalid', {}) : undefined}

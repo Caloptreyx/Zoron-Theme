@@ -376,6 +376,7 @@ function ConsolePage() {
             '--zoron-con-inset': `${keyboardInset}px`,
             '--mantine-color-dimmed': ink?.dimmed,
             '--mantine-color-placeholder': ink?.placeholder,
+            '--zoron-control-edge': ink?.edge,
           } as CSSProperties
         }
       >

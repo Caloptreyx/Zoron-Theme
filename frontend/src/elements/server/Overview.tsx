@@ -107,7 +107,7 @@ function GlanceRow({ to, label, value, detail }: { to: string | null; label: str
     <>
       <div className='min-w-0 flex-1'>
         <span className='block text-sm font-medium'>{label}</span>
-        <span className='block truncate text-xs text-(--mantine-color-dimmed)'>{detail}</span>
+        <span className='block truncate text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{detail}</span>
       </div>
       <span className='text-sm tabular-nums'>{value}</span>
       {to && <FontAwesomeIcon icon={faChevronRight} className='text-xs opacity-40' />}
@@ -237,9 +237,7 @@ function Overview() {
         <TileButton server={server} size={hero ? 64 : banner ? 56 : 40} />
         <div className='min-w-0'>
           <div className='flex flex-wrap items-center gap-3'>
-            <h1 className={`truncate text-2xl font-semibold tracking-tight ${hero ? 'sm:text-4xl' : 'sm:text-3xl'}`}>
-              {tile.label}
-            </h1>
+            <h1 className='zoron-h1 truncate'>{tile.label}</h1>
             <StatusChip phase={phase} />
           </div>
           <p className='mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-(--mantine-color-dimmed)'>
@@ -309,7 +307,10 @@ function Overview() {
         {activity.isLoading ? (
           <div className='flex flex-col gap-2'>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className='zoron-skeleton h-9 rounded-lg bg-(--mantine-color-default)' />
+              <div
+                key={i}
+                className='zoron-skeleton h-9 rounded-(--zoron-control-radius) bg-(--mantine-color-default)'
+              />
             ))}
           </div>
         ) : (activity.data?.data.length ?? 0) === 0 ? (
@@ -326,14 +327,14 @@ function Overview() {
                 />
                 <div className='min-w-0 flex-1'>
                   <span className='block truncate text-sm'>{eventLabel(entry.event)}</span>
-                  <span className='block truncate text-xs text-(--mantine-color-dimmed)'>
+                  <span className='block truncate text-(length:--zoron-label) text-(--mantine-color-dimmed)'>
                     {entry.user?.username ?? (entry.isSchedule ? t('overview.schedule', {}) : t('overview.system', {}))}
                   </span>
                 </div>
                 <time
                   dateTime={entry.created.toISOString()}
                   title={entry.created.toLocaleString(language || undefined)}
-                  className='shrink-0 text-xs text-(--mantine-color-dimmed)'
+                  className='shrink-0 text-(length:--zoron-label) text-(--mantine-color-dimmed)'
                 >
                   {ago(entry.created)}
                 </time>
@@ -410,7 +411,7 @@ function Overview() {
 
   return (
     <ServerContentContainer title={t('overview.title', {})} hideTitleComponent>
-      <div className='zoron-ov flex flex-col gap-5'>
+      <div className='zoron-ov flex flex-col gap-(--zoron-stack)'>
         {theme.overviewHeader === 'compact' ? (
           compactHeader
         ) : hero ? (

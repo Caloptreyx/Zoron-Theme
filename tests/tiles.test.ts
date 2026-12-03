@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { contrastRatio, hsl, mix, toHsl } from '../frontend/src/lib/color.ts';
+import { contrastRatio, hsl, mix, toHsl, toOklch } from '../frontend/src/lib/color.ts';
 import { DEFAULT_THEME, PRESETS } from '../frontend/src/lib/theme.ts';
 import {
   cleanTileName,
@@ -15,6 +15,7 @@ import {
   TILE_NAME_MAX,
   TILE_SWATCHES,
   tileLook,
+  tilePaint,
   withTile,
 } from '../frontend/src/lib/tiles.ts';
 import { isViolet, oldHue, randomNames } from './oklch.ts';
@@ -211,6 +212,33 @@ describe('server tiles', () => {
     assert.equal(tileLook(DEFAULT_THEME, 'Paper').accent, null);
   });
 
+  test("even tiles: each name's hue flat at one lightness, never violet, a white glyph at 4.5:1; a pick wins", () => {
+    const even = tilePaint({ ...DEFAULT_THEME, tileColors: 'even' });
+    // one character names hash to their code point: every hue the hash can give
+    const names = [...Array.from({ length: 360 }, (_, i) => String.fromCharCode(i)), ...randomNames(10_000)];
+    for (const name of names) {
+      const tile = serverTile(name, undefined, even);
+      const [from, to] = stopsOf(tile.background);
+      assert.equal(from, to, `${name}: not flat`);
+      assert.ok(!isViolet(from), `${name}: ${from}`);
+      assert.equal(tile.ink, '#ffffff', `${name}: ${from}`);
+      assert.ok(contrastRatio('#ffffff', from) >= 4.5, `${name}: ${from}`);
+      const { l, c, h } = toOklch(from);
+      assert.ok(l <= 0.535 && l > 0.45 && c <= 0.105, `${name}: ${from} l ${l} c ${c}`);
+      // the hashed tile's colour family: its first stop's hue
+      const hashed = toOklch(stopsOf(serverTile(name).background)[0]).h;
+      assert.ok(Math.abs(((h - hashed + 540) % 360) - 180) < 4, `${name}: ${from} off ${hashed}`);
+    }
+    // a colour, an icon or a logo of the user's wins as with the other paints; 'hash' is the tiles as they were
+    assert.match(serverTile('Survival', { color: '#336699' }, even).background, /^linear-gradient\(135deg,#336699,/);
+    const logo = serverTile('API', undefined, { ...even, logo: 'nodejs' });
+    assert.ok(stopsOf(logo.background).every((stop) => toHsl(stop)[2] > 85), logo.background);
+    const hash = tilePaint({ ...DEFAULT_THEME, tileColors: 'hash' });
+    for (const name of randomNames(500)) {
+      assert.equal(serverTile(name, undefined, hash).background, serverTile(name).background, name);
+    }
+  });
+
   test('an egg finds its game glyph, punctuation and case aside; an unknown one keeps the initials', () => {
     const cases: [string | undefined, string | null][] = [
       ['Paper', 'cube'],
@@ -306,7 +334,12 @@ describe('server tiles', () => {
 
   test("a logo shows with tileGlyphs and tileLogos on, on a near white tile; the user's icon or colour wins", () => {
     const on = { ...DEFAULT_THEME, tileLogos: true };
-    assert.deepEqual(tileLook(on, 'Python Generic'), { glyph: 'terminal', logo: 'python', accent: null });
+    assert.deepEqual(tileLook(on, 'Python Generic'), {
+      glyph: 'terminal',
+      logo: 'python',
+      accent: null,
+      even: DEFAULT_THEME.tileColors === 'even',
+    });
     assert.equal(tileLook(DEFAULT_THEME, 'Python Generic').logo, null);
     assert.equal(tileLook({ ...on, tileGlyphs: false }, 'Python Generic').logo, null);
     assert.equal(tileLook(on, 'Paper').logo, null);

@@ -13,19 +13,50 @@ use serde_json::Value;
 
 type Rgb = [f64; 3];
 
-/// Carbon, `DEFAULT_THEME`'s look (lib/theme.ts).
-mod carbon {
-    pub const ACCENT: &str = "#7c9fe0";
-    pub const ACCENT_2: &str = "#93b1e9";
-    pub const BACKGROUND: &str = "#0c0d10";
-    pub const SURFACE: &str = "#15171b";
-    pub const TEXT: &str = "#e6e8ec";
-    pub const BACKDROP: &str = "spotlight";
-    pub const BACKDROP_INTENSITY: f64 = 22.0;
-    pub const PATTERN: &str = "noise";
-    pub const PATTERN_OPACITY: f64 = 30.0;
-    pub const BACKGROUND_DIM: f64 = 70.0;
+/// A look's first frame defaults, as lib/theme.ts has them.
+struct Defaults {
+    accent: &'static str,
+    accent_2: &'static str,
+    background: &'static str,
+    surface: &'static str,
+    text: &'static str,
+    /// Background, surface, text and accent; None derives light mode (lightBase()).
+    light: Option<[&'static str; 4]>,
+    backdrop: &'static str,
+    backdrop_intensity: f64,
+    pattern: &'static str,
+    pattern_opacity: f64,
 }
+
+/// Steel, `DEFAULT_THEME`'s look: what a site that never saved a theme shows.
+const STEEL: Defaults = Defaults {
+    accent: "#61a3e6",
+    accent_2: "#8bbcef",
+    background: "#0d0e10",
+    surface: "#161718",
+    text: "#e6e8ea",
+    light: Some(["#f3f4f6", "#ffffff", "#17181a", "#116bb5"]),
+    backdrop: "solid",
+    backdrop_intensity: 0.0,
+    pattern: "none",
+    pattern_opacity: 0.0,
+};
+
+/// Carbon, `LEGACY_THEME`'s look: what a stored theme (one with an `accent`) falls back to for a field it lacks.
+const CARBON: Defaults = Defaults {
+    accent: "#7c9fe0",
+    accent_2: "#93b1e9",
+    background: "#0c0d10",
+    surface: "#15171b",
+    text: "#e6e8ec",
+    light: None,
+    backdrop: "spotlight",
+    backdrop_intensity: 22.0,
+    pattern: "noise",
+    pattern_opacity: 30.0,
+};
+
+const BACKGROUND_DIM: f64 = 70.0;
 
 const BACKDROPS: [&str; 4] = ["aurora", "spotlight", "mesh", "solid"];
 const PATTERNS: [&str; 4] = ["none", "grid", "dots", "noise"];
@@ -76,12 +107,14 @@ fn color(theme: &Value, key: &str, fallback: &str) -> String {
     }
 }
 
-/// normalizeTheme()'s `optionalColor()` with an empty default: None for "use the derived one".
-fn optional_color(theme: &Value, key: &str) -> Option<String> {
-    theme[key]
-        .as_str()
-        .filter(|v| is_hex(v))
-        .map(str::to_ascii_lowercase)
+/// normalizeTheme()'s `optionalColor()`: None for "use the derived one" (stored empty, or a missing or invalid value
+/// whose default is empty).
+fn optional_color(theme: &Value, key: &str, fallback: Option<&str>) -> Option<String> {
+    match theme[key].as_str() {
+        Some("") => None,
+        Some(v) if is_hex(v) => Some(v.to_ascii_lowercase()),
+        _ => fallback.map(str::to_owned),
+    }
 }
 
 /// normalizeTheme()'s `int()`, rounding as Math.round does.
@@ -174,22 +207,23 @@ fn readable(c: &str, ink: &str, papers: &[&str], ratio: f64) -> String {
         .unwrap_or_else(|| ink.to_owned())
 }
 
-/// One scheme's base colours.
+/// One scheme's base colours, and the accent its indicators take.
 struct Scheme {
     background: String,
     surface: String,
     text: String,
+    accent: String,
 }
 
 /// The values the first frame paints for one scheme, named as buildCss() names them.
 fn scheme_vars(look: &Look, s: &Scheme, dark: bool, out: &mut String) {
     let paper = mix(
-        &look.accent,
+        &s.accent,
         if dark { &s.surface } else { &s.background },
         if dark { 0.16 } else { 0.1 },
     );
     let accent_ui = readable(
-        &look.accent,
+        &s.accent,
         &s.text,
         &[s.surface.as_str(), s.background.as_str(), paper.as_str()],
         3.0,
@@ -246,56 +280,60 @@ struct Look {
 
 impl Look {
     fn of(theme: &Value) -> Self {
-        let accent = color(theme, "accent", carbon::ACCENT);
-        let background = color(theme, "background", carbon::BACKGROUND);
+        // normalizeTheme(): a stored theme Studio saved (every one has an accent) keeps Carbon for what it lacks
+        let d = if theme.get("accent").is_some() {
+            &CARBON
+        } else {
+            &STEEL
+        };
+        let light_default = |i: usize| d.light.map(|l| l[i]);
+        let accent = color(theme, "accent", d.accent);
+        let background = color(theme, "background", d.background);
         // lightBase()
         let ink = mix(&background, "#0b0b10", 0.5);
         let light = Scheme {
-            text: optional_color(theme, "lightText").unwrap_or_else(|| {
+            text: optional_color(theme, "lightText", light_default(2)).unwrap_or_else(|| {
                 if luminance(&ink) < 0.03 {
                     ink
                 } else {
                     "#14141c".to_owned()
                 }
             }),
-            background: optional_color(theme, "lightBackground")
+            background: optional_color(theme, "lightBackground", light_default(0))
                 .unwrap_or_else(|| mix(&accent, "#f4f4f7", 0.05)),
-            surface: optional_color(theme, "lightSurface")
+            surface: optional_color(theme, "lightSurface", light_default(1))
                 .unwrap_or_else(|| mix(&accent, "#ffffff", 0.015)),
+            accent: optional_color(theme, "lightAccent", light_default(3))
+                .unwrap_or_else(|| accent.clone()),
         };
-        let backdrop = choice(theme, "backdrop", &BACKDROPS, carbon::BACKDROP);
+        let backdrop = choice(theme, "backdrop", &BACKDROPS, d.backdrop);
         let motion = choice(theme, "motion", &MOTIONS, "full");
-        let pattern_opacity = int(theme, "patternOpacity", 0.0, 100.0, carbon::PATTERN_OPACITY);
+        let pattern_opacity = int(theme, "patternOpacity", 0.0, 100.0, d.pattern_opacity);
 
         Self {
-            accent_2: color(theme, "accent2", carbon::ACCENT_2),
+            accent_2: color(theme, "accent2", d.accent_2),
             dark: Scheme {
                 background,
-                surface: color(theme, "surface", carbon::SURFACE),
-                text: color(theme, "text", carbon::TEXT),
+                surface: color(theme, "surface", d.surface),
+                text: color(theme, "text", d.text),
+                accent: accent.clone(),
             },
             light,
             backdrop,
-            backdrop_intensity: int(
-                theme,
-                "backdropIntensity",
-                0.0,
-                100.0,
-                carbon::BACKDROP_INTENSITY,
-            ),
+            backdrop_intensity: int(theme, "backdropIntensity", 0.0, 100.0, d.backdrop_intensity),
             // themeAttributes()'s zoronAnimate
             animate: theme["backdropAnimate"].as_bool().unwrap_or(false)
                 && motion == "full"
                 && backdrop != "solid",
             // themeAttributes()'s zoronPattern
             pattern: if pattern_opacity > 0.0 {
-                choice(theme, "pattern", &PATTERNS, carbon::PATTERN)
+                choice(theme, "pattern", &PATTERNS, d.pattern)
             } else {
                 "none"
             },
             pattern_opacity,
             image: image(theme),
-            background_dim: int(theme, "backgroundDim", 0.0, 95.0, carbon::BACKGROUND_DIM),
+            background_dim: int(theme, "backgroundDim", 0.0, 95.0, BACKGROUND_DIM),
             accent,
         }
     }

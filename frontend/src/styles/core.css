@@ -126,10 +126,11 @@ html[data-zoron-width='contained']
   margin-inline: auto;
 }
 
-/* `pageTitle` 'compact': core's page titles a step smaller, giving the content the room */
+/* `pageTitle` 'compact': page titles (core's, and Zoron's `.zoron-h1`: the greeting, a server's name) a step smaller,
+   giving the content the room */
 html[data-zoron-page-title='compact']
   :is(#dashboard-root, #server-root, #admin-root)
-  .mantine-Title-root[data-order='1'] {
+  :is(.mantine-Title-root[data-order='1'], .zoron-h1) {
   font-size: 1.375rem;
   line-height: 1.3;
 }
@@ -423,30 +424,47 @@ html[data-zoron]
   color: color-mix(in srgb, var(--mantine-color-text) 38%, transparent) !important;
 }
 
-/* one secondary look: core's accent outline and accent tinted (`light`) Buttons and ActionIcons take Mantine's
-   neutral `default` recipe, so the one filled button is the only accent one in a row; green, red and grey keep their
-   status colour, `subtle` stays the icon row look, and a pressed toggle keeps its tint (`!important` against
-   Mantine's inline variables) */
+/* one secondary look: Mantine's `default` Buttons and ActionIcons, and core's accent outline and accent tinted
+   (`light`) ones, take the one secondary recipe (page.css: the control fill, a 12% hairline, ink text), so the one
+   filled button is the only accent one in a row; green, red and grey keep their status colour, `subtle` stays the
+   icon row look, and a pressed toggle keeps its tint (`!important` against Mantine's inline variables) */
 html[data-zoron]
   .mantine-Button-root:is(
+    [data-variant='default'],
     [data-variant='outline'][style*='--button-color: var(--mantine-color-blue-outline)'],
     [data-variant='light'][style*='--button-bg: var(--mantine-color-blue-light)']
   ):not(:disabled, [data-disabled], [aria-pressed='true']) {
-  --button-bg: var(--mantine-color-default) !important;
-  --button-hover: var(--mantine-color-default-hover) !important;
-  --button-color: var(--mantine-color-default-color) !important;
-  --button-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border) !important;
+  --button-bg: var(--zoron-secondary-bg) !important;
+  --button-hover: var(--zoron-secondary-hover) !important;
+  --button-color: var(--mantine-color-text) !important;
+  --button-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--zoron-secondary-edge) !important;
 }
 
 html[data-zoron]
   .mantine-ActionIcon-root:is(
+    [data-variant='default'],
     [data-variant='outline'][style*='--ai-color: var(--mantine-color-blue-outline)'],
     [data-variant='light'][style*='--ai-bg: var(--mantine-color-blue-light)']
   ):not(:disabled, [data-disabled], [aria-pressed='true']) {
-  --ai-bg: var(--mantine-color-default) !important;
-  --ai-hover: var(--mantine-color-default-hover) !important;
-  --ai-color: var(--mantine-color-default-color) !important;
-  --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border) !important;
+  --ai-bg: var(--zoron-secondary-bg) !important;
+  --ai-hover: var(--zoron-secondary-hover) !important;
+  --ai-color: var(--mantine-color-text) !important;
+  --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--zoron-secondary-edge) !important;
+}
+
+/* one height per kind on a fine pointer: Mantine's default (sm) buttons and fields at `--zoron-control-h`, its
+   default chips at `--zoron-chip-h` (page.css); the other sizes keep Mantine's steps, and a coarse pointer's minimums
+   (touch targets, below) still lift them */
+html[data-zoron] .mantine-Button-root {
+  --button-height-sm: var(--zoron-control-h);
+}
+
+html[data-zoron] .mantine-Input-wrapper {
+  --input-height-sm: var(--zoron-control-h);
+}
+
+html[data-zoron] .mantine-Chip-root {
+  --chip-size-sm: var(--zoron-chip-h);
 }
 
 /* ---------- inputs ---------- */
@@ -454,7 +472,11 @@ html[data-zoron]
 /* text fields: an edge at 3:1 on the card (`--zoron-control-edge`; Mantine's default border is about 1.3:1), and on
    focus a 2px accent edge drawn at once, as the focus ring elsewhere. The console's prompt has its own (console.css) */
 html[data-zoron] .mantine-Input-input {
-  transition: background-color 160ms ease;
+  transition: background-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .mantine-Input-input:hover {
+  transition-duration: var(--zoron-m-in);
 }
 
 html[data-zoron]
@@ -577,14 +599,18 @@ html[data-zoron] .mantine-Tooltip-tooltip {
 /* ---------- tables, tabs, badges, progress ---------- */
 
 html[data-zoron] .mantine-Table-tbody > .mantine-Table-tr {
-  transition: background-color 160ms ease;
+  transition: background-color var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 html[data-zoron] .mantine-Tabs-tab {
   transition:
-    color 160ms ease,
-    background-color 160ms ease,
-    border-color 160ms ease;
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    border-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] :is(.mantine-Table-tbody > .mantine-Table-tr, .mantine-Tabs-tab):hover {
+  transition-duration: var(--zoron-m-in);
 }
 
 /* sentence case, as everywhere else in Zoron, instead of Mantine's tracked capitals */
@@ -605,6 +631,19 @@ html[data-zoron]
   ) {
   background: color-mix(in srgb, var(--zoron-accent) 14%, transparent);
   color: var(--zoron-accent-ui);
+}
+
+/* core's TitleCard: its header a band on the card, not a grey strip: transparent over a hairline, with its icon box a
+   tile in the third level's tint, so a titled card is one recipe with Zoron's sections (`!important` against core's
+   inline style) */
+html[data-zoron] .mantine-Card-root > #title-card-header {
+  background-color: transparent;
+  border-bottom-color: var(--zoron-hairline) !important;
+}
+
+html[data-zoron] #title-card-header > #title-card-icon {
+  border-radius: calc(28px * var(--zoron-tile-ratio)) !important;
+  background-color: var(--zoron-well);
 }
 
 /* ---------- touch targets ---------- */
@@ -648,12 +687,36 @@ html[data-zoron]
 
 /* ---------- typography ---------- */
 
+/* one heading scale, Mantine's tokens for core's titles and Zoron's: a page title 28, a section 20, then 18, 16, 16
+   (a card's title, `--zoron-card-title`); `pageTitle` 'compact' steps page titles down (above) */
+html[data-zoron] {
+  --mantine-h1-font-size: 1.75rem;
+  --mantine-h1-line-height: 1.2;
+  --mantine-h2-font-size: 1.25rem;
+  --mantine-h2-line-height: 1.3;
+  --mantine-h3-font-size: 1.125rem;
+  --mantine-h3-line-height: 1.35;
+  --mantine-h4-font-size: 1rem;
+  --mantine-h4-line-height: 1.4;
+  --mantine-h5-font-size: 1rem;
+  --mantine-h5-line-height: 1.4;
+}
+
 html[data-zoron] .mantine-Title-root {
   letter-spacing: -0.015em;
 }
 
-html[data-zoron] .mantine-Title-root:is([data-order='1'], [data-order='2']) {
-  letter-spacing: -0.025em;
+/* Zoron's page titles (the greeting, a server's name) on the page title token */
+html[data-zoron] .zoron-h1 {
+  font-family: var(--mantine-font-family-headings);
+  font-size: var(--mantine-h1-font-size);
+  font-weight: var(--mantine-h1-font-weight);
+  line-height: var(--mantine-h1-line-height);
+  text-wrap: balance;
+}
+
+html[data-zoron] :is(.mantine-Title-root:is([data-order='1'], [data-order='2']), .zoron-h1) {
+  letter-spacing: -0.02em;
 }
 
 html[data-zoron-titles='gradient'] :is(#dashboard-root, #server-root, #admin-root) .mantine-Title-root[data-order='1'] {
@@ -682,7 +745,12 @@ html[data-zoron-links='underline']
 @media (prefers-reduced-motion: no-preference) {
   html[data-zoron-links='underline']:not([data-zoron-motion='none'])
     :is(.mantine-Anchor-root:not([data-underline='never']), .zoron-ov-link) {
-    transition: text-decoration-color 160ms ease;
+    transition: text-decoration-color var(--zoron-m-out) var(--zoron-ease-ui);
+  }
+
+  html[data-zoron-links='underline']:not([data-zoron-motion='none'])
+    :is(.mantine-Anchor-root:not([data-underline='never']), .zoron-ov-link):is(:hover, :focus-visible) {
+    transition-duration: var(--zoron-m-in);
   }
 }
 
@@ -690,10 +758,11 @@ html[data-zoron-links='underline']
 
 /*
  * Each router's content column holds core's Container, whose first div holds the announcements and the routed page.
- * A route change mounts a new page element there, which plays the animation once. No fill mode, so no transform
- * outlives it, and the editor (a fixed full screen page) is left out: a transform would pin it to the column. A load
- * plays none: until the visitor first acts (`data-zoron-landing`, lib/store.ts) nothing animates, and the pages on
- * screen then are marked `data-zoron-landed`, so only the next page plays it.
+ * A route change mounts a new page element there, which plays the animation once: a fade 200ms, a rise or zoom
+ * 240ms. No fill mode, so no transform outlives it, and the editor (a fixed full screen page) is left out: a
+ * transform would pin it to the column. A load plays none: until the visitor first acts (`data-zoron-landing`,
+ * lib/store.ts) nothing animates, and the pages on screen then are marked `data-zoron-landed`, so only the next page
+ * plays it.
  */
 @media (prefers-reduced-motion: no-preference) {
   html[data-zoron-transition='rise']:not([data-zoron-landing])
@@ -701,7 +770,7 @@ html[data-zoron-links='underline']
     > div
     > div:first-child
     > :not(:has(.zoron-editor), [data-zoron-landed]) {
-    animation: zoron-rise 480ms var(--zoron-ease);
+    animation: zoron-rise var(--zoron-m-slide) var(--zoron-ease);
   }
 
   html[data-zoron-transition='fade']:not([data-zoron-landing])
@@ -709,7 +778,7 @@ html[data-zoron-links='underline']
     > div
     > div:first-child
     > :not(:has(.zoron-editor), [data-zoron-landed]) {
-    animation: zoron-fade 320ms ease-out;
+    animation: zoron-fade var(--zoron-m-panel) var(--zoron-ease);
   }
 
   html[data-zoron-transition='zoom']:not([data-zoron-landing])
@@ -717,7 +786,7 @@ html[data-zoron-links='underline']
     > div
     > div:first-child
     > :not(:has(.zoron-editor), [data-zoron-landed]) {
-    animation: zoron-zoom 420ms var(--zoron-ease);
+    animation: zoron-zoom var(--zoron-m-slide) var(--zoron-ease);
   }
 
   /* `motion: 'subtle'`: whichever moving transition the theme picks, a short fade */
@@ -726,14 +795,14 @@ html[data-zoron-links='underline']
     > div
     > div:first-child
     > :not(:has(.zoron-editor), [data-zoron-landed]) {
-    animation: zoron-fade 150ms var(--zoron-ease-ui);
+    animation: zoron-fade var(--zoron-m-fade) var(--zoron-ease-ui);
   }
 }
 
 @keyframes zoron-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(6px);
   }
 }
 

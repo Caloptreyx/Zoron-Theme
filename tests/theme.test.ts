@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { contrastRatio, hsl, mix, toHexColor } from '../frontend/src/lib/color.ts';
+import { isViolet } from './oklch.ts';
 import {
   accentInk,
   applyPreset,
@@ -24,6 +25,7 @@ import {
   normalizeTheme,
   overviewTemplate,
   parseMotionPref,
+  pickLook,
   PRESETS,
   sameTheme,
   TERMINAL_SCHEME_GROUPS,
@@ -32,6 +34,10 @@ import {
   themeAttributes,
   withMotionPref,
 } from '../frontend/src/lib/theme.ts';
+
+const carbonLook = PRESETS.find((p) => p.id === 'carbon')?.look;
+assert.ok(carbonLook);
+const CARBON = applyPreset(DEFAULT_THEME, carbonLook);
 
 describe('normalizeTheme', () => {
   test('keeps a valid theme as is and drops unknown fields', () => {
@@ -48,9 +54,35 @@ describe('normalizeTheme', () => {
   });
 
   test('refuses colours that are not #rrggbb, so nothing else reaches the stylesheet', () => {
+    // a stored theme (it has an accent, valid or not) falls back to the look it was saved with, Carbon's
     for (const bad of ['red', '#fff', 'rgb(1,2,3)', '#1234567', '#12345g', '#123456;}', 12]) {
-      assert.equal(normalizeTheme({ accent: bad }).accent, DEFAULT_THEME.accent, String(bad));
+      assert.equal(normalizeTheme({ accent: bad }).accent, CARBON.accent, String(bad));
     }
+  });
+
+  test('nothing stored is Steel; a stored theme lacking a look field keeps what it showed before 1.0.11', () => {
+    const fresh = normalizeTheme({ loginLinks: [] });
+    assert.equal(fresh.accent, '#61a3e6');
+    assert.equal(fresh.lightAccent, '#116bb5');
+    assert.equal(fresh.tileColors, 'even');
+    assert.equal(fresh.railFollowsNav, true);
+    // saved by 1.0.10: no light accent, link style, sign-in heading or even tiles yet
+    const saved = normalizeTheme({ accent: '#7c9fe0', background: '#0c0d10', radius: 14 });
+    for (const key of ['lightBackground', 'lightSurface', 'lightText', 'lightAccent'] as const)
+      assert.equal(saved[key], '', key);
+    assert.equal(saved.backdrop, 'spotlight');
+    assert.equal(saved.pattern, 'noise');
+    assert.equal(saved.controlRadius, 9);
+    assert.equal(saved.borderStrength, 40);
+    assert.equal(saved.linkStyle, 'hover');
+    assert.equal(saved.loginHeading, 'core');
+    assert.equal(saved.tileColors, 'hash');
+    assert.equal(saved.railFollowsNav, false);
+    assert.deepEqual(pickLook(normalizeTheme({ accent: CARBON.accent })), carbonLook);
+    // a stored value always wins, and Studio's own fallback (a draft over the saved theme) is left alone
+    assert.equal(normalizeTheme({ accent: '#7c9fe0', linkStyle: 'underline' }).linkStyle, 'underline');
+    assert.equal(normalizeTheme({ accent: '#123456' }, DEFAULT_THEME).radius, 14);
+    assert.equal(normalizeTheme({ accent: '#123456' }, { ...DEFAULT_THEME }).radius, 12);
   });
 
   test('optional colours may be empty, the required ones may not', () => {
@@ -401,7 +433,7 @@ describe('normalizeTheme', () => {
     assert.equal(theme.customPresets.length, MAX_CUSTOM_PRESETS);
     const [first] = theme.customPresets;
     assert.equal(first.name, 'Night');
-    assert.equal(first.look.accent, DEFAULT_THEME.accent);
+    assert.equal(first.look.accent, CARBON.accent);
     assert.equal(first.look.backdrop, PRESETS[1].look.backdrop);
     assert.deepEqual(Object.keys(first.look).sort(), Object.keys(PRESETS[0].look).sort());
     assert.deepEqual(normalizeTheme({ customPresets: 'x' }).customPresets, []);
@@ -463,14 +495,14 @@ describe('presets', () => {
 
 describe('accentInk', () => {
   test('a white accent gets dark labels, a deep one white', () => {
-    assert.equal(accentInk({ ...DEFAULT_THEME, accent: '#fafafa', buttonStyle: 'solid', navStyle: 'bar' }), '#0b0b10');
+    assert.equal(accentInk({ ...DEFAULT_THEME, accent: '#fafafa', buttonStyle: 'solid', navStyle: 'bar' }), '#0c0c0c');
     assert.equal(accentInk({ ...DEFAULT_THEME, accent: '#4c1d95', buttonStyle: 'solid', navStyle: 'bar' }), '#ffffff');
   });
 
   test('with a gradient both stops count: a light second stop turns the labels dark', () => {
     const deep = { ...DEFAULT_THEME, accent: '#4c1d95', accent2: '#fde68a', navStyle: 'bar' as const };
     assert.equal(accentInk({ ...deep, buttonStyle: 'solid' }), '#ffffff');
-    assert.equal(accentInk({ ...deep, buttonStyle: 'gradient' }), '#0b0b10');
+    assert.equal(accentInk({ ...deep, buttonStyle: 'gradient' }), '#0c0c0c');
   });
 });
 
@@ -523,7 +555,8 @@ describe('buildCss', () => {
 
   // the default look, a pale and a deep admin accent, with and without status colours
   const looks = {
-    carbon: DEFAULT_THEME,
+    steel: DEFAULT_THEME,
+    carbon: CARBON,
     pale: normalizeTheme({
       accent: '#ffe08a',
       accent2: '#fff3c4',
@@ -572,6 +605,40 @@ describe('buildCss', () => {
     }
   });
 
+  test("Steel's light mode takes its own accent: fills, links, rings and the label on them", () => {
+    const css = buildCss(DEFAULT_THEME);
+    assert.equal(pick(css, 'light', '--mantine-color-blue-filled'), '#116bb5');
+    // link text also lands on the accent's own light tint, so it reads a step deeper
+    assert.ok(contrastRatio(pick(css, 'light', '--mantine-color-anchor'), '#ffffff') >= 4.5);
+    assert.equal(pick(css, 'light', '--zoron-accent-ui'), '#116bb5');
+    assert.equal(pick(css, 'light', '--zoron-accent-ink'), '#ffffff');
+    assert.equal(pick(css, 'light', '--mantine-color-body'), '#f3f4f6');
+    assert.equal(pick(css, 'dark', '--mantine-color-blue-filled'), '#61a3e6');
+    assert.deepEqual(contrastIssues(DEFAULT_THEME), []);
+    // without a light accent the light block keeps the dark one's scale, as every theme before 1.0.11 did
+    assert.doesNotMatch(buildCss(CARBON), /scheme="light"\]\{[^}]*--zoron-accent:/);
+  });
+
+  test('no colour the default look paints is violet (OKLCH h270 to 330)', () => {
+    const hexes = buildCss(DEFAULT_THEME).match(/#[0-9a-f]{6}\b/g) ?? [];
+    // Mantine's own status scales are core's, not the look's
+    const own = hexes.filter((h) => !['#ebfbee', '#fff5f5', '#fff9db'].includes(h));
+    assert.deepEqual(own.filter(isViolet), []);
+  });
+
+  test("Walnut and Signal bring their status colours; the other presets keep the site's", () => {
+    const site = { ...DEFAULT_THEME, success: '#00aa00' };
+    const preset = (id: string) => PRESETS.find((p) => p.id === id)?.look;
+    assert.equal(applyPreset(site, preset('signal') ?? carbonLook).success, '#37ccac');
+    assert.equal(applyPreset(site, preset('walnut') ?? carbonLook).warning, '#efbd24');
+    assert.equal(applyPreset(site, carbonLook).success, '#00aa00');
+    assert.equal(applyPreset(site, carbonLook).lightBackground, '');
+    assert.equal(applyPreset(CARBON, preset('steel') ?? carbonLook).lightAccent, '#116bb5');
+    // the jade Signal brought leaves with it; Steel then shows as picked with core's status colours
+    const signal = applyPreset(site, preset('signal') ?? carbonLook);
+    assert.equal(applyPreset(signal, preset('steel') ?? carbonLook).success, '');
+  });
+
   test("the default look's dark accent and links stay as they were", () => {
     const css = buildCss(DEFAULT_THEME);
     assert.equal(pick(css, 'dark', '--zoron-accent-ui'), DEFAULT_THEME.accent);
@@ -589,16 +656,16 @@ describe('buildCss', () => {
       for (const name of ['red', 'green', 'yellow', 'gray']) {
         const fill = pick(css, 'light', `--mantine-color-${name}-filled`);
         const dark = css.includes(`.mantine-Button-root[style*="--button-bg: var(--mantine-color-${name}-filled)"]`);
-        const ratio = contrastRatio(dark ? '#0b0b10' : white, fill);
+        const ratio = contrastRatio(dark ? '#0c0c0c' : white, fill);
         assert.ok(ratio >= 4.5, `${id} ${name}: ${ratio.toFixed(2)}`);
       }
     }
     // core's Stop (Mantine's red 6, 3.25:1) darkens to red 9; its yellow is too light for white at any shade
-    const carbon = buildCss(DEFAULT_THEME);
+    const carbon = buildCss(CARBON);
     assert.equal(pick(carbon, 'light', '--mantine-color-red-filled'), '#c92a2a');
     assert.match(
       carbon,
-      /scheme="light"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-yellow-filled\)"\]\{--button-color:#0b0b10!important;\}/,
+      /scheme="light"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-yellow-filled\)"\]\{--button-color:#0c0c0c!important;\}/,
     );
   });
 
@@ -632,15 +699,17 @@ describe('buildCss', () => {
     const fill = pick(css, 'dark', '--mantine-color-green-filled');
     assert.match(
       css,
-      /scheme="dark"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-green-filled\)"\]\{--button-color:#0b0b10!important;\}/,
+      /scheme="dark"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-green-filled\)"\]\{--button-color:#0c0c0c!important;\}/,
     );
-    assert.ok(contrastRatio('#0b0b10', fill) >= 4.5);
+    assert.ok(contrastRatio('#0c0c0c', fill) >= 4.5);
   });
 
   test('a filled primary that does not stand off the card and the page at 3:1 gets an accent edge there', () => {
     const edge = (css: string, scheme: string) =>
       css.includes(`html:root[data-mantine-color-scheme="${scheme}"]:is([data-zoron-buttons="solid"]`);
-    const carbon = buildCss(DEFAULT_THEME);
+    const carbon = buildCss(CARBON);
+    // Steel's light mode has its own deeper accent, a fill at 5:1 on the page
+    assert.equal(edge(buildCss(DEFAULT_THEME), 'light'), false);
     assert.equal(edge(carbon, 'light'), true);
     assert.equal(edge(carbon, 'dark'), false);
     assert.equal(edge(buildCss(looks.deep), 'dark'), true);
@@ -697,10 +766,12 @@ describe('themeAttributes', () => {
 
   test('touch size and link style are their own attributes', () => {
     assert.equal(themeAttributes(DEFAULT_THEME).zoronTouch, 'standard');
-    assert.equal(themeAttributes(DEFAULT_THEME).zoronLinks, 'hover');
-    const opted = themeAttributes({ ...DEFAULT_THEME, touchSize: 'large', linkStyle: 'underline' });
+    assert.equal(themeAttributes(DEFAULT_THEME).zoronLinks, 'underline');
+    // a theme saved before 1.0.11 keeps hover links
+    assert.equal(themeAttributes(normalizeTheme({ accent: CARBON.accent })).zoronLinks, 'hover');
+    const opted = themeAttributes({ ...DEFAULT_THEME, touchSize: 'large', linkStyle: 'hover' });
     assert.equal(opted.zoronTouch, 'large');
-    assert.equal(opted.zoronLinks, 'underline');
+    assert.equal(opted.zoronLinks, 'hover');
   });
 });
 

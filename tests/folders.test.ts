@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { hsl, toHsl } from '../frontend/src/lib/color.ts';
+import { hsl, toHsl, toOklch } from '../frontend/src/lib/color.ts';
 import { DEFAULT_THEME, PRESETS } from '../frontend/src/lib/theme.ts';
 import {
   dropAction,
@@ -148,7 +148,13 @@ describe('rail folders', () => {
     for (const name of randomNames(10_000)) {
       const color = folderColor(name);
       assert.ok(!isViolet(color), `${name}: ${color}`);
-      assert.ok(!isViolet(folderColor(name, DEFAULT_THEME.accent)), name);
+      assert.ok(!isViolet(folderColor(name, { accent: DEFAULT_THEME.accent })), name);
+      // even: the folder's own hue at one lightness, never violet
+      const even = folderColor(name, { even: true });
+      assert.ok(!isViolet(even), `${name}: ${even}`);
+      const { l, h } = toOklch(even);
+      assert.ok(Math.abs(l - 0.72) < 0.01, `${name}: ${even}`);
+      assert.ok(Math.abs(((h - toOklch(color).h + 540) % 360) - 180) < 4, `${name}: ${even} off ${color}`);
       const old = hsl(oldHue(name), 45, 62);
       if (!isViolet(old)) {
         kept++;
@@ -162,7 +168,7 @@ describe('rail folders', () => {
   test("with accent tones a folder takes the accent's hue, muted, its lightness from the name", () => {
     for (const accent of PRESETS.map((preset) => preset.look.accent)) {
       const [hue, saturation] = toHsl(accent);
-      const colors = randomNames(100).map((name) => folderColor(name, accent));
+      const colors = randomNames(100).map((name) => folderColor(name, { accent }));
       for (const color of colors) {
         const [h, s] = toHsl(color);
         assert.ok(s <= Math.min(saturation, 42) + 1.5, `${accent}: ${color}`);

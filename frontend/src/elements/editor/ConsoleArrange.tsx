@@ -304,7 +304,7 @@ function FigureChips({
             data-metric={metric}
             aria-label={t('consoleSection.figureMove', { figure: label })}
             title={t('consoleSection.figureMove', { figure: label })}
-            className={`h-4.5 touch-none rounded border px-1 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${PIECE_LOOK} ${
+            className={`h-4.5 touch-none rounded-[var(--zoron-control-radius)] border px-1 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${PIECE_LOOK} ${
               sliding ? 'relative z-10 cursor-grabbing shadow-md' : 'cursor-ew-resize'
             }`}
             style={sliding ? { transform: `translate(${sliding.dx}px, ${sliding.dy}px)` } : undefined}
@@ -466,7 +466,7 @@ export function ConsoleArrange({
         <Menu.Target>
           <div
             data-arrange-piece={piece}
-            className={`flex min-w-0 max-w-full cursor-grab touch-none items-center gap-1.5 rounded-md border px-1.5 py-1 text-[11px] font-medium select-none ${PIECE_LOOK} ${
+            className={`flex min-w-0 max-w-full cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-1.5 py-1 text-[11px] font-medium select-none ${PIECE_LOOK} ${
               drag?.piece === piece ? 'opacity-35' : ''
             } ${upright ? 'w-full flex-1 flex-col justify-center' : ''}`}
             style={onTerminal ? { color: ink.foreground } : undefined}
@@ -477,7 +477,7 @@ export function ConsoleArrange({
           >
             <button
               type='button'
-              className={`flex min-w-0 items-center gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${
+              className={`flex min-w-0 items-center gap-1 rounded-[var(--zoron-control-radius)] outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${
                 upright ? 'flex-col' : ''
               }`}
               aria-label={t('consoleSection.pieceAt', { piece: label, place: t(ZONE_LABEL[zone], {}) })}
@@ -516,7 +516,7 @@ export function ConsoleArrange({
         data-zoron-setting={zone === 'footer' ? 'consoleFooter' : undefined}
         role='group'
         aria-label={t(ZONE_LABEL[zone], {})}
-        className={`flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border p-1.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
+        className={`flex min-h-9 flex-wrap items-center gap-1.5 rounded-[var(--zoron-control-radius)] border p-1.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
           zone,
           'border-(--mantine-color-default-border) bg-(--mantine-color-body)',
         )}`}
@@ -528,7 +528,7 @@ export function ConsoleArrange({
         {toggle && (
           <span
             title={t('consoleSection.inspectorToggle', {})}
-            className='ml-auto flex size-5 shrink-0 items-center justify-center rounded border border-(--mantine-color-default-border) text-[9px] text-(--mantine-color-dimmed)'
+            className='ml-auto flex size-5 shrink-0 items-center justify-center rounded-[var(--zoron-control-radius)] border border-(--mantine-color-default-border) text-[9px] text-(--mantine-color-dimmed)'
           >
             <FontAwesomeIcon icon={faTableColumns} />
           </span>
@@ -543,7 +543,7 @@ export function ConsoleArrange({
       data-zoron-setting='consoleChips'
       role='group'
       aria-label={t(ZONE_LABEL[zone], {})}
-      className={`mx-1 my-0.5 flex min-h-7 items-center rounded border p-0.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
+      className={`mx-1 my-0.5 flex min-h-7 items-center rounded-[var(--zoron-control-radius)] border p-0.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
         zone,
         'border-dashed border-transparent',
       )}`}
@@ -561,7 +561,7 @@ export function ConsoleArrange({
       data-zoron-setting='consoleInspector'
       role='group'
       aria-label={t(ZONE_LABEL[zone], {})}
-      className={`flex shrink-0 flex-col items-stretch justify-center gap-1 rounded-md border p-1 transition-[opacity,background-color,border-color] duration-150 ${
+      className={`flex shrink-0 flex-col items-stretch justify-center gap-1 rounded-[var(--zoron-control-radius)] border p-1 transition-[opacity,background-color,border-color] duration-150 ${
         inspectorZone === zone ? (stage ? 'w-[22%]' : 'w-21') : stage ? 'w-12' : 'w-9'
       } ${slotLook(zone, 'border-dashed border-(--mantine-color-default-border)')}`}
     >
@@ -573,7 +573,7 @@ export function ConsoleArrange({
             role='group'
             aria-label={t(ZONE_LABEL.panel, {})}
             title={t(ZONE_LABEL.panel, {})}
-            className={`flex min-h-7 items-center justify-center rounded border p-0.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
+            className={`flex min-h-7 items-center justify-center rounded-[var(--zoron-control-radius)] border p-0.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
               'panel',
               'border-dashed border-(--mantine-color-default-border)',
             )}`}
@@ -597,12 +597,12 @@ export function ConsoleArrange({
 
   return (
     <div ref={root} data-zoron-setting='consoleBar' className='relative flex flex-col gap-2'>
-      <div className='flex flex-col gap-1.5 rounded-xl border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-1.5'>
+      <div className='flex flex-col gap-1.5 rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-1.5'>
         {bar('bar')}
         <div className={`flex gap-1.5 ${stage ? 'min-h-64' : 'min-h-36'}`}>
           {side('left')}
           <div
-            className='flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border'
+            className='flex min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--zoron-control-radius)] border'
             style={{ background: palette?.background ?? valid.surface, borderColor: line }}
           >
             <div className='flex h-4 shrink-0 items-center gap-1 px-1.5' style={{ borderBottom: `1px solid ${line}` }}>
@@ -633,7 +633,7 @@ export function ConsoleArrange({
         data-arrange-zone='hidden'
         role='group'
         aria-label={t('consoleSection.hidden', {})}
-        className={`flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border px-2 py-1.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
+        className={`flex min-h-10 flex-wrap items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-2 py-1.5 transition-[opacity,background-color,border-color] duration-150 ${slotLook(
           'hidden',
           'border-dashed border-(--mantine-color-default-border)',
         )}`}
@@ -656,7 +656,7 @@ export function ConsoleArrange({
       {drag &&
         createPortal(
           <div
-            className='pointer-events-none fixed flex items-center gap-1 rounded-md border border-(--zoron-accent-ui) px-1.5 py-1 text-[11px] font-medium text-(--mantine-color-text) shadow-lg'
+            className='pointer-events-none fixed flex items-center gap-1 rounded-[var(--zoron-control-radius)] border border-(--zoron-accent-ui) px-1.5 py-1 text-[11px] font-medium text-(--mantine-color-text) shadow-lg'
             style={{
               left: drag.at.x - drag.dx,
               top: drag.at.y - drag.dy,

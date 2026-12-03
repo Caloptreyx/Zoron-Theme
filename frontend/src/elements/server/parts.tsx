@@ -26,7 +26,7 @@ export function StatusChip({ phase }: { phase: Phase }) {
 export function Section({ title, footer, children }: { title: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <Card className='zoron-ov-section'>
-      <h2 className='text-base font-semibold tracking-tight'>{title}</h2>
+      <h2 className='text-(length:--zoron-card-title) font-semibold tracking-tight'>{title}</h2>
       {children}
       {footer && <div className='zoron-ov-foot'>{footer}</div>}
     </Card>
@@ -38,7 +38,7 @@ function CopyRow({ label, value, redact = false }: { label: string; value: strin
   const displayValue = useRedactedAddress(value);
   return (
     <div className='zoron-ov-row'>
-      <span className='text-xs text-(--mantine-color-dimmed)'>{label}</span>
+      <span className='text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{label}</span>
       <CopyOnClick content={value} className='zoron-ov-copy'>
         <span className='truncate'>{redact ? displayValue : value}</span>
         <FontAwesomeIcon icon={faCopy} className='shrink-0 opacity-50' />
@@ -62,7 +62,7 @@ export function ConnectDetails() {
         <CopyRow label={t('overview.address', {})} value={address} redact />
       ) : (
         <div className='zoron-ov-row'>
-          <span className='text-xs text-(--mantine-color-dimmed)'>{t('overview.address', {})}</span>
+          <span className='text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{t('overview.address', {})}</span>
           <span className='text-sm text-(--mantine-color-dimmed)'>{t('overview.noAddress', {})}</span>
         </div>
       )}
@@ -155,7 +155,7 @@ function Stat({
     <>
       <span className='text-sm text-(--mantine-color-dimmed)'>{label}</span>
       <span className='zoron-stat-value whitespace-nowrap font-semibold tabular-nums tracking-tight'>{value}</span>
-      <span className='truncate text-xs text-(--mantine-color-dimmed)'>{detail}</span>
+      <span className='truncate text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{detail}</span>
     </>
   );
   if (ring !== undefined) {

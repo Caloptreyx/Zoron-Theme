@@ -17,8 +17,8 @@ import {
   TILES_KEY,
   type Tile,
   type TileStyle,
-  tileAccent,
   tileLook,
+  tilePaint,
   withTile,
 } from '../../lib/tiles.ts';
 import { folderColor } from '../shell/folders.ts';
@@ -67,8 +67,8 @@ export function useTileOf() {
 
 /** A folder's colour from its group's name, in the theme's tile colours (`tileColors`). */
 export function useFolderColor() {
-  const accent = tileAccent(useZoronTheme());
-  return (name: string) => folderColor(name, accent);
+  const paint = tilePaint(useZoronTheme());
+  return (name: string) => folderColor(name, paint);
 }
 
 /** A server's tile with the user's look applied. */

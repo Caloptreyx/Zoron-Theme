@@ -193,6 +193,14 @@ export function ColorsSection({ draft, valid, set }: SectionProps) {
           value={draft.lightText}
           onChange={(lightText) => set({ lightText })}
         />
+        <ColorField
+          field='lightAccent'
+          optional
+          fallback={valid.accent}
+          label={t('colors.lightAccent', {})}
+          value={draft.lightAccent}
+          onChange={(lightAccent) => set({ lightAccent })}
+        />
       </Group>
     </div>
   );

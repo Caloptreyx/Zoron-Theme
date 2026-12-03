@@ -1,7 +1,7 @@
 import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ColorInput } from '@mantine/core';
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { HEX, toHexColor } from '../../lib/color.ts';
 import { Button, Modal, ModalFooter, TextInput, Tooltip } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
@@ -230,6 +230,7 @@ export function TileButton({ server, size }: { server: TileServer; size: number 
         <button
           type='button'
           className='zoron-server-tile-button'
+          style={{ '--zoron-tile-size': `${size}px` } as CSSProperties}
           aria-label={t('tiles.customizeNamed', { name: tile.label })}
           onClick={() => setEditing(true)}
         >

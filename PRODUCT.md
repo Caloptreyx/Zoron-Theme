@@ -48,7 +48,7 @@ validated JSON document that every visitor gets. Nothing is baked in at build ti
 - Panel **1.2.2 or newer**; newer core APIs are detected at runtime.
 - Must stay a theme of the panel: Mantine components, the panel's pages and behaviour. Core pages (files, settings,
   account, admin) are restyled through CSS, not replaced; some fixes need a panel change instead.
-- The settings Zoron offers are product truth and must keep working: nine presets plus custom presets; colours
+- The settings Zoron offers are product truth and must keep working: twelve presets plus custom presets; colours
   (two accents, background, surface, text, status colours, light mode overrides); backdrops, patterns (none, grid,
   dots, noise) and background images; surface styles (glass, solid, outline); radius, borders, shadow, glow; sidebar
   (rail, floating, docked); button and current-link styles; fonts (Geist, Inter, Plus Jakarta Sans, Space Grotesk,
@@ -63,8 +63,10 @@ validated JSON document that every visitor gets. Nothing is baked in at build ti
 ## Brand Commitments
 
 - Name: **Zoron Theme** / **Zoron Studio**, by Caloptreyx. Logo files in `docs/` (logo, logo-dark, logo-light).
-- The default look is the **Carbon** preset: off-black, one muted accent, solid surfaces, no glow, Geist and Geist
-  Mono. Aurora (violet to cyan glass) and the other presets remain choices.
+- The default look is the **Steel** preset (since 1.0.11): near neutral graphite, one steel blue for actions only, flat
+  solid surfaces, no glow, Geist and Geist Mono, a neutral light mode with its own deeper blue. **Carbon**, the default
+  before, stays a preset, and themes saved before 1.0.11 keep it. Aurora (violet to cyan glass) and the other presets
+  remain choices.
 - Zoron's own pieces follow the design-taste-frontend / redesign-existing-projects skills: gradient only where a
   preset asks for it, sentence case labels, no looping animation on idle content, one card per group of figures,
   muted server tile colours.

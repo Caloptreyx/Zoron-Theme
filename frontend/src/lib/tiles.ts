@@ -1,14 +1,15 @@
 /**
  * Server tiles: the square that stands for a server in the rail, on the servers page, the overview and the console.
  * By default a glyph for the game its egg runs (`gameGlyph()`, while the theme's `tileGlyphs` is on), else its
- * initials, on a muted colour from its name; each user may give a server their own name, colour and icon, saved in
+ * initials, on a muted colour from its name (or tones of the accent, or a flat fill at one even lightness, by the
+ * theme's `tileColors`); each user may give a server their own name, colour and icon, saved in
  * core's user settings (account scope) under TILES_KEY as a map of server uuid to `TileStyle`.
  * Pure, so the tests can run it without the panel. The saved map comes back from the API as any JSON, so
  * `normalizeTiles()` checks every field before anything shows it.
  */
 
 import type { ZoronTheme } from './theme.ts';
-import { contrastRatio, HEX, hsl, mix, toHsl } from './color.ts';
+import { contrastRatio, HEX, hsl, mix, oklchToHex, toHsl, toOklch } from './color.ts';
 
 /** The user setting holding the map. */
 export const TILES_KEY = 'zoron::server_tiles';
@@ -370,21 +371,57 @@ export type Tile = {
 };
 
 /**
- * What the theme gives a default tile beyond its name: the game's glyph (`tileGlyphs`), the product's logo
- * (`tileLogos`, with the glyphs), and the accent whose tones colour it (`tileColors: 'accent'`; null hashes a hue).
+ * How default tiles and folders take their colour (`tileColors`): a hue hashed from the name; with `even` that hue
+ * flat at one OKLCH lightness; with `accent` tones of the accent.
  */
-export type TileLook = { glyph?: TileIcon | null; logo?: TileLogo | null; accent?: string | null };
+export type TilePaint = { accent?: string | null; even?: boolean };
+
+/**
+ * What the theme gives a default tile beyond its name: the game's glyph (`tileGlyphs`), the product's logo
+ * (`tileLogos`, with the glyphs), and its paint (`tileColors`).
+ */
+export type TileLook = TilePaint & { glyph?: TileIcon | null; logo?: TileLogo | null };
 
 type TileTheme = Pick<ZoronTheme, 'tileGlyphs' | 'tileLogos' | 'tileColors' | 'accent'>;
 
-/** The accent default tiles and folders take their tones from, or null while they hash a hue from the name. */
-export const tileAccent = (theme: Partial<Pick<ZoronTheme, 'tileColors'>> & Pick<ZoronTheme, 'accent'>) =>
-  theme.tileColors === 'accent' ? theme.accent : null;
+/** The theme's paint for default tiles and folders. */
+export const tilePaint = (theme: Partial<Pick<ZoronTheme, 'tileColors'>> & Pick<ZoronTheme, 'accent'>): TilePaint => ({
+  accent: theme.tileColors === 'accent' ? theme.accent : null,
+  even: theme.tileColors === 'even',
+});
 
 /** The theme's look for the tile of a server running `egg`. */
 export function tileLook(theme: TileTheme, egg: string | null | undefined): TileLook {
   const glyph = theme.tileGlyphs ? gameGlyph(egg) : null;
-  return { glyph, logo: glyph && theme.tileLogos ? gameLogo(egg) : null, accent: tileAccent(theme) };
+  return { glyph, logo: glyph && theme.tileLogos ? gameLogo(egg) : null, ...tilePaint(theme) };
+}
+
+/**
+ * `tileColors: 'even'`: OKLCH lightness and chroma of a tile (under a white glyph) and of a folder. One lightness
+ * for every hue, where HSL's one lightness makes a yellow tile far lighter than a blue one.
+ */
+export const EVEN_TILE = { l: 0.53, c: 0.1 } as const;
+export const EVEN_FOLDER = { l: 0.72, c: 0.09 } as const;
+
+/** The even fills by the hashed (folded) HSL hue they stand in for: 360 at most. */
+const evenTiles = new Map<number, string>();
+
+/**
+ * A default tile's even fill: the OKLCH hue of the hashed tile's colour (so a server keeps its colour family, and the
+ * violet fold holds) at EVEN_TILE, a step darker per hue until its white glyph reads 4.5:1.
+ */
+function evenTile(hue: number): string {
+  let fill = evenTiles.get(hue);
+  if (fill) return fill;
+  const { h } = toOklch(hsl(hue, 50, 48));
+  let l = EVEN_TILE.l;
+  fill = oklchToHex(l, EVEN_TILE.c, h);
+  while (contrastRatio('#ffffff', fill) < 4.5) {
+    l -= 0.01;
+    fill = oklchToHex(l, EVEN_TILE.c, h);
+  }
+  evenTiles.set(hue, fill);
+  return fill;
 }
 
 /** A logo's tile: near white in both schemes, as the marks are drawn for white, so their own colours read. */
@@ -404,10 +441,10 @@ function accentStops(accent: string, hash: number): [string, string] {
 
 /**
  * A server's tile. Without a colour of the user's, a muted two step gradient of one hue from the real name (never a
- * violet one), or of the accent's hue with `look.accent`, the same in the rail and on the page, kept under 55%
- * saturation so a column of them reads as identity, not a rainbow beside the one accent. Without an icon of the
- * user's, the look's glyph (the game's, or none) or the initials; the look's logo replaces the glyph, on a near
- * white tile, unless the user picked an icon or a colour.
+ * violet one), that hue flat at one even lightness with `look.even`, or of the accent's hue with `look.accent`, the
+ * same in the rail and on the page, kept muted so a column of them reads as identity, not a rainbow beside the one
+ * accent. Without an icon of the user's, the look's glyph (the game's, or none) or the initials; the look's logo
+ * replaces the glyph, on a near white tile, unless the user picked an icon or a colour.
  */
 export function serverTile(name: string, style?: TileStyle, look: TileLook = {}): Tile {
   const label = style?.name ?? name;
@@ -421,7 +458,9 @@ export function serverTile(name: string, style?: TileStyle, look: TileLook = {})
       ? LOGO_STOPS
       : look.accent
         ? accentStops(look.accent, hash)
-        : [hsl(hue, 50, 48), hsl(foldHue(hue + 18, TILE_DEEP_VIOLET), 54, 36)];
+        : look.even
+          ? [evenTile(hue), evenTile(hue)]
+          : [hsl(hue, 50, 48), hsl(foldHue(hue + 18, TILE_DEEP_VIOLET), 54, 36)];
   return {
     label,
     custom: style?.name !== undefined,

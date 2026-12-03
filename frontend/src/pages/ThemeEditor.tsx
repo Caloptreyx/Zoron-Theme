@@ -224,6 +224,10 @@ export default function ThemeEditor() {
   const [conflict, setConflict] = useState<ZoronTheme | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [section, setSection] = useState<SectionId>('presets');
+  // the section fades in (`.zoron-pop`) when Studio opens, not again on every switch: the first section's, until
+  // another is picked
+  const [opening, setOpening] = useState(true);
+  if (opening && section !== 'presets') setOpening(false);
   // the device picked by hand, kept in this browser (on a phone only while Studio is open); else the largest that fits
   const [devicePick, setDevicePick] = useState<Device | null>(() => readPref('device', DEVICES));
   const [phoneDevice, setPhoneDevice] = useState<Device | null>(null);
@@ -802,8 +806,7 @@ export default function ThemeEditor() {
             </Tooltip>
             <div
               aria-hidden
-              className='ml-1 grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold text-(--zoron-accent-ink) shadow-[0_6px_18px_-8px_var(--zoron-glow-color)] max-[1100px]:hidden'
-              style={{ background: 'var(--zoron-gradient)' }}
+              className='ml-1 grid size-8 shrink-0 place-items-center rounded-[var(--zoron-control-radius)] bg-(--zoron-current-bg) text-sm font-bold text-(--zoron-current-fg) max-[1100px]:hidden'
             >
               Z
             </div>
@@ -904,13 +907,13 @@ export default function ThemeEditor() {
                       setSection(id);
                       if (settingsHidden) showSettings();
                     }}
-                    className={`relative flex shrink-0 cursor-pointer items-center font-medium transition-colors duration-200 ${
+                    className={`relative flex shrink-0 cursor-pointer items-center font-medium transition-colors duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) ${
                       narrow
                         ? 'gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap pointer-coarse:min-h-11'
-                        : 'flex-col gap-1 rounded-xl px-0.5 py-2'
+                        : 'flex-col gap-1 rounded-[var(--zoron-radius)] px-0.5 py-2'
                     } ${
                       active
-                        ? 'bg-(--mantine-color-blue-light) text-(--mantine-color-blue-light-color)'
+                        ? 'bg-(--zoron-current-bg) text-(--zoron-current-fg)'
                         : 'text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
                     }`}
                   >
@@ -970,7 +973,11 @@ export default function ThemeEditor() {
                 </div>
               )}
             </div>
-            <div ref={asideRef} key={section} className='zoron-pop min-h-0 flex-1 overflow-y-auto px-5 py-5'>
+            <div
+              ref={asideRef}
+              key={section}
+              className={`min-h-0 flex-1 overflow-y-auto px-5 py-5 ${opening ? 'zoron-pop' : ''}`}
+            >
               <SectionComponent draft={draft} valid={valid} set={set} />
             </div>
           </aside>
@@ -1020,7 +1027,7 @@ export default function ThemeEditor() {
                 </span>
               </div>
               <div
-                className={`relative shrink-0 overflow-hidden rounded-2xl border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] ${sized && !resting ? 'transition-[width] duration-300' : ''}`}
+                className={`relative shrink-0 overflow-hidden rounded-[var(--zoron-frame-radius)] border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_var(--zoron-shadow-color)] ${sized && !resting ? 'transition-[width] duration-300' : ''}`}
                 style={{ width: frameWidth, height: logicalHeight * scale }}
               >
                 {load === 'pending' && (

@@ -252,7 +252,7 @@ export const MAX_LOGIN_SUBTITLE = 160;
 export const MAX_LOGIN_FOOTER = 200;
 
 /** The default server tile colours: a hue hashed from the name ('hash'), or tones of the accent ('accent'). */
-export const TILE_COLORS = ['hash', 'accent'] as const;
+export const TILE_COLORS = ['hash', 'accent', 'even'] as const;
 export type TileColors = (typeof TILE_COLORS)[number];
 /** The sign in page's display line: core's step title ('core'), or the panel's name set large ('name'). */
 export const LOGIN_HEADINGS = ['core', 'name'] as const;
@@ -347,6 +347,8 @@ export interface ZoronTheme extends ZoronOptions {
   lightBackground: string;
   lightSurface: string;
   lightText: string;
+  /** Light mode's accent (fills, links, rings); empty uses `accent`, read to fit the light page. */
+  lightAccent: string;
 
   backdrop: Backdrop;
   backdropIntensity: number;
@@ -463,9 +465,9 @@ export interface CustomPreset {
 }
 
 /**
- * What a preset sets: the whole look. Status colours, light mode overrides, density, scale, the code font, motion
- * and the content fields (greeting, servers page, background image) stay the draft's, since they are about the site,
- * not the style.
+ * What a preset sets: the whole look, light mode included. Density, scale, the code font, motion and the content
+ * fields (greeting, servers page, background image) stay the draft's, since they are about the site, not the style;
+ * so do the status colours, unless a preset sets its own (Walnut and Signal keep theirs apart from their accent).
  */
 export type PresetLook = Pick<
   ZoronTheme,
@@ -474,6 +476,10 @@ export type PresetLook = Pick<
   | 'background'
   | 'surface'
   | 'text'
+  | 'lightBackground'
+  | 'lightSurface'
+  | 'lightText'
+  | 'lightAccent'
   | 'backdrop'
   | 'backdropIntensity'
   | 'backdropAnimate'
@@ -495,12 +501,17 @@ export type PresetLook = Pick<
   | 'headingWeight'
   | 'gradientTitles'
   | 'pageTransition'
->;
+> &
+  Partial<Pick<ZoronTheme, 'success' | 'warning' | 'danger'>>;
+
+/** A look whose light mode is derived from its dark colours (every preset before Steel). */
+type DerivedLook = Omit<PresetLook, 'lightBackground' | 'lightSurface' | 'lightText' | 'lightAccent'>;
+const DERIVED_LIGHT = { lightBackground: '', lightSurface: '', lightText: '', lightAccent: '' };
 
 /**
- * The default look: a cool off-black base, one desaturated accent (accent2 only a lighter step of it, so the
- * "gradient" stays a single hue), solid surfaces, a faint spotlight and grain, no glow, Geist. Aurora's violet to
- * cyan glass is a preset to choose rather than the default.
+ * The default look before 1.0.11 and a preset since: a cool off-black base, one desaturated accent (accent2 only a
+ * lighter step of it, so the "gradient" stays a single hue), solid surfaces, a faint spotlight and grain, no glow,
+ * Geist. Themes saved before 1.0.11 fall back to it for any look field they lack (normalizeTheme()).
  */
 const CARBON: PresetLook = {
   accent: '#7c9fe0',
@@ -508,6 +519,7 @@ const CARBON: PresetLook = {
   background: '#0c0d10',
   surface: '#15171b',
   text: '#e6e8ec',
+  ...DERIVED_LIGHT,
   backdrop: 'spotlight',
   backdropIntensity: 22,
   backdropAnimate: false,
@@ -531,7 +543,45 @@ const CARBON: PresetLook = {
   pageTransition: 'fade',
 };
 
-const AURORA: PresetLook = {
+/**
+ * The default look since 1.0.11: near neutral graphite one tone apart, a steel blue (OKLCH h250) that only marks what
+ * acts (the primary fill, focus, links, the current bar), flat solid surfaces, no backdrop or grain, Geist; a neutral
+ * light mode with its own deeper blue that reads as a fill and as link text.
+ */
+const STEEL: PresetLook = {
+  accent: '#61a3e6',
+  accent2: '#8bbcef',
+  background: '#0d0e10',
+  surface: '#161718',
+  text: '#e6e8ea',
+  lightBackground: '#f3f4f6',
+  lightSurface: '#ffffff',
+  lightText: '#17181a',
+  lightAccent: '#116bb5',
+  backdrop: 'solid',
+  backdropIntensity: 0,
+  backdropAnimate: false,
+  pattern: 'none',
+  patternOpacity: 0,
+  surfaceStyle: 'solid',
+  surfaceOpacity: 100,
+  blur: 0,
+  borderStrength: 55,
+  shadow: 'soft',
+  radius: 12,
+  controlRadius: 8,
+  sidebar: 'rail',
+  buttonStyle: 'solid',
+  navStyle: 'bar',
+  glow: 0,
+  font: 'geist',
+  headingFont: 'geist',
+  headingWeight: 600,
+  gradientTitles: false,
+  pageTransition: 'fade',
+};
+
+const AURORA: DerivedLook = {
   accent: '#7c5cff',
   accent2: '#22d3ee',
   background: '#09090f',
@@ -561,13 +611,10 @@ const AURORA: PresetLook = {
 };
 
 export const DEFAULT_THEME: ZoronTheme = {
-  ...CARBON,
+  ...STEEL,
   success: '',
   warning: '',
   danger: '',
-  lightBackground: '',
-  lightSurface: '',
-  lightText: '',
   backgroundImage: '',
   backgroundDim: 70,
   density: 'comfortable',
@@ -609,7 +656,7 @@ export const DEFAULT_THEME: ZoronTheme = {
   emailLogo: '',
   emailFooter: '',
   customPresets: [],
-  railFollowsNav: false,
+  railFollowsNav: true,
   railPanelDefault: 'open',
   railPanelWidth: 'default',
   railLabels: false,
@@ -640,15 +687,29 @@ export const DEFAULT_THEME: ZoronTheme = {
   loginLinksPlace: 'logo',
   loginButtons: 'theme',
   tileLogos: false,
-  tileColors: 'hash',
-  loginHeading: 'core',
-  linkStyle: 'hover',
+  tileColors: 'even',
+  loginHeading: 'name',
+  linkStyle: 'underline',
   touchSize: 'standard',
   railMotionToggle: false,
   consoleFigureStyle: 'inline',
 };
 
+/**
+ * The defaults every look field and 1.0.11 option had before Steel. A stored theme was saved by Studio (it has an
+ * `accent`), so a field it lacks predates that save: it falls back to what the site showed then, never to Steel.
+ */
+const LEGACY_THEME: ZoronTheme = {
+  ...DEFAULT_THEME,
+  ...CARBON,
+  railFollowsNav: false,
+  tileColors: 'hash',
+  loginHeading: 'core',
+  linkStyle: 'hover',
+};
+
 export type PresetId =
+  | 'steel'
   | 'carbon'
   | 'aurora'
   | 'nebula'
@@ -657,7 +718,9 @@ export type PresetId =
   | 'ember'
   | 'graphite'
   | 'mono'
-  | 'sandstone';
+  | 'sandstone'
+  | 'walnut'
+  | 'signal';
 
 export interface Preset {
   id: PresetId;
@@ -665,7 +728,8 @@ export interface Preset {
   look: PresetLook;
 }
 
-export const PRESETS: Preset[] = [
+const BUILT_IN: { id: PresetId; style: Preset['style']; look: DerivedLook | PresetLook }[] = [
+  { id: 'steel', style: 'minimal', look: STEEL },
   { id: 'carbon', style: 'minimal', look: CARBON },
   { id: 'aurora', style: 'glass', look: AURORA },
   {
@@ -801,7 +865,7 @@ export const PRESETS: Preset[] = [
     style: 'minimal',
     look: {
       accent: '#3b82f6',
-      accent2: '#6366f1',
+      accent2: '#0078f0',
       background: '#0b0b0d',
       surface: '#141417',
       text: '#ededf0',
@@ -892,7 +956,93 @@ export const PRESETS: Preset[] = [
       pageTransition: 'rise',
     },
   },
+  {
+    id: 'walnut',
+    style: 'minimal',
+    look: {
+      accent: '#c9ab8c',
+      accent2: '#d9c4a8',
+      background: '#13100d',
+      surface: '#1d1915',
+      text: '#e8e4dd',
+      lightBackground: '#f6f2ea',
+      lightSurface: '#fdfcf8',
+      lightText: '#1f1915',
+      lightAccent: '#81593a',
+      success: '#5bbd74',
+      warning: '#efbd24',
+      danger: '#e5564a',
+      backdrop: 'solid',
+      backdropIntensity: 0,
+      backdropAnimate: false,
+      pattern: 'noise',
+      patternOpacity: 20,
+      surfaceStyle: 'solid',
+      surfaceOpacity: 100,
+      blur: 0,
+      borderStrength: 45,
+      shadow: 'soft',
+      radius: 14,
+      controlRadius: 10,
+      sidebar: 'rail',
+      buttonStyle: 'solid',
+      navStyle: 'subtle',
+      glow: 0,
+      font: 'jakarta',
+      headingFont: 'jakarta',
+      headingWeight: 600,
+      gradientTitles: false,
+      pageTransition: 'fade',
+    },
+  },
+  {
+    id: 'signal',
+    style: 'minimal',
+    look: {
+      accent: '#dafa9c',
+      accent2: '#bce177',
+      background: '#0f0f0f',
+      surface: '#1a1a1a',
+      text: '#f2f2ef',
+      lightBackground: '#f4f4f2',
+      lightSurface: '#ffffff',
+      lightText: '#111111',
+      lightAccent: '#4e700d',
+      // running moves to jade, away from the lime that marks what acts
+      success: '#37ccac',
+      warning: '#faab3f',
+      danger: '#f4514f',
+      backdrop: 'solid',
+      backdropIntensity: 0,
+      backdropAnimate: false,
+      pattern: 'none',
+      patternOpacity: 0,
+      surfaceStyle: 'solid',
+      surfaceOpacity: 100,
+      blur: 0,
+      borderStrength: 60,
+      shadow: 'soft',
+      radius: 8,
+      controlRadius: 6,
+      sidebar: 'rail',
+      buttonStyle: 'solid',
+      navStyle: 'bar',
+      glow: 0,
+      font: 'geist',
+      headingFont: 'space',
+      headingWeight: 600,
+      gradientTitles: false,
+      pageTransition: 'fade',
+    },
+  },
 ];
+
+/** The built in looks; those without a light mode of their own derive it. */
+export const PRESETS: Preset[] = BUILT_IN.map(({ id, style, look }) => ({
+  id,
+  style,
+  look: { ...DERIVED_LIGHT, ...look },
+}));
 
 // anything that could close the url("...") or the rule it sits in is refused outright; `//host` is protocol
 // relative (another origin), not root relative, so a leading `/` must not be followed by another
@@ -1225,8 +1375,10 @@ function customPresets(v: unknown, fallback: CustomPreset[]): CustomPreset[] {
   return out;
 }
 
-export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): ZoronTheme {
+export function normalizeTheme(raw: unknown, fallback: ZoronTheme = DEFAULT_THEME): ZoronTheme {
   const r = record(raw) ?? {};
+  // a stored theme Studio saved (every one has an accent) keeps the look it had for any field it lacks
+  const d = fallback === DEFAULT_THEME && r.accent !== undefined ? LEGACY_THEME : fallback;
   const image = r.backgroundImage;
   const overviewExtensions = flag(r.overviewExtensions, d.overviewExtensions);
   const metrics = consoleMetrics(r.consoleMetrics, d.consoleMetrics);
@@ -1244,6 +1396,7 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
     lightBackground: optionalColor(r.lightBackground, d.lightBackground),
     lightSurface: optionalColor(r.lightSurface, d.lightSurface),
     lightText: optionalColor(r.lightText, d.lightText),
+    lightAccent: optionalColor(r.lightAccent, d.lightAccent),
 
     backdrop: choice(r.backdrop, BACKDROPS, d.backdrop),
     backdropIntensity: int(r.backdropIntensity, 0, 100, d.backdropIntensity),
@@ -1379,12 +1532,22 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
   };
 }
 
+/** The status colours built in presets bring (Walnut, Signal): they leave with the preset that brought them. */
+const PRESET_STATUS = new Set(PRESETS.flatMap(({ look }) => [look.success, look.warning, look.danger]));
+
 /**
  * A preset's look laid over `base`, which keeps the fields a preset leaves alone. `sidebar` stays in PresetLook (stored
- * custom presets carry it) but is never applied: the layout is about the site, so a preset keeps the base's.
+ * custom presets carry it) but is never applied: the layout is about the site, so a preset keeps the base's. A status
+ * colour another preset brought is cleared by one that sets none; the site's own stays.
  */
 export function applyPreset(base: ZoronTheme, look: PresetLook): ZoronTheme {
-  return normalizeTheme({ ...base, ...look, sidebar: base.sidebar }, base);
+  const status = Object.fromEntries(
+    (['success', 'warning', 'danger'] as const).map((key) => [
+      key,
+      look[key] ?? (PRESET_STATUS.has(base[key]) ? '' : base[key]),
+    ]),
+  );
+  return normalizeTheme({ ...base, ...look, ...status, sidebar: base.sidebar }, base);
 }
 
 /** Field by field equality; comparing JSON would depend on key order, which differs between sources. */
@@ -1481,7 +1644,7 @@ const accentFills = (t: ZoronTheme) =>
   t.buttonStyle === 'gradient' || t.navStyle === 'pill' ? [t.accent, t.accent2] : [t.accent];
 
 /** The near black labels take where white would not read. */
-const DARK_INK = '#0b0b10';
+const DARK_INK = '#0c0c0c';
 
 /** White or near black, whichever reads better on the worst of the accent fills; white wins ties. */
 export function accentInk(t: ZoronTheme): string {
@@ -2033,7 +2196,8 @@ function surfaceVars(t: ZoronTheme, s: { surface: string; text: string; backgrou
     ],
     ['--zoron-hairline', alpha(s.text, t.surfaceStyle === 'outline' ? border * 1.5 : border)],
     ['--zoron-sheen', alpha('#ffffff', dark ? 0.035 + glow * 0.03 : 0.6)],
-    ['--zoron-shadow-color', dark ? 'rgba(0, 0, 0, 0.55)' : alpha(mix(t.accent, '#1a1a2e', 0.15), 0.14)],
+    // shadows are cast by the ink: black in the dark, the light text's own tone in the light
+    ['--zoron-shadow-color', dark ? 'rgba(0, 0, 0, 0.55)' : alpha(s.text, 0.12)],
     ['--zoron-glow-color', alpha(t.accent, (dark ? 0.5 : 0.35) * glow)],
     ['--zoron-glow-color-2', alpha(t.accent2, (dark ? 0.4 : 0.28) * glow)],
     ['--zoron-field-1', alpha(t.accent, Math.min(1, 0.8 * intensity))],
@@ -2060,6 +2224,10 @@ export function buildCss(t: ZoronTheme): string {
     ['--zoron-accent-ink', ink],
     ['--zoron-radius', `${t.radius}px`],
     ['--zoron-control-radius', `${t.controlRadius}px`],
+    // the frames around whole areas (the canvas, the sign-in card, sheets) and every tile's corner, as a share of its
+    // size, both from the card radius so one setting rounds them all
+    ['--zoron-frame-radius', `${t.radius + 4}px`],
+    ['--zoron-tile-ratio', String(Math.round(Math.min(0.5, t.radius / 44) * 1000) / 1000)],
     ['--zoron-blur', `${t.blur}px`],
     ['--mantine-radius-xs', `${Math.round(t.controlRadius * 0.6)}px`],
     ['--mantine-radius-sm', `${t.controlRadius}px`],
@@ -2116,8 +2284,13 @@ export function buildCss(t: ZoronTheme): string {
   ];
 
   const gray = [0.03, 0.06, 0.09, 0.13, 0.19, 0.33, 0.5, 0.7, 0.8, 0.88].map((w) => mix(light.text, light.surface, w));
-  const lightInk = lightOn(t.accent);
-  const lightAccentUi = lightOn(t.accent, 3);
+  // light mode's own accent, when the theme has one: the fills, tints, links and rings of the light block take it
+  const la = t.lightAccent || t.accent;
+  const la2 = t.lightAccent ? lightOn(t.accent2, 3) : t.accent2;
+  const lightBlue = t.lightAccent ? shades(la) : blue;
+  const lightAccentInk = t.lightAccent ? accentInk({ ...t, accent: la, accent2: la2 }) : ink;
+  const lightInk = lightOn(la);
+  const lightAccentUi = lightOn(la, 3);
   // muted text also lands on the faint ink tints Zoron paints (chips, the server block's row): the lightest step from
   // Mantine's own weight that reads at 4.5:1 there too
   const dimPapers = [
@@ -2146,21 +2319,29 @@ export function buildCss(t: ZoronTheme): string {
     ['--mantine-color-default-color', light.text],
     ['--mantine-color-default-border', gray[3]],
     ['--mantine-color-anchor', lightInk],
-    ['--mantine-color-blue-filled', blue[6]],
-    ['--mantine-color-blue-filled-hover', blue[7]],
-    ['--mantine-color-blue-light', alpha(t.accent, 0.1)],
-    ['--mantine-color-blue-light-hover', alpha(t.accent, 0.15)],
+    ['--mantine-color-blue-filled', lightBlue[6]],
+    ['--mantine-color-blue-filled-hover', lightBlue[7]],
+    ['--mantine-color-blue-light', alpha(la, 0.1)],
+    ['--mantine-color-blue-light-hover', alpha(la, 0.15)],
     ['--mantine-color-blue-light-color', lightInk],
     ['--mantine-color-blue-outline', lightInk],
-    ['--mantine-color-blue-outline-hover', alpha(t.accent, 0.05)],
+    ['--mantine-color-blue-outline-hover', alpha(la, 0.05)],
     ['--mantine-color-blue-text', lightInk],
-    ['--mantine-primary-color-contrast', ink],
+    ['--mantine-primary-color-contrast', lightAccentInk],
     ['--zoron-accent-ui', lightAccentUi],
     ['--zoron-control-edge', lightOn(gray[3], 3)],
     ['--chart-series-1', lightAccentUi],
     ['--chart-series-2', lightOn(t.accent2, 3)],
     ['--chart-tick-color', 'var(--mantine-color-dimmed)'],
   ];
+  if (t.lightAccent)
+    lightScheme.push(
+      ...scale('blue', lightBlue),
+      ['--zoron-accent', la],
+      ['--zoron-accent-2', la2],
+      ['--zoron-gradient', `linear-gradient(135deg,${la} 0%,${la2} 100%)`],
+      ['--zoron-accent-ink', lightAccentInk],
+    );
 
   // the console's card behind the transparent xterm (app.css, `data-zoron-terminal='custom'`); the flush frame drops
   // the card, which leaves 'theme' on the canvas (its palette is made for the page) and a named scheme on its own
@@ -2283,12 +2464,12 @@ export function buildCss(t: ZoronTheme): string {
 
   // a pale or deep accent whose fill does not stand off the card and the page at 3:1 gives the filled primary an edge
   // in the scheme's indicator shade; soft and outline buttons draw their own edge
-  const buttonFills = t.buttonStyle === 'gradient' ? [t.accent, t.accent2] : [t.accent];
-  for (const [scheme, papers] of [
-    ['dark', [t.surface, t.background]],
-    ['light', [light.surface, light.background]],
+  const gradient = t.buttonStyle === 'gradient';
+  for (const [scheme, fills, papers] of [
+    ['dark', gradient ? [t.accent, t.accent2] : [t.accent], [t.surface, t.background]],
+    ['light', gradient ? [la, la2] : [la], [light.surface, light.background]],
   ] as const) {
-    if (buttonFills.every((f) => papers.every((p) => contrastRatio(f, p) >= 3))) continue;
+    if (fills.every((f) => papers.every((p) => contrastRatio(f, p) >= 3))) continue;
     css.push(
       `html:root[data-mantine-color-scheme="${scheme}"]:is([data-zoron-buttons="solid"],[data-zoron-buttons="gradient"]) .mantine-Button-root[data-variant="filled"]${fill('--button-bg')}:not(:disabled,[data-disabled]){border-color:var(--zoron-accent-ui);}`,
     );

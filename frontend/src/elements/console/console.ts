@@ -288,16 +288,25 @@ export function barNarrowAt(
 }
 
 /**
- * Dimmed and placeholder text on a named terminal scheme's background, for the workspace (Console.tsx): the scheme's
- * text mixed into its background (60% and 45% text), pulled back toward the text where that falls under 4.5:1, so the
- * figures' labels and the prompt's placeholder read on every scheme (a scheme whose own text fails gets its text).
- * Null with the panel's own colours, where the page's tokens apply.
+ * How much of a scheme's text the bars, the inspector and the chips mix into its background (`--zoron-con-step`,
+ * console.css: the text at 4% over the background).
+ */
+export const SCHEME_STEP = 0.04;
+
+/**
+ * Dimmed and placeholder text, and text fields' edge, on a named terminal scheme, for the workspace (Console.tsx): the
+ * scheme's text mixed into its background (60% and 45% text for the text, 30% for the edge), pulled back toward the
+ * text where that falls under 4.5:1 (3:1 for the edge) on the background or on the bars' step off it, so the figures'
+ * labels, the prompt's placeholder and the inspector's fields read on every scheme (a scheme whose own text fails
+ * gets its text). Null with the panel's own colours, where the page's tokens apply.
  */
 export function schemeInk(palette: { foreground: string; background: string } | null) {
   if (!palette) return null;
   const { foreground, background } = palette;
+  const papers = [background, mix(foreground, background, SCHEME_STEP)];
   return {
-    dimmed: readable(mix(foreground, background, 0.6), foreground, background),
-    placeholder: readable(mix(foreground, background, 0.45), foreground, background),
+    dimmed: readable(mix(foreground, background, 0.6), foreground, papers),
+    placeholder: readable(mix(foreground, background, 0.45), foreground, papers),
+    edge: readable(mix(foreground, background, 0.3), foreground, papers, 3),
   };
 }

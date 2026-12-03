@@ -136,7 +136,7 @@ export function SliderField({
     <div className='flex flex-col gap-1.5' data-zoron-setting={field}>
       <div className='flex items-center justify-between text-sm'>
         <span>{label}</span>
-        <span className='rounded-md bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
+        <span className='rounded-[var(--zoron-control-radius)] bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
           {format ? format(value) : `${value}${unit}`}
         </span>
       </div>
@@ -286,13 +286,13 @@ export function ChoiceTiles<T extends string>({
               tabIndex={selected || (picked === -1 && index === 0) ? 0 : -1}
               onClick={() => onChange(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={`zoron-tile group relative flex cursor-pointer flex-col gap-1 rounded-xl border p-1 text-left transition-[border-color,background-color,box-shadow] duration-200 ${
+              className={`zoron-tile group relative flex cursor-pointer flex-col gap-1 rounded-[var(--zoron-radius)] border p-1 text-left transition-[border-color,background-color,box-shadow] duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) ${
                 selected
                   ? 'border-(--zoron-accent-ui) bg-(--mantine-color-default-hover) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
                   : 'border-(--mantine-color-default-border) bg-(--mantine-color-default) hover:border-(--mantine-color-placeholder)'
               }`}
             >
-              <div className='h-12 w-full overflow-hidden rounded-lg' aria-hidden>
+              <div className='h-12 w-full overflow-hidden rounded-[calc(var(--zoron-radius)-4px)]' aria-hidden>
                 {option.preview}
               </div>
               <span className='flex items-center justify-between gap-1 px-1 pb-0.5 text-xs font-medium'>

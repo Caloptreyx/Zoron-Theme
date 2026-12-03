@@ -280,7 +280,7 @@ function CountedField({
         <label htmlFor={id}>{label}</label>
         <span
           id={`${id}-count`}
-          className='rounded-md bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'
+          className='rounded-[var(--zoron-control-radius)] bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'
         >
           {t('signin.count', { count: [...value].length, max })}
         </span>

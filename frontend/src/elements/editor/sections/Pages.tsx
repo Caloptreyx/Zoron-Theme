@@ -28,6 +28,7 @@ const SAMPLE_SERVERS = [
 const TILE_COLORS_LABEL = {
   hash: 'layout.tileColorsHash',
   accent: 'layout.tileColorsAccent',
+  even: 'layout.tileColorsEven',
 } as const satisfies Record<TileColors, string>;
 
 const HOME_LAYOUT_LABEL = {

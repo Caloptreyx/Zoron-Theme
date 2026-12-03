@@ -91,7 +91,7 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
       <div className='flex flex-col gap-2'>
         <div className='flex items-center justify-between gap-2 text-sm'>
           <span>{t('consoleSection.siteCommands', {})}</span>
-          <span className='rounded-md bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
+          <span className='rounded-[var(--zoron-control-radius)] bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
             {t('consoleSection.siteCommandsCount', { count: commands.length, max: MAX_SITE_COMMANDS })}
           </span>
         </div>
@@ -101,7 +101,7 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
             {commands.map((item, i) => (
               <li
                 key={item}
-                className='flex items-center gap-0.5 rounded-lg border border-(--mantine-color-default-border) bg-(--mantine-color-default) py-0.5 pr-0.5 pl-2.5'
+                className='flex items-center gap-0.5 rounded-[var(--zoron-control-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default) py-0.5 pr-0.5 pl-2.5'
               >
                 <span className='min-w-0 flex-1 truncate font-mono text-xs' title={item}>
                   {item}
@@ -219,7 +219,7 @@ export function ServerSection({ draft, valid, set }: SectionProps) {
   const canArrange = valid.consolePage || valid.serverOverview;
   // a canvas drawn on the stage in Arrange mode leaves this note in its place, so it is never edited in two places
   const onStage = (
-    <p className='rounded-lg border border-dashed border-(--mantine-color-default-border) px-3 py-2.5 text-xs text-(--mantine-color-dimmed)'>
+    <p className='rounded-[var(--zoron-radius)] border border-dashed border-(--mantine-color-default-border) px-3 py-2.5 text-xs text-(--mantine-color-dimmed)'>
       {t('preview.arrangingOnStage', {})}
     </p>
   );
@@ -415,7 +415,7 @@ export function ServerSection({ draft, valid, set }: SectionProps) {
       </Group>
 
       <details className='zoron-customize group/customize flex flex-col'>
-        <summary className='flex cursor-pointer list-none items-start gap-2 rounded-lg py-1 select-none [&::-webkit-details-marker]:hidden'>
+        <summary className='flex cursor-pointer list-none items-start gap-2 rounded-[var(--zoron-control-radius)] py-1 select-none [&::-webkit-details-marker]:hidden'>
           <FontAwesomeIcon
             icon={faChevronRight}
             className='mt-1 text-[0.625rem] text-(--mantine-color-dimmed) transition-transform duration-150 group-open/customize:rotate-90'
@@ -537,7 +537,7 @@ export function ServerSection({ draft, valid, set }: SectionProps) {
                 <div className='flex flex-col gap-1.5'>
                   <div className='flex items-center justify-between gap-2 text-sm'>
                     <span>{t('overviewSection.notes', {})}</span>
-                    <span className='rounded-md bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
+                    <span className='rounded-[var(--zoron-control-radius)] bg-(--mantine-color-default) px-1.5 py-0.5 font-mono text-xs tabular-nums text-(--mantine-color-dimmed)'>
                       {t('overviewSection.notesCount', { count: notesLength, max: MAX_OVERVIEW_NOTES })}
                     </span>
                   </div>

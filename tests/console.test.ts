@@ -13,13 +13,14 @@ import {
   parseCommands,
   placeBarItem,
   placed,
+  SCHEME_STEP,
   schemeInk,
   shownBarItems,
   toggleBar,
   withCommand,
   withServerCommands,
 } from '../frontend/src/elements/console/console.ts';
-import { contrastRatio } from '../frontend/src/lib/color.ts';
+import { contrastRatio, mix } from '../frontend/src/lib/color.ts';
 import { type ConsoleBarItem, DEFAULT_THEME, TERMINAL_SCHEMES, terminalPalette } from '../frontend/src/lib/theme.ts';
 
 describe('console page', () => {
@@ -214,17 +215,25 @@ describe('console page', () => {
 });
 
 describe('scheme ink', () => {
-  test("dimmed and placeholder text read at 4.5:1 on every scheme whose own text does, the panel's left alone", () => {
+  test("dimmed and placeholder text at 4.5:1, field edges at 3:1, on the scheme and its bars; the panel's alone", () => {
     assert.equal(schemeInk(terminalPalette({ ...DEFAULT_THEME, terminalScheme: 'panel' }, true)), null);
     for (const scheme of TERMINAL_SCHEMES) {
       for (const dark of [true, false]) {
         const palette = terminalPalette({ ...DEFAULT_THEME, terminalScheme: scheme }, dark);
         const ink = schemeInk(palette);
         if (!palette || !ink) continue;
-        const floor = Math.min(4.5, contrastRatio(palette.foreground, palette.background));
-        for (const color of [ink.dimmed, ink.placeholder]) {
-          assert.ok(contrastRatio(color, palette.background) >= floor, `${scheme} ${dark ? 'dark' : 'light'}: ${color}`);
+        const { foreground, background } = palette;
+        const bar = mix(foreground, background, SCHEME_STEP);
+        const own = Math.min(contrastRatio(foreground, background), contrastRatio(foreground, bar));
+        const name = `${scheme} ${dark ? 'dark' : 'light'}`;
+        for (const paper of [background, bar]) {
+          for (const color of [ink.dimmed, ink.placeholder]) {
+            assert.ok(contrastRatio(color, paper) >= Math.min(4.5, own), `${name}: ${color} on ${paper}`);
+          }
+          assert.ok(contrastRatio(ink.edge, paper) >= Math.min(3, own), `${name}: edge ${ink.edge} on ${paper}`);
         }
+        // the edge stays a line, not the text, wherever the text has room above 3:1
+        if (own >= 4.5) assert.notEqual(ink.edge, foreground, `${name}: edge`);
       }
     }
   });

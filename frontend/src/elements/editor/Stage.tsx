@@ -113,7 +113,7 @@ export function ShownOn({ page }: { page: PreviewPage }) {
       type='button'
       aria-label={t('preview.showPage', { page: name })}
       onClick={() => stage.show(page)}
-      className='-my-0.5 shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap text-(--mantine-color-dimmed) transition-colors duration-150 hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text) focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui)'
+      className='-my-0.5 shrink-0 cursor-pointer rounded-[var(--zoron-control-radius)] px-1.5 py-0.5 text-xs whitespace-nowrap text-(--mantine-color-dimmed) transition-colors duration-150 hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text) focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui)'
     >
       {t('preview.shownOn', { page: name })}
       <span aria-hidden> · </span>
@@ -148,7 +148,7 @@ export function ArrangeStage({
   return (
     <section
       aria-labelledby='zoron-arrange-title'
-      className='zoron-arrange flex w-full max-w-[72rem] flex-col gap-4 rounded-2xl border border-(--mantine-color-default-border) bg-(--zoron-card-solid) p-4'
+      className='zoron-arrange flex w-full max-w-[72rem] flex-col gap-4 rounded-[var(--zoron-frame-radius)] border border-(--mantine-color-default-border) bg-(--zoron-card-solid) p-4'
     >
       <header className='flex flex-wrap items-start justify-between gap-3'>
         <div className='min-w-0'>

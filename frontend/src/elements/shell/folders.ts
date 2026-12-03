@@ -1,5 +1,5 @@
-import { hsl, toHsl } from '../../lib/color.ts';
-import { foldHue, nameHash } from '../../lib/tiles.ts';
+import { hsl, oklchToHex, toHsl, toOklch } from '../../lib/color.ts';
+import { EVEN_FOLDER, foldHue, nameHash, type TilePaint } from '../../lib/tiles.ts';
 
 /**
  * The rail's server folders: core's server groups (made on the dashboard's grouped tab), shown the way Discord shows
@@ -149,15 +149,19 @@ const FOLDER_VIOLET = [226, 304] as const;
 
 /**
  * A folder's colour, from its group's name like a server tile's, as muted as the tiles: a hue hashed from it, folded
- * out of the violet band (`foldHue`), or with `accent` (`tileColors: 'accent'`, `tileAccent()`) the accent's hue, its
- * saturation and lightness from the name.
+ * out of the violet band (`foldHue`); with `paint.even` (`tileColors: 'even'`, `tilePaint()`) that colour's OKLCH hue
+ * at EVEN_FOLDER's lightness and chroma; with `paint.accent` the accent's hue, its saturation and lightness from the
+ * name.
  */
-export function folderColor(name: string, accent: string | null = null) {
+export function folderColor(name: string, paint: TilePaint = {}) {
   const hash = nameHash(name);
-  if (!accent) return hsl(foldHue(hash % 360, FOLDER_VIOLET), 45, 62);
-  const [hue, saturation] = toHsl(accent);
-  const tone = Math.floor(hash / 360);
-  return hsl(hue, Math.min(saturation, 26 + (tone % 3) * 8), 54 + (Math.floor(tone / 3) % 4) * 4);
+  if (paint.accent) {
+    const [hue, saturation] = toHsl(paint.accent);
+    const tone = Math.floor(hash / 360);
+    return hsl(hue, Math.min(saturation, 26 + (tone % 3) * 8), 54 + (Math.floor(tone / 3) % 4) * 4);
+  }
+  const color = hsl(foldHue(hash % 360, FOLDER_VIOLET), 45, 62);
+  return paint.even ? oklchToHex(EVEN_FOLDER.l, EVEN_FOLDER.c, toOklch(color).h) : color;
 }
 
 /** The open folders saved in storage; anything malformed reads as none open. */

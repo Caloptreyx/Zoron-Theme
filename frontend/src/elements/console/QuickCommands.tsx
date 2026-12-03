@@ -350,9 +350,11 @@ export function CommandsEditor({ sender }: { sender?: CommandSender }) {
           ))}
         </ul>
       )}
-      {reason && site.length + own.length > 0 && <p className='text-xs text-(--mantine-color-dimmed)'>{reason}</p>}
+      {reason && site.length + own.length > 0 && (
+        <p className='text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{reason}</p>
+      )}
       {commands.length >= MAX_COMMANDS ? (
-        <p className='text-xs text-(--mantine-color-dimmed)'>
+        <p className='text-(length:--zoron-label) text-(--mantine-color-dimmed)'>
           {t('console.commandsFull', { count: `${MAX_COMMANDS}` })}
         </p>
       ) : (
@@ -442,7 +444,9 @@ export function OverviewCommands() {
           </Popover.Dropdown>
         </Popover>
       </div>
-      {reason && site.length + own.length > 0 && <p className='text-xs text-(--mantine-color-dimmed)'>{reason}</p>}
+      {reason && site.length + own.length > 0 && (
+        <p className='text-(length:--zoron-label) text-(--mantine-color-dimmed)'>{reason}</p>
+      )}
       {sender.dialog}
     </div>
   );

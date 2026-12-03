@@ -15,15 +15,16 @@ html[data-zoron] #root > div > .spinner:not([data-testid]) {
 /* The frames the browser paints before Zoron's script runs (a refresh fetches core's bundle first): the saved
    theme's background, backdrop, texture and spinner, from the variables and rules /zoron/boot.css (app.css imports it,
    backend/src/boot.rs) sets for that state, in the scheme core will show (panel 1.2.11's theme-boot.js sets it in the
-   head; before, none is set and core starts dark). The fallbacks are the default look's, for a load whose stylesheet
-   failed. The unscoped rules here: from panel 1.2.9 index.html disables this stylesheet for a disabled Zoron; before,
-   core disables it as its script starts, so a disabled Zoron only tints that first frame. */
+   head; before, none is set and core starts dark). The fallbacks are the default look's (Steel: no backdrop or
+   texture), for a load whose stylesheet failed. The unscoped rules here: from panel 1.2.9 index.html disables this
+   stylesheet for a disabled Zoron; before, core disables it as its script starts, so a disabled Zoron only tints
+   that first frame. */
 html:not([data-zoron]) {
-  background-color: var(--zoron-boot-bg, #0c0d10);
+  background-color: var(--zoron-boot-bg, #0d0e10);
 }
 
 html[data-mantine-color-scheme='light']:not([data-zoron]) {
-  background-color: var(--zoron-boot-bg, #eef0f6);
+  background-color: var(--zoron-boot-bg, #f3f4f6);
 }
 
 html:not([data-zoron]) body {
@@ -31,11 +32,11 @@ html:not([data-zoron]) body {
 }
 
 html:not([data-zoron]) #root > div > .spinner:not([data-testid]) {
-  --loader-color: var(--zoron-boot-accent, #7c9fe0);
+  --loader-color: var(--zoron-boot-accent, #61a3e6);
 }
 
 html[data-mantine-color-scheme='light']:not([data-zoron]) #root > div > .spinner:not([data-testid]) {
-  --loader-color: var(--zoron-boot-accent, #5a73a2);
+  --loader-color: var(--zoron-boot-accent, #116bb5);
 }
 
 html[data-zoron] {
@@ -45,6 +46,14 @@ html[data-zoron] {
   --zoron-m-in: 150ms;
   --zoron-m-out: 120ms;
   --zoron-m-press: 90ms;
+  /* a short fade (the 'subtle' page transition, Studio's section), a panel or page swap, a slide or rise */
+  --zoron-m-fade: 150ms;
+  --zoron-m-panel: 200ms;
+  --zoron-m-slide: 240ms;
+  /* a value gliding to new data (usage bars), Studio's looping transition previews, the backdrop's drift */
+  --zoron-m-data: 600ms;
+  --zoron-m-demo: 1100ms;
+  --zoron-m-drift: 36s;
   /* one press for Zoron's controls: buttons and chips sink 1px and give a little, tiles and rows only give (a row
      sinking would misalign its hairlines), a button steps 1px up on hover; resting motion (core.css) and the
      segmented groups turn them off */
@@ -53,6 +62,33 @@ html[data-zoron] {
   --zoron-step: translateY(-1px);
   /* resting motion's press: a tone over the control's own fill instead of a move */
   --zoron-press-tone: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  /* one height per control kind on a fine pointer (core.css; a coarse pointer's 44/40 minimums stay): buttons and
+     fields, chips and pills */
+  --zoron-control-h: 36px;
+  --zoron-chip-h: 28px;
+  /* the third level (copy rows, address pills, command chips, inspector rows, a card in a card): a tint, no edge */
+  --zoron-well: color-mix(in srgb, var(--mantine-color-text) 4.5%, transparent);
+  /* "you are here" (the rail's current item, the current link): a tint and the bright ink */
+  --zoron-current-bg: color-mix(in srgb, var(--mantine-color-text) 10%, transparent);
+  --zoron-current-fg: var(--mantine-color-bright);
+  /* the one secondary control: the control fill, a 12% hairline, ink text (core.css) */
+  --zoron-secondary-bg: var(--mantine-color-default);
+  --zoron-secondary-edge: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+  --zoron-secondary-hover: var(--mantine-color-default-hover);
+  /* spacing on the 4/8 scale, following `density` (Mantine's md): card padding, a roomy card's, card grid gaps, the
+     page's stack of sections */
+  --zoron-pad: var(--mantine-spacing-md, 1rem);
+  --zoron-pad-lg: calc(var(--mantine-spacing-md, 1rem) * 1.5);
+  --zoron-gap: var(--mantine-spacing-md, 1rem);
+  --zoron-stack: calc(var(--mantine-spacing-md, 1rem) * 1.5);
+  /* type: card and section titles, labels people read (never smaller), figures (never above a page title) */
+  --zoron-card-title: 1rem;
+  --zoron-label: 0.8125rem;
+  --zoron-figure: 1.25rem;
+  /* tone before shadow: cards inside the canvas rest flat and the canvas is a hairline frame, unless `shadow` is
+     'deep' (below); menus, sheets, drags and a lifted card keep `--zoron-shadow` */
+  --zoron-card-shadow: 0 0 #0000;
+  --zoron-canvas-shadow: 0 0 #0000;
   background-color: var(--mantine-color-body);
   background-size: cover;
   background-position: center;
@@ -115,7 +151,7 @@ html[data-zoron-backdrop='mesh']::before {
 /* only transform moves, so the drift stays on the compositor */
 @media (prefers-reduced-motion: no-preference) {
   html[data-zoron-animate='on']::before {
-    animation: zoron-drift 36s ease-in-out infinite alternate;
+    animation: zoron-drift var(--zoron-m-drift) ease-in-out infinite alternate;
     will-change: transform;
   }
 }
@@ -212,10 +248,13 @@ html[data-zoron-shadow='deep'] {
   --zoron-shadow-hover:
     0 4px 10px color-mix(in srgb, var(--zoron-shadow-color) 60%, transparent),
     0 34px 72px -24px var(--zoron-shadow-color);
+  --zoron-card-shadow: var(--zoron-shadow);
+  --zoron-canvas-shadow: var(--zoron-shadow);
 }
 
 /* ---------- blocks: cards (the sidebar is one) and bordered papers; overlays are handled below ---------- */
 
+/* a card rests flat on the canvas: the inset sheen, a shadow only with `shadow` 'deep' */
 html[data-zoron] .mantine-Card-root:not(.fixed > *),
 html[data-zoron]
   .mantine-Paper-root[data-with-border]:not(
@@ -228,18 +267,18 @@ html[data-zoron]
   background-color: var(--zoron-card);
   border-color: var(--zoron-hairline);
   box-shadow:
-    var(--zoron-shadow),
+    var(--zoron-card-shadow),
     inset 0 1px 0 var(--zoron-sheen);
   transition:
-    transform 260ms var(--zoron-ease),
-    box-shadow 260ms var(--zoron-ease),
-    border-color 200ms ease,
-    background-color 200ms ease;
+    transform var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui),
+    border-color var(--zoron-m-out) var(--zoron-ease-ui),
+    background-color var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
-/* a block inside a block reads as a raised well, not another floating panel */
+/* a block inside a block is the third level: a tint, not another floating panel */
 html[data-zoron] .mantine-Card-root .mantine-Card-root {
-  background-color: color-mix(in srgb, var(--mantine-color-text) 3%, transparent);
+  background-color: var(--zoron-well);
   box-shadow: none;
 }
 
@@ -256,14 +295,31 @@ html[data-zoron-surface='glass'] .mantine-Card-root:not(.fixed > *, .mantine-Car
   backdrop-filter: blur(var(--zoron-blur)) saturate(150%);
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+/* a linked card lifts 2px with an accent edge and the hover shadow, under a mouse (a tap would leave it raised) or on
+   keyboard focus: in at 150ms, out at 120ms */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   html[data-zoron-lift='on'] :is(a > .mantine-Card-root, .mantine-Card-root.cursor-pointer):hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--zoron-accent) 35%, var(--zoron-hairline));
     box-shadow:
       var(--zoron-shadow-hover),
-      0 10px 40px -18px var(--zoron-glow-color),
       inset 0 1px 0 var(--zoron-sheen);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-zoron-lift='on']
+    :is(
+      a:focus-visible > .mantine-Card-root,
+      .mantine-Card-root.cursor-pointer:focus-visible,
+      .mantine-Card-root:has(.zoron-home-card-link:focus-visible)
+    ) {
+    transform: translateY(-2px);
+    box-shadow:
+      var(--zoron-shadow-hover),
+      inset 0 1px 0 var(--zoron-sheen);
+    transition-duration: var(--zoron-m-in);
   }
 }
 
@@ -297,11 +353,15 @@ html[data-zoron] .sticky.top-0[class~='bg-(--mantine-color-body)'] {
 
 /* ---------- sidebar ---------- */
 
+/* the floating sidebar is a frame beside the canvas: the frame radius, the canvas's shadow */
 html[data-zoron-sidebar='floating'] #sidebar-desktop {
   margin: 12px 0 12px 12px;
   top: 12px;
   height: calc(100vh - 24px);
-  border-radius: calc(var(--zoron-radius) + 4px);
+  border-radius: var(--zoron-frame-radius);
+  box-shadow:
+    var(--zoron-canvas-shadow),
+    inset 0 1px 0 var(--zoron-sheen);
 }
 
 html[data-zoron-sidebar='docked'] #sidebar-desktop {
@@ -322,7 +382,7 @@ html[data-zoron] #sidebar-content > .overflow-y-auto {
 /* section labels in sentence case (as core writes them), not tracked capitals */
 html[data-zoron] #sidebar-content .mantine-Divider-label {
   padding-inline: var(--mantine-spacing-xs);
-  font-size: 0.75rem;
+  font-size: var(--zoron-label);
   font-weight: 600;
   color: var(--mantine-color-dimmed);
 }
@@ -338,14 +398,18 @@ html[data-zoron] #sidebar-content a > .mantine-Button-root {
   color: color-mix(in srgb, var(--mantine-color-text) 78%, transparent);
   border-color: transparent;
   transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    box-shadow 220ms ease;
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] #sidebar-content a > .mantine-Button-root:hover {
+  transition-duration: var(--zoron-m-in);
 }
 
 html[data-zoron] #sidebar-content a > .mantine-Button-root svg {
   opacity: 0.8;
-  transition: transform 220ms var(--zoron-ease);
+  transition: transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 @media (hover: hover) {
@@ -355,9 +419,11 @@ html[data-zoron] #sidebar-content a > .mantine-Button-root svg {
   }
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+/* the icon's nudge moves, so only under a mouse */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   html[data-zoron]:not([data-zoron-motion='none']) #sidebar-content a > .mantine-Button-root:not(.active):hover svg {
     transform: translateX(2px);
+    transition-duration: var(--zoron-m-in);
   }
 }
 

@@ -33,7 +33,7 @@ import {
   type Transition,
   type ZoronTheme,
 } from '../../lib/theme.ts';
-import { serverTile, tileAccent } from '../../lib/tiles.ts';
+import { serverTile, tilePaint } from '../../lib/tiles.ts';
 import { sparkBars, sparkPath } from '../console/telemetry.ts';
 
 /**
@@ -332,7 +332,7 @@ export function PhoneNavMock({ look, nav }: { look: Look; nav: PhoneNav }) {
 const homeTiles = (look: Look) =>
   ['Survival', 'Creative', 'Lobby', 'Modded', 'Skyblock', 'Proxy', 'Factions', 'Hub', 'Events'].map((name) => ({
     name,
-    background: serverTile(name, undefined, { accent: tileAccent(look) }).background,
+    background: serverTile(name, undefined, tilePaint(look)).background,
   }));
 
 /**
@@ -951,7 +951,7 @@ export function OverviewHeaderMock({ look, header }: { look: Look; header: Overv
   const banner = header === 'banner';
   const hero = header === 'hero';
   const radius = Math.max(3, (look.radius ?? 16) / 3);
-  const sample = serverTile('Survival', undefined, { accent: tileAccent(look) });
+  const sample = serverTile('Survival', undefined, tilePaint(look));
   const buttons = (
     <>
       <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
@@ -1195,14 +1195,18 @@ export function LoginButtonsMock({ look, buttons }: { look: Look; buttons: Login
   );
 }
 
-/** Default server tiles (`tileColors`): five made up servers' tiles, a hue from each name or tones of the accent. */
+/**
+ * Default server tiles (`tileColors`): five made up servers' tiles, a hue from each name, flat at one even lightness,
+ * or tones of the accent, rounded by the tile ratio.
+ */
 export function TileColorsMock({ look, colors }: { look: Look; colors: TileColors }) {
+  const radius = 24 * Math.min(0.5, (look.radius ?? 16) / 44);
   return (
     <div className='flex h-full items-center justify-center gap-1.5' style={{ background: look.surface }}>
       {homeTiles({ ...look, tileColors: colors })
         .slice(0, 5)
         .map((tile) => (
-          <div key={tile.name} className='size-6 rounded-md' style={{ background: tile.background }} />
+          <div key={tile.name} className='size-6' style={{ background: tile.background, borderRadius: radius }} />
         ))}
     </div>
   );

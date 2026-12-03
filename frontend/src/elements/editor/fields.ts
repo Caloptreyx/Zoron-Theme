@@ -42,6 +42,7 @@ export const SECTION_FIELDS = {
     lightBackground: 'colors.lightBackground',
     lightSurface: 'colors.lightSurface',
     lightText: 'colors.lightText',
+    lightAccent: 'colors.lightAccent',
   },
   backdrop: {
     backdrop: 'search.backdropStyle',

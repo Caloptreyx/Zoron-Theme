@@ -18,7 +18,7 @@ backend/src/mail.rs               the panel emails: the opt-in Carbon layout (`m
 frontend/src/index.ts             entry: applies the theme, greeting, servers page, server routes, console hooks, sign
                                   in page hooks and previews, admin route
 frontend/src/lib/theme.ts         the theme model, presets, normalizeTheme(), buildCss(), themeAttributes()
-frontend/src/lib/color.ts         hex colour maths (mix, contrast, shades, hsl, toHexColor)
+frontend/src/lib/color.ts         hex colour maths (mix, contrast, shades, hsl, OKLCH both ways, toHexColor)
 frontend/src/lib/boot.ts          reads the theme /zoron/boot.css carries (`--zoron-boot-theme`, parseCssString())
 frontend/src/lib/store.ts         paints the theme (with the visitor's terminal look), caches it, the editor's preview
                                   bridge, useZoronTheme()
@@ -83,13 +83,16 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   import holds the first paint until it has loaded. The route (backend/src/boot.rs, revalidated on every load, ETag)
   writes `--zoron-boot-bg`, `--zoron-boot-accent` and the backdrop and texture variables per scheme, which page.css's
   first-frame rules read with the default look's values as fallbacks, plus the backdrop, texture and image rules for
-  `html:not([data-zoron])`. boot.rs mirrors `lightBase()`, the colour maths, `surfaceVars()`' fields and page.css's
-  backdrop and texture rules: change those and boot.rs together; `backend/src/boot-cases.json` holds expected output
-  that its Rust test produces and tests/boot.test.ts checks against `buildCss()`. It also carries the stored theme's
-  JSON as `--zoron-boot-theme`, a CSS string the script reads (`parseCssString`, lib/boot.ts) before core mounts.
+  `html:not([data-zoron])`. boot.rs mirrors `lightBase()`, the colour maths, `surfaceVars()`' fields, page.css's
+  backdrop and texture rules and the defaults (Steel with nothing stored, Carbon for a stored theme's missing fields,
+  as `normalizeTheme()` picks them): change those and boot.rs together; `backend/src/boot-cases.json` holds expected
+  output that its Rust test produces and tests/boot.test.ts checks against `buildCss()`. It also carries the stored
+  theme's JSON as `--zoron-boot-theme`, a CSS string the script reads (`parseCssString`, lib/boot.ts) before core mounts.
 - Selectors in `buildCss` use `html:root` and `html:root[data-mantine-color-scheme=…]` to outrank Mantine's `:root`
   and core's pinned scheme overrides. Colours come from five values (two accents, background, surface, text);
-  light mode derives its own palette (`lightBase()`) unless overridden.
+  light mode takes the light trio and `lightAccent` where set and derives the rest (`lightBase()`; an empty
+  `lightAccent` reads the dark accent onto the light page), so the light block's fills, tints, links, rings and the
+  label on them follow `lightAccent` when it is set.
 - `--button-bg` is the fill Mantine sets inline per colour, so the gradient only replaces accent buttons and the
   soft and outline styles keep red and green buttons their own colour. Text on accent fills is `accentInk()`,
   white or near black, whichever reads on the worst of the fills (both gradient stops with gradient buttons or
@@ -104,8 +107,20 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   4.5:1 on the card, the page and a 4% ink tint of either. Status fills get dark labels where white cannot read, in
   both schemes whether the colour is set or not (Mantine's green filled is 3.45:1 under white). Links (Zoron's
   `.zoron-ov-link` and Studio's) take `--mantine-color-anchor`; `--zoron-accent-ui` is never small text.
-- One secondary look (core.css): core's accent `outline` and `light` Buttons and ActionIcons take Mantine's `default`
-  recipe unless `aria-pressed`; green, red and grey ones keep their status colour; `subtle` stays the icon row look.
+- One system (page.css's static tokens, after taste-skill's system.md): one primary (the filled accent) and one
+  secondary, `--zoron-secondary-bg/-edge/-hover` (the control fill, a 12% ink hairline, ink text), which Mantine's
+  `default` and core's accent `outline` and `light` Buttons and ActionIcons take unless `aria-pressed` (core.css);
+  green, red and grey ones keep their status colour; `subtle` stays the icon row look. On a fine pointer default
+  buttons and fields are `--zoron-control-h` (36px), chips `--zoron-chip-h` (28px). Tone before shadow: cards inside
+  the canvas rest flat (the inset sheen, `--zoron-card-shadow`), the canvas and the floating sidebar are hairline
+  frames (`--zoron-canvas-shadow`), both none unless `shadow` is 'deep'; menus, sheets, drags and a lifted card keep
+  `--zoron-shadow`. The third level (a card in a card, copy rows, address pills, command chips) is `--zoron-well`, a
+  4.5% ink tint with no resting edge; "you are here" `--zoron-current-bg/-fg`. One heading scale: Mantine's h1-h5
+  tokens at 28/20/18/16/16px (core.css), Zoron's page titles (the greeting, a server's name) on them as `.zoron-h1`,
+  card titles `--zoron-card-title` (16px), figures `--zoron-figure` (20px), labels people read `--zoron-label`
+  (13px). Core's TitleCard header is a transparent band over a hairline, core's EmptyState takes Zoron's empty recipe
+  (pieces.css). Spacing: `--zoron-pad` (16px card padding), `--zoron-pad-lg` (24), `--zoron-gap` (16, card grids),
+  `--zoron-stack` (24, a page's sections), all following `density`.
 - Touch (`touchSize`, `data-zoron-touch`, Studio's Layout tab): under a coarse pointer power rows (overview header,
   server block, strip, console) and accent filled buttons are 44px, chips, copy address chips and Studio's xs/sm
   icon buttons, xs buttons and chips 40px, the servers page's layout switch 44 by 44; 'large' lifts every Zoron
@@ -116,12 +131,15 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   under the pointer or focus (a colour transition, none with motion off or reduced).
 - The backdrop is `html::before` (light fields, blurred, drifting with a transform only) and the texture
   `html::after`; body is transparent. Glass blur is applied to outermost cards only; nested cards become wells.
+  The first frame's fallbacks (page.css, for a failed boot stylesheet) are Steel's page and accent, no backdrop or
+  texture.
 - Core's PreviewCard (extension and egg library cards, panel 1.2.8+) opens a fuller copy of the card on hover; page.css
   pins it to the card's bottom edge and width so it grows upward and its footer (Configure, the switch, delete) never
   moves under the pointer. Core centres it and widens it 24px a side.
 - Page transitions animate the routed page element inside core's Container (`#…-root > div > div:first-child`),
-  without fill mode; the editor (fixed, full screen) is excluded because a transform would pin it to the column. A
-  load plays none, nor the `.zoron-pop` entrances (the greeting, Studio's section): `data-zoron-landing` holds them
+  without fill mode: fade 200ms, rise (6px) and zoom 240ms; the editor (fixed, full screen) is excluded because a
+  transform would pin it to the column. A load plays none, nor Studio's section fade (`.zoron-pop`, 150ms, opacity
+  only; the greeting has no entrance of its own, its page already plays one): `data-zoron-landing` holds them
   until the visitor's first pointer, key or history event, which marks what is then on screen `data-zoron-landed`.
   `motion: 'subtle'` plays rise, fade and zoom alike as a 150ms fade (`data-zoron-transition='subtle'`) and stops the
   backdrop drift; 'none' plays nothing.
@@ -129,13 +147,15 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   take 90ms, on one UI ease (`--zoron-ease-ui`; `--zoron-ease` only for entrances). Under a fine pointer a Mantine
   Button steps 1px up (`--zoron-step`); a press sinks buttons and chips 1px below rest at .985 (`--zoron-press`),
   tiles and rows only scale (`--zoron-press-tile`). The segmented power groups and Mantine's button groups set both to
-  none and keep their tone press.
+  none and keep their tone press. A linked card (`hoverLift`) lifts 2px with an accent edge under a mouse or on
+  keyboard focus, in 150 and out 120. Moving hovers wait for `(hover: hover) and (pointer: fine)`. Every duration
+  is a page.css token (`--zoron-m-*`), every curve `--zoron-ease-ui` or `--zoron-ease`.
 - Resting motion: reduced motion (the system's) and `motion: 'none'` (the theme's, or the visitor's rail switch) rest
   what Zoron draws and the core pieces it restyles, in one block in core.css written once per trigger (keep both
   alike): the press and step tokens are none, a press shows as a deeper tone (`--zoron-press-tone` over the fill, or a
   darker filled button or tile), transitions keep to colours and opacity (every `zoron-*` class, Mantine's buttons,
-  dropdowns, tooltips, modals, drawers, switch knobs and indicators), so the panel's width, the rail's radius and
-  pill, the phone bar and Studio's tiles jump and menus fade. Zoron's two Drawers (the phone menu, the console's
+  dropdowns, tooltips, modals, drawers, switch knobs and indicators), so the side panel's slide, the rail's pill, the
+  phone bar and Studio's tiles jump and menus fade. Zoron's two Drawers (the phone menu, the console's
   sheet) open with no transition (`useResting()`, lib/store.ts), and Studio's frame only animates its width after the
   stage's first measures have settled, never while resting.
 - A first visit whose boot stylesheet failed and has no cached theme hides the page (`data-zoron-pending`) until the
@@ -148,15 +168,19 @@ frame). Both are rewritten only when they change, so the editor repaints its pre
   skips a Zoron that index.html's `inactive-extensions` meta lists (1.2.9+); on older panels a disabled Zoron is only
   noticed when core's first render into `#root` finds `startTheme()` (called by `initialize()`) never ran, and the
   paint is taken back.
-- The default look is the Carbon preset (`DEFAULT_THEME` spreads it): off-black, one muted accent whose second
-  accent is only a lighter step, solid surfaces, no glow, Geist and Geist Mono. Aurora (the violet to cyan glass
-  the theme started with) is a preset, and themes saved before keep their own values. Zoron's own pieces follow
-  the `design-taste-frontend` / `redesign-existing-projects` skills (taste-skill, installed for every agent on this
-  VM in `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`):
-  the gradient only where a preset asks for it (buttons, the pill link, the rail's current area), a plain accent
-  for bars and tints for chips, gradient text only with "Gradient page titles", sentence case labels instead of
-  tracked capitals, no looping animation on idle content (a running server's dot does not pulse), one card per
-  group of figures rather than a card per figure, muted server tile colours (`serverTile`, `folderColor`).
+- The default look is the Steel preset (`DEFAULT_THEME` spreads it, since 1.0.11): near neutral graphite one tone
+  apart, a steel blue (OKLCH h250) that only marks what acts, flat solid surfaces, no backdrop, grain or glow, Geist
+  and Geist Mono, a neutral light mode with its own `lightAccent`; with it `railFollowsNav`, `tileColors: 'even'`,
+  `loginHeading: 'name'` and `linkStyle: 'underline'` are on. Carbon, the default before, is a preset. A stored
+  theme was saved by Studio and has an `accent`: `normalizeTheme()` gives it `LEGACY_THEME` (Carbon and the 1.0.10
+  option values) for any field it lacks, so no site that saved changes look (the `tileGlyphs` pattern). Presets set
+  the light trio and `lightAccent` too (empty for those that derive light mode); Walnut and Signal also set the
+  status colours, so their accent never sits beside a status of the same family. Zoron's own pieces follow the
+  `design-taste-frontend` skill (taste-skill, installed for every agent on this VM in `~/.agents/skills`,
+  `~/.claude/skills` and `~/.codex/skills`): one system (one primary and one secondary button, one card recipe, one
+  radius family, one link look, one heading scale, two boxes deep at most), the gradient only where a preset asks for
+  it, sentence case labels, no looping animation on idle content, one card per group of figures, no violet in the
+  default look (tiles fold it out).
 
 **`normalizeTheme()` is the security boundary.** The saved JSON is served to every visitor, the login page
 included. Colours must be `#rrggbb`, numbers are clamped, choices are allow listed, `backgroundImage` must pass
@@ -183,12 +207,18 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   (`classNames.tooltip` `zoron-tip`, the floating label, not its trigger) are hidden without hover, so a tap never
   leaves one stuck.
 - The rail options (Studio's Layout tab, a Rail, Side panel, Rail links and On phones group shown while `sidebar` is
-  'rail'; the other layouts get a note instead). Defaults draw the rail as it always was. `railFollowsNav`: the
-  current entry takes `navStyle`'s look (`data-current` on the rail: icons as the panel's links, tiles and folders
-  keep their colour with that style's ring, halo, accent edge bar or quiet ring); off, the gradient square and the
-  accent ring. `railPanelDefault`: how the panel starts until the visitor toggles it (the toggle then stores
-  'collapsed' or 'open'; an older browser with no key reads as never toggled); Studio's frame neither reads nor
-  writes the key, so the preview follows the draft. `railPanelWidth`: 224, 256 or 296px (`--zoron-panel-width`).
+  'rail'; the other layouts get a note instead). `railFollowsNav` (on for the default look; Carbon's off): the
+  current entry takes `navStyle`'s look (`data-current` on the rail: Home and Admin as the panel's links, with 'bar'
+  and 'subtle' "you are here", the `--zoron-current-bg` tint with `--zoron-current-fg` ink, 'bar' adding the
+  `--zoron-accent-ui` edge pill; tiles and folders keep their colour with that style's ring, halo, accent edge bar or
+  quiet ring); off, the gradient square and the accent ring. Every rail entry is a 44px tile rounded by the tile ratio
+  (below), with no radius morph: hover and current change its tone, the edge pill (always 28px) shows by `scaleY`
+  (hovered under a fine pointer .43, current 1), a press takes `--zoron-press-tile`. `railPanelDefault`: how the panel
+  starts until the visitor toggles it (the toggle then stores 'collapsed' or 'open'; an older browser with no key reads
+  as never toggled); Studio's frame neither reads nor writes the key, so the preview follows the draft.
+  `railPanelWidth`: 224, 256 or 296px (`--zoron-panel-width`). The width never animates: closing, the body slides out
+  under the rail (`--zoron-m-panel`) and the width then drops in one step (a zero length transition delayed by the
+  slide); opening, the width is there at once and the body slides in.
   `railServers`: groups and loose servers, groups only, or none (`railList()` in options.ts); `railSearch`,
   `railAdmin` (core's account menu keeps its Admin link). `railLinks` (as `loginLinks`, LinksField.tsx edits both,
   icons from LoginLinks.tsx): root relative ones are router links, the rest open a new tab and say so to screen
@@ -206,13 +236,22 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   of a hue hashed from the real name (`serverTile`, `nameHash`). The hashed hues are folded out of the violet band
   (OKLCH h270 to 330; `foldHue()` mirrors an HSL hue inside its band to the nearer side, the band measured for each
   colour: the tile's two stops, the folder's), so every name outside it keeps the colour it had before 1.0.11.
-  `tileColors: 'accent'` paints default tiles and folders in tones of the accent instead (its hue, a muted saturation
+  `tileColors` (`tilePaint()`): 'hash' is that; 'even' (the default look's; saved themes without the field read
+  'hash') paints a default tile flat (both stops one colour) at `oklch(0.53 0.10 H)`, H the OKLCH hue of its 'hash'
+  colour's first stop (`toOklch`/`oklchToHex`, lib/color.ts; out of sRGB the chroma gives way), a step darker for a hue
+  until its white glyph reads 4.5:1 (none needs it at 0.53: 4.98 to 5.61), cached per hue, and a folder at
+  `oklch(0.72 0.09 H)` of its own hash colour, so every server and folder keeps its colour family at one lightness;
+  'accent' paints default tiles and folders in tones of the accent (its hue, a muted saturation
   no higher than its own and a lightness from the name's hash). `tileLogos` (with `tileGlyphs`; Studio disables it
   without) gives an egg whose glyph is a generic one (robot, database, globe, terminal) its product's real logo
-  (`gameLogo()`: `RUNTIME_LOGOS`, a Discord bot before its language), on a near white tile so its colours read:
+  (`gameLogo()`: `RUNTIME_LOGOS`, a Discord bot before its language), on a near white tile so its colours read (with a
+  hairline in light mode, so it holds its edge on a white card):
   the CC0 marks of gilbarbara/logos, optimised SVGs in `frontend/src/assets/logos` (sources in its LICENSES.md),
   imported in TileFace.tsx, so vite ships each as a hashed asset or a data URL. `tileLook(theme, egg)` gathers the
-  glyph, logo and accent every caller passes to `serverTile`; `useTileOf()` and `useFolderColor()` read the theme.
+  glyph, logo and paint every caller passes to `serverTile`; `useTileOf()` and `useFolderColor()` read the theme.
+  Every tile, wherever it shows (rail, folder previews, servers page cards, compact and list rows, the overview's
+  header tile and its button, the strip, the phone bar, the drag ghost, the tile editor's preview, Studio's samples),
+  rounds at `size × --zoron-tile-ratio` (buildCss: radius / 44, at most 0.5), so a 44px tile matches the card radius.
   Each user may give a server their own name (1 to 32 characters, one line, no control or bidi characters), icon
   (`TILE_ICONS`, FontAwesome solid, mapped in TileFace.tsx; or `'initials'`, which keeps the initials where the default
   would be a game glyph; either drops the logo, as a colour does) and colour (`TILE_SWATCHES`, the tiles' own range
@@ -228,8 +267,9 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   the real one as placeholder, searchable icon grid, swatches and a custom hex, Reset to default) opens from a rail
   tile's menu, a servers page card's menu and the overview header's tile.
 - Folders are core's own server groups (also made on the dashboard's Grouped Servers tab), Discord style: closed, a
-  rounded square previewing the first four tiles and ringed while one of its servers is open; open (`zoron:folders`
-  in localStorage, uuids), the folder head and its servers on a tinted pill. The rail fetches the groups into core's
+  rail tile previewing the first four tiles and ringed while one of its servers is open; open (`zoron:folders`
+  in localStorage, uuids), the folder head and its servers on a tinted column rounded as its tiles. The rail fetches
+  the groups into core's
   `useUserStore().serverGroups`, which the dashboard edits in place, so renames, reorders, moves and new groups show
   at once; each folder's servers are fetched under `[...queryKeys.user.servers.all(), groupUuid, …]`, the prefix
   core's drag and drop invalidates. Empty groups are hidden.
@@ -268,7 +308,9 @@ Presets never change `sidebar` (`applyPreset()` keeps the base's; it stays in Pr
   search, Menu opening the same drawer; 52px targets, padded by `env(safe-area-inset-bottom)`); the content column
   leaves it room, and it slides away while core's `useVisualViewportBottomInset()` says the on-screen keyboard is up.
 - app.css makes the router's content column (`.zoron-shell ~ #…-root` or `.zoron-topbar ~ …`, so virtual windows
-  without a sidebar are untouched) a rounded canvas (`--zoron-canvas`) with `overflow: clip`, which rounds the
+  without a sidebar are untouched) a canvas (`--zoron-canvas`) on the frame radius (`--zoron-frame-radius`, the card
+  radius + 4, as the phone drawer's open edge), behind a hairline, its shadow `--zoron-canvas-shadow` (none unless
+  `shadow: 'deep'`), with `overflow: clip`, which rounds the
   sticky page headers without making it a scroller; core's floating and docked sidebars get the same canvas from lg
   up (`#sidebar-desktop ~ #…-root`; below lg core's own phone menu keeps the page as core lays it out). Page tabs
   (core's SubNavigation and others) become a pill bar.
@@ -324,6 +366,10 @@ its first page; that is the cost of not owning the route.
   tile's glyph is white, or black on a light tile (`ink`, `--zoron-tile-ink`). The tile turns into a check box; any
   selection brings up core's `BulkActionBar` and a "Select all shown" chip beside the title. Phones fold the sort and
   layout into one View menu beside the search; touch targets are 44px under a coarse pointer.
+- One system on the page: chips at `--zoron-chip-h` (28px on a fine pointer), the layout switch at
+  `--zoron-control-h`, card padding `--zoron-pad`, grid gaps `--zoron-gap`, the page stack `--zoron-stack`, the card
+  title `--zoron-card-title`, the status chip, uptime and counts at `--zoron-label` (13px). The address to copy is the
+  third level: a `--zoron-well` tone with no resting edge, an accent edge under the pointer or focus.
 
 ## The server overview
 
@@ -420,6 +466,12 @@ of the overview, keeping the install log reachable.
   `/terminal`, whose headers have all that), in a virtual window or a fullscreen page. Under 44rem of its own width
   the address and uptime drop out, under 30rem the state is its dot; power is 44px tall under a coarse pointer. The
   shell's server block hides its power on those pages too (`pageOwnsPower`).
+- One system on the overview: the server's name is the page title (`.zoron-h1`), the stack `--zoron-stack`, the grid
+  gap `--zoron-gap`, section padding `--zoron-pad` (the banner and hero `--zoron-pad-lg`), 'numbers' figures at
+  1.2 × `--zoron-figure`, under the page title. The third level is a tone: the copy rows, the address chips (compact
+  head, strip), the console tail and the command buttons drop their resting edge for `--zoron-well` and show an
+  accent edge under the pointer or focus (the site's commands keep a faint accent edge as their mark, the editing
+  one a dashed hairline); commands and address chips are `--zoron-chip-h` on a fine pointer.
 - overview.ts: `eventLabel` (`server:power.start` reads "Power start"), `timeAgo`, `percentOf`/`levelOf` for the
   bars, `ringOffset`, `newest`, `visibleGrid`, the shortcuts, `plainLine`/`appendLines`, `stripShown`, and the arrange
   canvas's geometry: `BLOCK_SIZE` (a block added from the tray: the console 8 by 2, commands 4 by 1, notes 6 by 1),
@@ -439,7 +491,8 @@ none and hiding the piece are the same thing.
 
 - The page is one workspace: a single surface (`.zoron-con`) from where it starts (`--zoron-con-top`, measured when the
   page's height or the window changes) to the viewport's bottom, at least 24rem, shrinking above the on-screen
-  keyboard as core's terminal does (`useVisualViewportBottomInset`); no cards around or inside it. It is wrapped in
+  keyboard as core's terminal does (`useVisualViewportBottomInset`); no cards around or inside it. A card inside the
+  canvas, it rests flat (hairline and tone; `--zoron-card-shadow`, none unless `shadow: 'deep'`). It is wrapped in
   `ServerContentContainer` with core's title and container registry, so other extensions' container slots stay.
   Core's three charts are dropped.
 - The bars: `consoleBar` (the bar above the terminal, `data-place="top"`) and `consoleFooter` (one under it,
@@ -456,9 +509,10 @@ none and hiding the piece are the same thing.
   a row each). They are inline custom properties (`--zoron-bar-areas`, `--zoron-bar-cols`, their `-narrow`, `-phone`
   and `-dots` forms), safe since every area name is a fixed one, which app.css reads. The telemetry (Telemetry.tsx)
   shows the figures of `consoleMetrics` in its order (CPU, memory, disk, network in and out as rates), each a dimmed
-  12px label, a tabular value and a sparkline of the last 60 samples on a faint track, 52px wide and never squeezed
-  (up to 6rem in the two-row form), limits (`useLimits`) and totals in the title; flat and muted while offline; none
-  leaves the telemetry out (`shownBarItems`). The figures are one wrapping row clipped to one row's height, so where
+  13px label (`--zoron-label`), a tabular value and a sparkline of the last 60 samples on a faint track, 52px wide and
+  never squeezed (up to 6rem in the two-row form), limits (`useLimits`) and totals in the title; flat and muted while
+  offline; none leaves the telemetry out (`shownBarItems`). The figures are one wrapping row clipped to one row's
+  height, so where
   the estimate falls short (a long name, other extensions' power buttons) whole figures drop from the end instead of
   squeezing; the history link sits outside that wrap at the row's end. `consoleFigureStyle` (`data-figures` on the
   workspace): 'inline' (the sparkline beside label and value, the default) or 'stacked' (a 48px sparkline under the
@@ -489,10 +543,14 @@ none and hiding the piece are the same thing.
   scroll-to-bottom button clears the prompt, plus the chips when they sit above it. xterm.ts and TerminalButtons
   still find the card.
 - The workspace paints the scheme (`--zoron-term-bg`, the solid card colour with 'panel') and, with a named scheme,
-  sets Mantine's text, default and border colours and `--zoron-hairline` from it, and dimmed and placeholder text
-  (`schemeInk`, console.ts, inline on the workspace: mixes pulled toward the text until they read at 4.5:1), so a dark
-  scheme in light mode (or the reverse) reads; the bar and the inspector sit a step off it (the scheme's text mixed
-  in). A coarse pointer gets 40px controls, chips and toolbar buttons at every density, and 44px power.
+  sets Mantine's text, default and border colours and `--zoron-hairline` from it, dimmed and placeholder text and
+  text fields' edge (`schemeInk`, console.ts, inline on the workspace: mixes pulled toward the text until they read at
+  4.5:1, the edge as `--zoron-control-edge` at 3:1, each on the background and on the bars' step off it,
+  `SCHEME_STEP`), so a dark scheme in light mode (or the reverse) reads; the bar and the inspector sit a step off it
+  (the scheme's text at 4% mixed in). Quick command chips, the inspector's command and copy rows are a third level:
+  `--zoron-well` (re-based on the scheme's text in the workspace) without a resting edge, the accent edge on hover
+  and focus; chips and the inspector's tabs are `--zoron-chip-h` at every density, labels, uptime and state
+  `--zoron-label`. A coarse pointer gets 40px controls, chips and toolbar buttons at every density, and 44px power.
 - The details panel (Inspector.tsx; "inspector" in the code and fields): Details (the description, parts.tsx's
   `ConnectDetails`, then core's `statCards` and `statBlocks` slots, where other extensions put their pills, so none
   hides behind a tab; issue #2) and, with `control.console` and quick commands not 'off' (`useInspectorTabs`), a
@@ -514,7 +572,8 @@ none and hiding the piece are the same thing.
   left with only those hides too; a bottom bar takes the safe area padding); the
   toolbar's buttons 40px scrolling sideways, clear and download folded into a ⋯ menu; the prompt at 16px so the
   browser doesn't zoom. The inspector is a
-  Mantine `Drawer` from the bottom (at most 85dvh, safe area padded) with the same tabs, on either side setting,
+  Mantine `Drawer` from the bottom (at most 85dvh, safe area padded, on the frame radius) with the same tabs, on
+  either side setting,
   titled "Details" (or the server's name above the tabs, when there are two).
   Touch targets are at least 40px; nothing depends on hover.
 - Quick commands (`consoleChips`: chips above the prompt or under the toolbar, 'panel' for the details panel's
@@ -602,12 +661,13 @@ a scroller sized to the viewport (`--auth-page-height`). Zoron never replaces it
   `!important` outranks, so `.zoron-auth` points the variable they read (`--color-neutral-400`) at
   `--mantine-color-dimmed`; the same trick sets core's `font-bold!` app name to the heading weight.
 - Layouts (`loginLayout`, auth.css): 'centred' is core's page untouched; 'card' and 'image' make core's column one
-  surface card (`--zoron-card`, hairline, the card shadow, glass blur with glass surfaces; 28.5rem, inset on phones)
-  and flatten core's form card inside it; 'image' puts the image in a layer behind the frame (`.zoron-auth-image`,
-  `object-fit: cover`) under a veil of the page colour (`loginDim`), so it moves no layout as it loads and the backdrop
-  shows until then; 'split' (from 48rem) is a grid of the form's side on the page colour and an inset, rounded brand
-  panel showing the backdrop or the image (the veil stronger toward the text), the welcome text and links at its
-  foot, top links at its top. Under 48rem split shows the form only: what the panel holds also renders in the column
+  surface card (`--zoron-card`, hairline, the card shadow, `--zoron-frame-radius`, glass blur with glass surfaces;
+  28.5rem, inset on phones) and flatten core's form card inside it; 'image' puts the image in a layer behind the frame
+  (`.zoron-auth-image`, `object-fit: cover`) under a veil of the page colour (`loginDim`), so it moves no layout as it
+  loads and the backdrop shows until then; 'split' (from 48rem) is a grid of the form's side on the page colour and an
+  inset brand panel on the frame radius showing the backdrop or the image (the veil stronger toward the text), the
+  welcome text and links at its foot, top links at its top. Under 48rem split shows the form only: what the panel
+  holds also renders in the column
   or top bar as `.zoron-auth-narrow` copies, hidden from 48rem. The first frame (boot.rs) can't know the route, so the
   sign in image appears when the script runs.
 - Logo (`loginLogoSize`, `loginLogoPlace`): small and large resize core's AppIcon (its `img`, and its `h1` name; a
@@ -617,7 +677,10 @@ a scroller sized to the viewport (`--auth-page-height`). Zoron never replaces it
   `.mantine-Title-root[data-order='2']`) as the page's heading. 'name' sets the panel's name at 30px with the heading
   font and weight: core's AppIcon `h1` beside the logo at any logo size (a banner has no name and leads as it is), or
   with the logo in the corner `.zoron-auth-name` (core's settings, `app.name`) atop the column while the corner shows
-  the logo without its name. The step title then becomes a 16px label and a column welcome heading 20px.
+  the logo without its name. The step title then becomes a 16px label and a column welcome heading 20px. With the name
+  leading, the column reads from one left edge in every layout from 40rem (where core centres its logo): the logo and
+  name row as wide as the column, a small or medium banner at its start (a large one stays centred), the links under
+  the logo and under the form, the welcome text; core's step label and form start there already.
 - Text (`loginTitle`, `loginSubtitle`, `loginFooter`): plain text (`plainText()`), rendered as React text. The
   welcome heading is 28px; while one shows in the column, core's step title steps down to 20px under it.
 - Buttons (`loginButtons`): CSS on core's markup: on the login page the buttons after its `.mantine-Divider-root` that
@@ -625,8 +688,8 @@ a scroller sized to the viewport (`--auth-page-height`). Zoron never replaces it
   before the divider), on the OAuth list page every button with one. 'theme' gives the filled ones (core draws each
   provider filled in the accent) Mantine's default (secondary) look, so each step's main button is its one filled
   button; 'quiet' makes them all transparent full width outlines. The provider's icon is core's.
-- The links (`.zoron-login-links`, `data-place`): 30px chips at their own width, wrapping freely (a lone chip on the
-  last row stays a chip, never a form wide pill); a coarse pointer gets a 40px hit area (`::after`).
+- The links (`.zoron-login-links`, `data-place`): chips at their own width and `--zoron-chip-h`, wrapping freely (a
+  lone chip on the last row stays a chip, never a form wide pill); a coarse pointer gets a 40px hit area (`::after`).
 
 ## Email templates
 
@@ -669,8 +732,15 @@ in the draft; the preview and drawings use the last valid normalized draft.
   logo" entry for core's Admin → Settings that opens Colours): every control carries its field as
   `data-zoron-setting`, and picking a result opens its tab, scrolls the control into view and lights it once. A
   control hidden by another setting (blur without glass) just opens the tab.
-- Presets: picking one (useApplyPreset.ts) shows a toast naming the tabs it changed, with Undo putting back the
-  settings it replaced.
+- Presets: Minimal first (Steel, the default, then Carbon, Graphite, Mono, Sandstone, Walnut, Signal in `PRESETS`
+  order), then Glass. Picking one (useApplyPreset.ts) shows a toast naming the tabs it changed (Walnut and Signal also
+  set the status colours, so Colours), with Undo putting back the settings it replaced. A preset reads as picked
+  while every `LOOK_KEYS` field (the light trio and `lightAccent` too) matches.
+- Studio's own chrome follows the theme's radius tokens (controls `--zoron-control-radius`, cards and option tiles
+  `--zoron-radius`, the preview stage and the arrange stage `--zoron-frame-radius`), so a radius 4 theme gets square
+  pieces; the option drawings (mocks.tsx) draw each look's own radii. The mark is an ink "Z" on `--zoron-current-bg`,
+  the current tab the same tint. The section fades in (`.zoron-pop`) when Studio opens, not on later switches. The
+  overview arrange grid's blocks glide to their cells only while motion is on (`useResting()`).
 - Compare: holding the compare button (pointer, Space or Enter) sends the saved theme to the frame, letting go the
   draft again; it is off while nothing is unsaved.
 - Custom presets (`customPresets`): "Save current look" stores `pickLook()` of the draft under a name (`presetName()`,
@@ -731,7 +801,7 @@ in the draft; the preview and drawings use the last valid normalized draft.
   under the current tab; 'segmented', one outlined control with hairlines between the tabs, the current one tinted),
   `contentWidth` (`data-zoron-width`: 'contained' holds core's Container's first column, the announcements and the
   routed page, to 80rem and centres it; Studio left out) and `pageTitle` (`data-zoron-page-title`: 'compact' sets
-  core's order 1 titles at 1.375rem).
+  page titles, core's order 1 and `.zoron-h1`, at 1.375rem).
 - The console's arrange canvas (ConsoleArrange.tsx): a drawing of the workspace with a top and a bottom bar, the
   terminal in the scheme's colours with a chip slot under its toolbar and one above its prompt, a labelled side slot
   left and right (the placed details panel holds a Commands tab slot, for chips kept to the panel), and a "Hidden"

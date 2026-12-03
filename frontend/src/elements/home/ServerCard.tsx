@@ -246,7 +246,7 @@ export default function ServerCard({
       <Link to={`/server/${server.uuidShort}`} className='zoron-home-card-link'>
         {tile.label}
       </Link>
-      <p className='flex items-center gap-1.5 truncate text-xs text-(--mantine-color-dimmed)'>
+      <p className='flex items-center gap-1.5 truncate text-(length:--zoron-label) text-(--mantine-color-dimmed)'>
         {!server.isOwner && (
           <Tooltip label={t('home.shared', {})}>
             <FontAwesomeIcon icon={faUsers} className='zoron-home-raise text-(--mantine-color-yellow-filled)' />
@@ -379,7 +379,9 @@ export default function ServerCard({
           {addressPill}
 
           <div className='zoron-home-card-foot mt-auto flex items-center gap-2 pt-1'>
-            <span className='min-w-0 flex-1 truncate text-xs text-(--mantine-color-dimmed)'>{uptime}</span>
+            <span className='min-w-0 flex-1 truncate text-(length:--zoron-label) text-(--mantine-color-dimmed)'>
+              {uptime}
+            </span>
             {powerButtons}
             {menuButton}
           </div>

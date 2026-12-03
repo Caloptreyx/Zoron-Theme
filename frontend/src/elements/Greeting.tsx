@@ -28,8 +28,8 @@ export default function Greeting() {
   }).format(now);
 
   return (
-    <div className='zoron-pop mb-6 flex flex-col gap-1'>
-      <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>
+    <div className='mb-6 flex flex-col gap-1'>
+      <h1 className='zoron-h1'>
         <span className='zoron-greeting-title'>{t(greetingKey(now.getHours()), { name })}</span>
       </h1>
       <p className='text-sm text-(--mantine-color-dimmed)'>{date}</p>

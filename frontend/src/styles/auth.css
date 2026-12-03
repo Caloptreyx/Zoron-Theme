@@ -118,21 +118,41 @@ html[data-zoron] .zoron-auth-name {
   margin: 0 0 24px;
 }
 
-@media (min-width: 40rem) {
-  html[data-zoron] .zoron-auth-name {
-    text-align: center;
-  }
-}
-
 /* the corner keeps the logo; its name is the column's line */
 html[data-zoron] .zoron-auth[data-heading='line'] .zoron-auth-corner > div > h1 {
   display: none;
 }
 
-/* under the name, core's step title ('Login', 'Register') is a label, and a welcome heading the line between */
+/* under the name, core's step title ('Login', 'Register') is the form's 16px label, and a welcome heading the line
+   between */
 html[data-zoron] .zoron-auth:not([data-heading='core']) .mantine-Title-root[data-order='2'] {
   font-size: 1rem;
   line-height: 1.5;
+}
+
+/* with the name leading, the column reads from one left edge from sm (where core centres the logo over it): the logo
+   and name row as wide as the column, a small banner at its start, the links, the welcome text, then core's step
+   label and form, which already start there; a large banner is wider than the column and stays centred over it.
+   Phones are this way already. Language and copyright stay centred under it all */
+@media (min-width: 40rem) {
+  html[data-zoron] .zoron-auth:not([data-heading='core']) .zoron-auth-logo > div:has(> h1) {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  html[data-zoron] .zoron-auth:not([data-heading='core'], [data-logo='large']) .zoron-auth-logo > div:not(:has(> h1)) {
+    align-self: flex-start;
+  }
+
+  html[data-zoron]
+    .zoron-auth:not([data-heading='core'])
+    :is(.zoron-auth-logo > .zoron-login-links, .zoron-login-links[data-place='form']) {
+    justify-content: flex-start;
+  }
+
+  html[data-zoron] .zoron-auth:not([data-heading='core']) .zoron-auth-logo > .zoron-auth-welcome {
+    text-align: start;
+  }
 }
 
 html[data-zoron] .zoron-auth:not([data-heading='core']) .zoron-auth-logo .zoron-auth-title {
@@ -174,7 +194,7 @@ html[data-zoron] .zoron-auth-top {
 /* ---------- the links (elements/LoginLinks.tsx) ---------- */
 
 /* under the logo: quiet chips at their own width, wrapping freely, aligned like the logo (to the start on a phone,
-   where it spans the column, centred under it from sm) */
+   where it spans the column, centred under it from sm; at the start with the name leading, above) */
 html[data-zoron] .zoron-login-links {
   display: flex;
   flex-wrap: wrap;
@@ -219,7 +239,7 @@ html[data-zoron] .zoron-login-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
+  min-height: var(--zoron-chip-h, 28px);
   padding: 4px 12px;
   border: 1px solid var(--zoron-hairline);
   border-radius: 999px;
@@ -229,16 +249,16 @@ html[data-zoron] .zoron-login-link {
   font-weight: 500;
   text-decoration: none;
   transition:
-    color 160ms ease,
-    border-color 160ms ease;
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    border-color var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
-/* a finger gets a 40px target around the 30px chip */
+/* a finger gets a 40px target around the chip */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-login-link::after {
     content: '';
     position: absolute;
-    inset: -5px 0;
+    inset: calc((var(--zoron-chip-h, 28px) - 40px) / 2) 0;
   }
 }
 
@@ -251,6 +271,7 @@ html[data-zoron] .zoron-login-link > svg {
   html[data-zoron] .zoron-login-link:hover {
     border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--zoron-hairline));
     color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
   }
 }
 
@@ -305,14 +326,14 @@ html[data-zoron] .zoron-auth-footer {
   overflow-wrap: anywhere;
 }
 
-/* ---------- card and image: the column in one surface card ---------- */
+/* ---------- card and image: the column in one surface card, on the frame radius ---------- */
 
 html[data-zoron] .zoron-auth:is([data-layout='card'], [data-layout='image']) :has(> .zoron-auth-logo) {
   width: min(28.5rem, 100% - 24px);
   max-width: none;
   padding: 28px 28px 20px;
   border: 1px solid var(--zoron-hairline);
-  border-radius: calc(var(--zoron-radius) + 4px);
+  border-radius: var(--zoron-frame-radius);
   background-color: var(--zoron-card);
   box-shadow:
     var(--zoron-shadow),
@@ -418,7 +439,7 @@ html[data-zoron] .zoron-auth-brand {
     padding: clamp(28px, 4vw, 56px);
     overflow: hidden;
     border: 1px solid var(--zoron-hairline);
-    border-radius: calc(var(--zoron-radius) + 8px);
+    border-radius: var(--zoron-frame-radius);
   }
 
   /* the copies phones get of what the panel holds */
@@ -480,9 +501,6 @@ html[data-zoron]
   background: transparent;
   box-shadow: none;
   color: var(--mantine-color-text);
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease;
 }
 
 @media (hover: hover) {
@@ -514,10 +532,10 @@ html[data-zoron]
   .mantine-Button-root[data-variant='filled']:has(
     > .mantine-Button-inner > .mantine-Button-section[data-position='left']
   ) {
-  border: 1px solid var(--mantine-color-default-border);
-  background: var(--mantine-color-default);
+  border: 1px solid var(--zoron-secondary-edge, var(--mantine-color-default-border));
+  background: var(--zoron-secondary-bg, var(--mantine-color-default));
   box-shadow: none;
-  color: var(--mantine-color-default-color);
+  color: var(--mantine-color-text);
   filter: none;
 }
 
@@ -533,6 +551,6 @@ html[data-zoron]
     .mantine-Button-root[data-variant='filled']:has(
       > .mantine-Button-inner > .mantine-Button-section[data-position='left']
     ):hover {
-    background: var(--mantine-color-default-hover);
+    background: var(--zoron-secondary-hover, var(--mantine-color-default-hover));
   }
 }

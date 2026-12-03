@@ -126,7 +126,7 @@ function Empty({ title, hint, action }: { title: string; hint: string; action?: 
       <span className='zoron-home-empty-icon'>
         <FontAwesomeIcon icon={faServer} />
       </span>
-      <span className='text-lg font-semibold'>{title}</span>
+      <span className='text-(length:--mantine-h3-font-size) font-semibold'>{title}</span>
       <span className='text-sm text-(--mantine-color-dimmed)'>{hint}</span>
       {action}
     </Card>
@@ -140,7 +140,7 @@ function Skeleton({ layout }: { layout: HomeLayout }) {
       <Card className='zoron-home-list'>
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className='zoron-home-row-skeleton'>
-            <div className='zoron-skeleton size-[34px] rounded-[10px] bg-(--mantine-color-default)' />
+            <div className='zoron-skeleton size-[34px] rounded-[calc(34px*var(--zoron-tile-ratio))] bg-(--mantine-color-default)' />
             <div className='zoron-skeleton h-3 w-40 max-w-[50%] rounded bg-(--mantine-color-default)' />
           </div>
         ))}
@@ -300,10 +300,10 @@ export default function Home() {
   );
 
   return (
-    <div className='zoron-home flex flex-col gap-5'>
+    <div className='zoron-home flex flex-col gap-(--zoron-stack)'>
       <div className='flex flex-col gap-3'>
         <div className='flex flex-wrap items-center gap-3'>
-          <h2 className='mr-auto text-xl font-semibold tracking-tight'>
+          <h2 className='mr-auto text-(length:--mantine-h2-font-size) font-semibold tracking-tight'>
             {t('home.title', {})}
             <span className='ml-2 text-base font-normal text-(--mantine-color-dimmed)'>{pool.length}</span>
           </h2>

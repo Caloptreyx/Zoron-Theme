@@ -72,14 +72,14 @@ describe('loginImageOf', () => {
 });
 
 describe('loginPlan', () => {
-  test("the default look is core's page: centred, no image, no extras", () => {
+  test("the default look is core's page, centred with no image or extras, led by the panel's name", () => {
     assert.deepEqual(loginPlan(DEFAULT_THEME, false), {
       layout: 'centred',
       image: '',
       links: null,
       welcome: null,
       corner: false,
-      heading: 'core',
+      heading: 'logo',
     });
     assert.equal(loginPlan(theme({ loginLinks: [LINK] }), false).links, 'logo');
   });
@@ -123,7 +123,7 @@ describe('loginPlan', () => {
   });
 
   test("the panel's name leads: beside the logo, or as its own line while the logo sits in the corner", () => {
-    assert.equal(loginPlan(theme({ loginLogoPlace: 'corner' }), false).heading, 'core');
+    assert.equal(loginPlan(theme({ loginLogoPlace: 'corner', loginHeading: 'core' }), false).heading, 'core');
     for (const loginLayout of ['centred', 'card', 'split', 'image'] as const) {
       const name = theme({ loginHeading: 'name', loginLayout, loginImage: '/a.jpg' });
       assert.equal(loginPlan(name, false).heading, 'logo');

@@ -34,13 +34,13 @@ function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook
       type='button'
       aria-pressed={selected}
       onClick={() => apply(name, look)}
-      className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border p-1.5 text-left transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${
+      className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-[var(--zoron-radius)] border p-1.5 text-left transition-[border-color,box-shadow,translate] duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) pointer-fine:hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${
         selected
           ? 'border-(--zoron-accent-ui) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
           : 'border-(--mantine-color-default-border) hover:border-(--mantine-color-placeholder)'
       }`}
     >
-      <div className='h-20 overflow-hidden rounded-xl'>
+      <div className='h-20 overflow-hidden rounded-[calc(var(--zoron-radius)-6px)]'>
         <PresetMock look={look} />
       </div>
       <span className='flex min-w-0 items-center gap-1.5 px-1 pb-0.5 text-sm font-medium'>
@@ -154,7 +154,7 @@ function CustomPresets({ draft, valid, set }: SectionProps) {
             </div>
           )}
           <form
-            className='flex items-start gap-2'
+            className='flex flex-col items-start gap-2'
             onSubmit={(event) => {
               event.preventDefault();
               if (!name || taken || full) return;
@@ -164,9 +164,8 @@ function CustomPresets({ draft, valid, set }: SectionProps) {
           >
             <TextInput
               size='xs'
-              className='flex-1'
-              placeholder={t('presets.name', {})}
-              aria-label={t('presets.name', {})}
+              className='w-full'
+              label={t('presets.name', {})}
               value={raw}
               maxLength={MAX_PRESET_NAME}
               disabled={full}
@@ -209,7 +208,7 @@ export function PresetsSection({ draft, valid, set }: SectionProps) {
 
   return (
     <div className='flex flex-col gap-7'>
-      {/* the default (Carbon) is minimal, so that group leads */}
+      {/* the default (Steel) is minimal, so that group leads; PRESETS keeps each group's order */}
       {(['minimal', 'glass'] as const).map((style) => (
         <Group key={style} title={t(`presets.${style}`, {})}>
           <div className='grid grid-cols-2 gap-2.5'>
@@ -229,8 +228,8 @@ export function PresetsSection({ draft, valid, set }: SectionProps) {
       <CustomPresets draft={draft} valid={valid} set={set} />
 
       <Group title={t('presets.generate', {})} hint={t('presets.generateHint', {})}>
-        <div className='flex flex-col gap-3 rounded-2xl border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-3'>
-          <div className='flex h-10 overflow-hidden rounded-lg'>
+        <div className='flex flex-col gap-3 rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-3'>
+          <div className='flex h-10 overflow-hidden rounded-[var(--zoron-control-radius)]'>
             {(['accent', 'accent2', 'background', 'surface', 'text'] as const).map((key) => (
               <div key={key} className='flex-1' style={{ background: palette[key] }} />
             ))}

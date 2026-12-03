@@ -13,16 +13,15 @@ html[data-zoron-titles='gradient'] .zoron-greeting-title {
 @keyframes zoron-pop {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
   }
 }
 
-/* an entrance (the greeting, Studio's section) plays as the page changes, never on a load: not while
-   `data-zoron-landing` holds, nor on the ones on screen when it ended (`data-zoron-landed`, lib/store.ts); not with
-   motion 'none' */
+/* Studio's section fades in as it changes (150ms, opacity only: a panel swap, not a second entrance), never on a load:
+   not while `data-zoron-landing` holds, nor on the ones on screen when it ended (`data-zoron-landed`, lib/store.ts);
+   not with motion 'none' */
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-zoron-landing], [data-zoron-motion='none']) .zoron-pop:not([data-zoron-landed]) {
-    animation: zoron-pop 360ms var(--zoron-ease, ease-out) both;
+    animation: zoron-pop var(--zoron-m-fade) var(--zoron-ease) both;
   }
 }
 
@@ -46,7 +45,7 @@ html[data-zoron] .zoron-pick-box {
   z-index: 2147483647;
   box-sizing: border-box;
   border: 2px solid var(--zoron-accent-ui);
-  border-radius: 8px;
+  border-radius: var(--zoron-control-radius);
   background-color: color-mix(in srgb, var(--zoron-accent) 10%, transparent);
   pointer-events: none;
 }
@@ -54,28 +53,46 @@ html[data-zoron] .zoron-pick-box {
 @media (prefers-reduced-motion: no-preference) {
   /* once when picked (and when the tab opens on it), then on hover or keyboard focus for as long as it lasts */
   html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-rise {
-    animation: zoron-rise 1100ms var(--zoron-ease, ease-out);
+    animation: zoron-rise var(--zoron-m-demo) var(--zoron-ease);
   }
 
   html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-fade {
-    animation: zoron-fade 1100ms ease-out;
+    animation: zoron-fade var(--zoron-m-demo) var(--zoron-ease);
   }
 
   html[data-zoron] .zoron-tile[aria-checked='true'] .zoron-tile-anim-zoom {
-    animation: zoron-zoom 1100ms var(--zoron-ease, ease-out);
+    animation: zoron-zoom var(--zoron-m-demo) var(--zoron-ease);
   }
 
   html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-rise {
-    animation: zoron-rise 1100ms var(--zoron-ease, ease-out) infinite;
+    animation: zoron-rise var(--zoron-m-demo) var(--zoron-ease) infinite;
   }
 
   html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-fade {
-    animation: zoron-fade 1100ms ease-out infinite;
+    animation: zoron-fade var(--zoron-m-demo) var(--zoron-ease) infinite;
   }
 
   html[data-zoron] .zoron-tile:is(:hover, :focus-visible) .zoron-tile-anim-zoom {
-    animation: zoron-zoom 1100ms var(--zoron-ease, ease-out) infinite;
+    animation: zoron-zoom var(--zoron-m-demo) var(--zoron-ease) infinite;
   }
+}
+
+/* core's EmptyState (a grey icon over a dimmed h3 and its text) in Zoron's one empty recipe (the servers page's,
+   home.css): the icon a tinted tile in the accent's indicator shade, the title in the ink on the h3 token
+   (`!important` against core's inline colour) */
+html[data-zoron] .mantine-ThemeIcon-root:first-child:has(+ .mantine-Title-root[data-order='3'] + .mantine-Text-root) {
+  width: calc(3.25rem * var(--mantine-scale));
+  min-width: calc(3.25rem * var(--mantine-scale));
+  height: calc(3.25rem * var(--mantine-scale));
+  min-height: calc(3.25rem * var(--mantine-scale));
+  border-radius: calc(3.25rem * var(--mantine-scale) * var(--zoron-tile-ratio));
+  background: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
+  color: var(--zoron-accent-ui);
+  font-size: 1.25rem;
+}
+
+html[data-zoron] .mantine-ThemeIcon-root:first-child + .mantine-Title-root[data-order='3']:has(+ .mantine-Text-root) {
+  color: var(--mantine-color-text) !important;
 }
 
 /* ---------- figures: a stat strip and usage bars (the server overview) ---------- */
@@ -92,19 +109,13 @@ html[data-zoron] .zoron-stat {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 16px 20px 18px;
+  padding: var(--zoron-pad);
 }
 
+/* a figure never outgrows the page title: one size, `--zoron-figure` */
 html[data-zoron] .zoron-stat-value {
-  font-size: 1.25rem;
+  font-size: var(--zoron-figure);
   line-height: 1.75rem;
-}
-
-@container page (width >= 40rem) {
-  html[data-zoron] .zoron-stat-value {
-    font-size: 1.5rem;
-    line-height: 2rem;
-  }
 }
 
 html[data-zoron] .zoron-stat:nth-child(even) {
@@ -137,14 +148,14 @@ html[data-zoron] .zoron-stat .zoron-meter-track {
 html[data-zoron] .zoron-meter {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 
 html[data-zoron] .zoron-meter-track {
   height: 6px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 999px;
   background-color: color-mix(in srgb, var(--mantine-color-text) 9%, transparent);
 }
 
@@ -159,7 +170,7 @@ html[data-zoron] .zoron-meter-fill {
 
 @media (prefers-reduced-motion: no-preference) {
   html[data-zoron]:not([data-zoron-motion='none']) .zoron-meter-fill {
-    transition: transform 600ms var(--zoron-ease);
+    transition: transform var(--zoron-m-data) var(--zoron-ease);
   }
 }
 

@@ -111,7 +111,7 @@ export function AppMark() {
 /** A rail that names each entry under it (the phone drawer, where nothing hovers, or `railLabels`), not in a tooltip. */
 const LabelledContext = createContext(false);
 
-/** One rail entry: a square that rounds less when hovered or current, with core's tooltip naming it. */
+/** One rail entry: a tile on the tile ratio that changes tone when hovered or current, with core's tooltip naming it. */
 function RailButton({
   label,
   caption = label,
