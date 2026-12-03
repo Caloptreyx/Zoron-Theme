@@ -30,6 +30,7 @@ import {
   type TerminalScheme,
   type TerminalSkin,
   type TileColors,
+  type TopNavStyle,
   type Transition,
   type ZoronTheme,
 } from '../../lib/theme.ts';
@@ -203,6 +204,54 @@ export function SidebarMock({ look, sidebar }: { look: Look; sidebar: Sidebar })
       {/* the raised content canvas, as the rail's */}
       {card(look, {
         inset: sidebar === 'docked' ? '5% 4% 5% 36%' : '6% 5% 6% 40%',
+        background: alpha(mix(look.surface, look.background, 0.55), 0.8),
+      })}
+    </>,
+  );
+}
+
+/** The top bar (`sidebar: 'top'`) in its `topNavStyle`, the page's canvas under it. */
+export function TopNavMock({ look, style }: { look: Look; style: TopNavStyle }) {
+  const edge = `1px solid ${alpha(look.text, 0.12)}`;
+  const floating = style === 'centred';
+  const rail = style === 'rail';
+  const rows = style === 'tabs' ? 2 : 1;
+  return frame(
+    look,
+    'aurora',
+    <>
+      {rail && (
+        <div className='absolute top-1.5 bottom-1.5 left-1 flex flex-col items-center gap-1'>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className='size-2.5 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
+          ))}
+        </div>
+      )}
+      <div
+        className='absolute flex items-center gap-1 px-1.5'
+        style={{
+          left: rail ? 18 : floating ? '12%' : 0,
+          right: floating ? '12%' : 0,
+          top: floating ? 5 : 0,
+          height: 12 * rows,
+          flexWrap: 'wrap',
+          borderRadius: floating ? 8 : 0,
+          background: alpha(look.surface, 0.7),
+          border: floating ? edge : undefined,
+          borderBottom: edge,
+          justifyContent: floating ? 'center' : 'flex-start',
+        }}
+      >
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className='h-1.5 w-4 rounded-sm'
+            style={{ background: i === 0 ? gradient(look) : alpha(look.text, 0.22) }}
+          />
+        ))}
+      </div>
+      {card(look, {
+        inset: `${12 * rows + (floating ? 12 : 6)}px 5% 6% ${rail ? '18px' : '5%'}`,
         background: alpha(mix(look.surface, look.background, 0.55), 0.8),
       })}
     </>,
