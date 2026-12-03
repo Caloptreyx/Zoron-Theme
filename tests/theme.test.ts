@@ -23,12 +23,14 @@ import {
   NAMED_TERMINALS,
   normalizeTheme,
   overviewTemplate,
+  parseMotionPref,
   PRESETS,
   sameTheme,
   TERMINAL_SCHEME_GROUPS,
   TERMINAL_SCHEMES,
   terminalPalette,
   themeAttributes,
+  withMotionPref,
 } from '../frontend/src/lib/theme.ts';
 
 describe('normalizeTheme', () => {
@@ -599,6 +601,54 @@ describe('buildCss', () => {
       /scheme="light"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-yellow-filled\)"\]\{--button-color:#0b0b10!important;\}/,
     );
   });
+
+  test("every preset's muted text, links, controls and field edges read on the card and the page, both schemes", () => {
+    for (const { id, look } of PRESETS) {
+      const t = applyPreset(DEFAULT_THEME, look);
+      const css = buildCss(t);
+      const light = lightBase(t);
+      for (const [scheme, s] of [
+        ['dark', t],
+        ['light', light],
+      ] as const) {
+        const ground = [s.surface, s.background];
+        const papers = [...ground, mix(s.text, s.surface, 0.04), mix(s.text, s.background, 0.04)];
+        const dimmed = worst(pick(css, scheme, '--mantine-color-dimmed'), papers);
+        assert.ok(dimmed >= 4.5, `${id} ${scheme} dimmed: ${dimmed.toFixed(2)}`);
+        for (const [name, min] of [
+          ['--mantine-color-anchor', 4.5],
+          ['--zoron-accent-ui', 3],
+          ['--zoron-control-edge', 3],
+        ] as const) {
+          const ratio = worst(pick(css, scheme, name), ground);
+          assert.ok(ratio >= min, `${id} ${scheme} ${name}: ${ratio.toFixed(2)}`);
+        }
+      }
+    }
+  });
+
+  test("Mantine's green filled, which white labels read on at 3.45:1, gets dark labels in the dark scheme too", () => {
+    const css = buildCss(DEFAULT_THEME);
+    const fill = pick(css, 'dark', '--mantine-color-green-filled');
+    assert.match(
+      css,
+      /scheme="dark"\] \.mantine-Button-root\[style\*="--button-bg: var\(--mantine-color-green-filled\)"\]\{--button-color:#0b0b10!important;\}/,
+    );
+    assert.ok(contrastRatio('#0b0b10', fill) >= 4.5);
+  });
+
+  test('a filled primary that does not stand off the card and the page at 3:1 gets an accent edge there', () => {
+    const edge = (css: string, scheme: string) =>
+      css.includes(`html:root[data-mantine-color-scheme="${scheme}"]:is([data-zoron-buttons="solid"]`);
+    const carbon = buildCss(DEFAULT_THEME);
+    assert.equal(edge(carbon, 'light'), true);
+    assert.equal(edge(carbon, 'dark'), false);
+    assert.equal(edge(buildCss(looks.deep), 'dark'), true);
+    // graphite's light fill is 3.17:1 on the page
+    const graphite = PRESETS.find((p) => p.id === 'graphite')?.look;
+    assert.ok(graphite);
+    assert.equal(edge(buildCss(applyPreset(DEFAULT_THEME, graphite)), 'light'), false);
+  });
 });
 
 describe('themeAttributes', () => {
@@ -609,10 +659,29 @@ describe('themeAttributes', () => {
     assert.equal(attrs.zoronAnimate, 'off');
   });
 
-  test('subtle motion keeps transitions but stops the drift', () => {
-    const attrs = themeAttributes({ ...DEFAULT_THEME, motion: 'subtle' });
-    assert.equal(attrs.zoronTransition, DEFAULT_THEME.pageTransition);
-    assert.equal(attrs.zoronAnimate, 'off');
+  test('subtle motion plays every moving transition as the short fade and stops the drift', () => {
+    for (const pageTransition of ['rise', 'fade', 'zoom'] as const) {
+      const attrs = themeAttributes({ ...DEFAULT_THEME, motion: 'subtle', pageTransition, backdropAnimate: true });
+      assert.equal(attrs.zoronTransition, 'subtle');
+      assert.equal(attrs.zoronAnimate, 'off');
+    }
+    const still = themeAttributes({ ...DEFAULT_THEME, motion: 'subtle', pageTransition: 'none' });
+    assert.equal(still.zoronTransition, 'none');
+    assert.equal(themeAttributes({ ...DEFAULT_THEME, motion: 'full', pageTransition: 'rise' }).zoronTransition, 'rise');
+  });
+
+  test("the visitor's Reduce motion rests the site's motion only while the rail offers the switch", () => {
+    assert.equal(parseMotionPref('reduce'), 'reduce');
+    for (const raw of [null, '', 'full', 'none', '"reduce"']) assert.equal(parseMotionPref(raw), null);
+
+    const offered = { ...DEFAULT_THEME, sidebar: 'rail', railMotionToggle: true, hoverLift: true } as const;
+    const rested = themeAttributes(withMotionPref(offered, 'reduce'));
+    assert.equal(rested.zoronMotion, 'none');
+    assert.equal(rested.zoronTransition, 'none');
+    assert.equal(rested.zoronLift, 'off');
+    assert.equal(withMotionPref(offered, null), offered);
+    assert.equal(withMotionPref({ ...offered, railMotionToggle: false }, 'reduce').motion, offered.motion);
+    assert.equal(withMotionPref({ ...offered, sidebar: 'floating' }, 'reduce').motion, offered.motion);
   });
 
   test('a background image replaces the backdrop; an invisible texture is none', () => {
@@ -624,6 +693,14 @@ describe('themeAttributes', () => {
   test('the terminal frame is its own attribute', () => {
     assert.equal(themeAttributes(DEFAULT_THEME).zoronTermSkin, 'card');
     assert.equal(themeAttributes({ ...DEFAULT_THEME, terminalSkin: 'neon' }).zoronTermSkin, 'neon');
+  });
+
+  test('touch size and link style are their own attributes', () => {
+    assert.equal(themeAttributes(DEFAULT_THEME).zoronTouch, 'standard');
+    assert.equal(themeAttributes(DEFAULT_THEME).zoronLinks, 'hover');
+    const opted = themeAttributes({ ...DEFAULT_THEME, touchSize: 'large', linkStyle: 'underline' });
+    assert.equal(opted.zoronTouch, 'large');
+    assert.equal(opted.zoronLinks, 'underline');
   });
 });
 

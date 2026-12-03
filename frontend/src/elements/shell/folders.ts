@@ -1,5 +1,5 @@
-import { hsl } from '../../lib/color.ts';
-import { hueOf } from '../../lib/tiles.ts';
+import { hsl, toHsl } from '../../lib/color.ts';
+import { foldHue, nameHash } from '../../lib/tiles.ts';
 
 /**
  * The rail's server folders: core's server groups (made on the dashboard's grouped tab), shown the way Discord shows
@@ -144,9 +144,20 @@ export function looseServers<S extends RailServer>(
   return servers.filter((server) => !grouped.has(server.uuid)).slice(0, limit);
 }
 
-/** A folder's colour, from its group's name like a server tile's, as muted as the tiles. */
-export function folderColor(name: string) {
-  return hsl(hueOf(name), 45, 62);
+/** The HSL hues that read as violet (OKLCH h270 to 330) at a folder's saturation and lightness (45%, 62%). */
+const FOLDER_VIOLET = [226, 304] as const;
+
+/**
+ * A folder's colour, from its group's name like a server tile's, as muted as the tiles: a hue hashed from it, folded
+ * out of the violet band (`foldHue`), or with `accent` (`tileColors: 'accent'`, `tileAccent()`) the accent's hue, its
+ * saturation and lightness from the name.
+ */
+export function folderColor(name: string, accent: string | null = null) {
+  const hash = nameHash(name);
+  if (!accent) return hsl(foldHue(hash % 360, FOLDER_VIOLET), 45, 62);
+  const [hue, saturation] = toHsl(accent);
+  const tone = Math.floor(hash / 360);
+  return hsl(hue, Math.min(saturation, 26 + (tone % 3) * 8), 54 + (Math.floor(tone / 3) % 4) * 4);
 }
 
 /** The open folders saved in storage; anything malformed reads as none open. */

@@ -6,6 +6,7 @@ type LoginFields = Pick<
   | 'loginImage'
   | 'loginImageLight'
   | 'loginLogoPlace'
+  | 'loginHeading'
   | 'loginTitle'
   | 'loginSubtitle'
   | 'loginLinks'
@@ -33,6 +34,12 @@ export interface LoginPlan {
   welcome: 'column' | 'panel' | null;
   /** The logo in the page's top left corner rather than above the form. */
   corner: boolean;
+  /**
+   * The page's heading: 'core', core's step title leads. With `loginHeading: 'name'` the panel's name leads and the
+   * step title is a label: 'logo' enlarges the name core's AppIcon shows beside the logo (a banner leads as it is),
+   * 'line' is Zoron's own line atop the column while the logo sits in the corner.
+   */
+  heading: 'core' | 'logo' | 'line';
 }
 
 /**
@@ -58,5 +65,6 @@ export function loginPlan(theme: LoginFields, light: boolean): LoginPlan {
     links,
     welcome: theme.loginTitle || theme.loginSubtitle ? (split ? 'panel' : 'column') : null,
     corner: theme.loginLogoPlace === 'corner',
+    heading: theme.loginHeading === 'core' ? 'core' : theme.loginLogoPlace === 'corner' ? 'line' : 'logo',
   };
 }

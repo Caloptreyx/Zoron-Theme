@@ -30,6 +30,7 @@ import {
   faPen,
   faShieldHalved,
   faSun,
+  faWandMagicSparkles,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -71,19 +72,18 @@ import {
   useUserStore,
 } from '../../lib/core.ts';
 import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
-import { useZoronTheme } from '../../lib/store.ts';
+import { setMotionPref, useMotionPref, useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { LOGIN_LINK_GLYPHS } from '../LoginLinks.tsx';
 import { TileEditor } from '../tiles/TileEditor.tsx';
 import { TileGlyph, tileStyle } from '../tiles/TileFace.tsx';
-import { useServerTile, useTileOf } from '../tiles/useTiles.ts';
+import { useFolderColor, useServerTile, useTileOf } from '../tiles/useTiles.ts';
 import {
   type DropPart,
   dropAction,
   dropPart,
   FOLDER_PREVIEW,
   FOLDERS_KEY,
-  folderColor,
   parseOpenFolders,
   type RailDrag,
   type RailDropAction,
@@ -121,6 +121,7 @@ function RailButton({
   active = false,
   expanded,
   popup = false,
+  pressed,
   quiet = false,
   onClick,
   className = '',
@@ -139,6 +140,8 @@ function RailButton({
   expanded?: boolean;
   /** opens a menu */
   popup?: boolean;
+  /** a switch: on or off (`aria-pressed`) */
+  pressed?: boolean;
   /** no tooltip, while a menu opened from the entry names it instead */
   quiet?: boolean;
   onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
@@ -184,6 +187,7 @@ function RailButton({
           onClick={onClick}
           aria-expanded={expanded}
           aria-haspopup={popup ? 'menu' : undefined}
+          aria-pressed={pressed}
           {...shared}
         >
           {children}
@@ -355,6 +359,7 @@ function MoveModal({
 }) {
   const { t } = useExtTranslations();
   const groups = useUserStore((state) => state.serverGroups);
+  const folderColor = useFolderColor();
   const others = groups
     .filter((group) => group.uuid !== drag.from && group.serverOrder.length > 0)
     .sort((a, b) => a.order - b.order);
@@ -512,6 +517,7 @@ function RailFolder({
   const drag = useDraggable({ id: `folder:${group.uuid}`, data });
   const { servers, loaded } = useGroupServers(group);
   const tileOf = useTileOf();
+  const folderColor = useFolderColor();
   const groups = useUserStore((state) => state.serverGroups);
   if (group.serverOrder.length === 0 || (loaded && servers.length === 0)) return null;
 
@@ -775,6 +781,7 @@ function RailServers({
   // a folder's group uuid, or a server's drag id (serverDragId)
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const tileOf = useTileOf();
+  const folderColor = useFolderColor();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
@@ -968,11 +975,30 @@ function SchemeButton() {
 }
 
 /**
- * The rail: the app, search, Home and Admin, the user's folders and servers, the site's pinned links, the scheme
- * switch, the panel's toggle (`onToggle`, the desktop's) and the avatar, each part as the theme's rail options ask.
- * The avatar opens core's account menu (the account, colour scheme, address redaction, logging out) from core's own
- * account card, `account`, kept mounted but hidden here in place of the panel's footer. `labelled` (the phone drawer)
- * or `railLabels` names each entry under it.
+ * `railMotionToggle`: the visitor's own "Reduce motion", kept in this browser (lib/store.ts), which rests every
+ * animation for them as `motion: 'none'` does.
+ */
+function MotionButton() {
+  const { t } = useExtTranslations();
+  const reduce = useMotionPref() === 'reduce';
+  return (
+    <RailButton
+      label={t('shell.reduceMotion', {})}
+      caption={t('shell.motion', {})}
+      pressed={reduce}
+      onClick={() => setMotionPref(reduce ? null : 'reduce')}
+    >
+      <FontAwesomeIcon icon={faWandMagicSparkles} />
+    </RailButton>
+  );
+}
+
+/**
+ * The rail: the app, search, Home and Admin, the user's folders and servers, the site's pinned links, the scheme and
+ * motion switches, the panel's toggle (`onToggle`, the desktop's) and the avatar, each part as the theme's rail options
+ * ask. The avatar opens core's account menu (the account, colour scheme, address redaction, logging out) from core's
+ * own account card, `account`, kept mounted but hidden here in place of the panel's footer. `labelled` (the phone
+ * drawer) or `railLabels` names each entry under it.
  */
 export function Rail({
   area,
@@ -1070,6 +1096,7 @@ export function Rail({
           </>
         )}
         {theme.railSchemeToggle && <SchemeButton />}
+        {theme.railMotionToggle && <MotionButton />}
         {onToggle && (
           <RailButton
             label={collapsed ? t('shell.expand', {}) : t('shell.collapse', {})}

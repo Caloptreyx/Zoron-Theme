@@ -284,7 +284,7 @@ export default function ServerCard({
           variant='subtle'
           color='gray'
           size={buttonSize}
-          aria-label={t('home.more', {})}
+          aria-label={t('home.more', { name: tile.label })}
           className='zoron-home-raise zoron-home-power'
         >
           <FontAwesomeIcon icon={faEllipsis} />

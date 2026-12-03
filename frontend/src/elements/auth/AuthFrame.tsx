@@ -7,7 +7,7 @@ import {
   type ReactNode,
   useContext,
 } from 'react';
-import { AppIcon, type AuthWrapper } from '../../lib/core.ts';
+import { AppIcon, type AuthWrapper, useGlobalStore } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import LoginLinks from '../LoginLinks.tsx';
 import { type LoginPlan, loginPlan } from './auth.ts';
@@ -48,6 +48,7 @@ export function AuthFrame({
         data-page={page}
         data-logo={theme.loginLogoSize}
         data-buttons={theme.loginButtons}
+        data-heading={plan.heading}
         style={{ '--zoron-login-dim': `${theme.loginDim}%` } as CSSProperties}
       >
         {plan.layout === 'image' && <LoginImage src={plan.image} />}
@@ -105,16 +106,25 @@ function LoginWelcome({ narrow = false }: { narrow?: boolean }) {
 }
 
 /**
- * Core's AppIcon: on a sign in page (inside `AuthFrame`'s plan), the logo (unless it sits in the corner), the links
- * under it and the welcome text, in a `display: contents` marker that also names core's column for app.css; anywhere
- * else core's element as it is.
+ * `loginHeading: 'name'` with the logo in the corner: the panel's name (core's settings, as AppIcon shows it) leads the
+ * column; the corner then shows the logo without it.
+ */
+function LoginName() {
+  const name = useGlobalStore((state) => state.settings.app.name);
+  return <h1 className='zoron-auth-name'>{name}</h1>;
+}
+
+/**
+ * Core's AppIcon: on a sign in page (inside `AuthFrame`'s plan), the logo (unless it sits in the corner, where the
+ * panel's name may take its place), the links under it and the welcome text, in a `display: contents` marker that also
+ * names core's column for app.css; anywhere else core's element as it is.
  */
 export function AuthLogo({ element }: ComponentProps<typeof AppIcon> & { element: ReactElement }) {
   const plan = useContext(LoginPlanContext);
   if (!plan) return element;
   return (
     <div className='zoron-auth-logo'>
-      {!plan.corner && element}
+      {plan.corner ? plan.heading === 'line' && <LoginName /> : element}
       {(plan.links === 'logo' || plan.links === 'panel') && <LoginLinks place='logo' narrow={plan.links === 'panel'} />}
       {plan.welcome && <LoginWelcome narrow={plan.welcome === 'panel'} />}
     </div>

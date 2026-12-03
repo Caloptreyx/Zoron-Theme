@@ -129,16 +129,17 @@ export function seedTelemetry(history: Telemetry, seed: Seed, size = SAMPLES): T
   };
 }
 
-/** The units a plan limit is shown in, as core's `bytesToString` names them (1024 apart). */
+/** The units a byte figure is shown in, as core's `bytesToString` names them (1024 apart). */
 export const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const;
 export type ByteUnit = (typeof BYTE_UNITS)[number];
 
 /**
- * A plan's memory or disk limit in bytes as the overview and the console both show it: in its largest unit, to one
- * decimal, a whole number without the ".0" (1280 MiB is 1.3 GiB, 1024 MiB is 1 GiB), so a limit is never rounded
- * down to a smaller plan.
+ * A byte figure as both server pages show every one (a plan's limit, memory and disk in use, a network rate, a
+ * total): in its largest unit, to one decimal, a whole number without the ".0" (1280 MiB is 1.3 GiB, 1024 MiB is
+ * 1 GiB, so a limit is never rounded down to a smaller plan), under a byte (or nothing) 0 B, beyond PiB still PiB.
+ * Core's short `bytesToString` form, so "0 B/s" on the overview reads as it does in the console.
  */
-export function limitSize(bytes: number): { value: number; unit: ByteUnit } {
+export function byteSize(bytes: number): { value: number; unit: ByteUnit } {
   if (!(bytes >= 1)) return { value: 0, unit: 'B' };
   const i = Math.min(BYTE_UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   return { value: Number((bytes / 1024 ** i).toFixed(1)), unit: BYTE_UNITS[i] };

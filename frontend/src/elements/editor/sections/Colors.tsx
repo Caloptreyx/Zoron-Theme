@@ -42,7 +42,7 @@ function BrandIdentity() {
             href='/admin/settings'
             target='_blank'
             rel='noopener'
-            className='inline-flex w-fit items-center gap-1 text-xs text-(--zoron-accent-ui) hover:underline'
+            className='inline-flex w-fit items-center gap-1 text-xs text-(--mantine-color-anchor) hover:underline'
           >
             {t('colors.identityLink', {})}
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='text-[0.625rem]' />

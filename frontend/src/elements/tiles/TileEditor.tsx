@@ -7,7 +7,6 @@ import { Button, Modal, ModalFooter, TextInput, Tooltip } from '../../lib/core.t
 import { useZoronTheme } from '../../lib/store.ts';
 import {
   cleanTileName,
-  gameGlyph,
   normalizeTile,
   serverTile,
   TILE_ICONS,
@@ -16,9 +15,10 @@ import {
   TILE_SWATCHES,
   type TileIcon,
   type TileStyle,
+  tileLook,
 } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { TILE_ICON_DEFS, TileSquare } from './TileFace.tsx';
+import { TILE_ICON_DEFS, TileLogoMark, TileSquare } from './TileFace.tsx';
 import { type TileServer, useSaveTile, useServerTile, useServerTiles } from './useTiles.ts';
 
 /**
@@ -43,8 +43,14 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
     icon: icon ?? undefined,
     color: HEX.test(color) ? color.toLowerCase() : undefined,
   };
-  const glyph = useZoronTheme().tileGlyphs ? gameGlyph(server.egg?.name) : null;
-  const preview = serverTile(server.name, draft, glyph);
+  const look = tileLook(useZoronTheme(), server.egg?.name);
+  const glyph = look.glyph ?? null;
+  const preview = serverTile(server.name, draft, look);
+  // the default pick's mark with the colour picked so far (a logo gives way to a colour), and the default colour
+  // with the icon picked so far (a logo's tile is near white)
+  const defaultMark = serverTile(server.name, { color: draft.color }, look);
+  const defaultColor = serverTile(server.name, { icon: draft.icon }, look).background;
+  const defaultLabel = defaultMark.logo ? t('tiles.productLogo', {}) : t('tiles.gameIcon', {});
   const colorInvalid = color !== '' && !HEX.test(color);
   const needle = query.trim().toLowerCase();
   const icons = TILE_ICONS.filter(
@@ -98,15 +104,19 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
           </div>
           <div className='zoron-server-tile-picks' role='group' aria-label={t('tiles.icon', {})}>
             {glyph && (
-              <Tooltip label={t('tiles.gameIcon', {})} classNames={{ tooltip: 'zoron-tip' }}>
+              <Tooltip label={defaultLabel} classNames={{ tooltip: 'zoron-tip' }}>
                 <button
                   type='button'
                   className='zoron-server-tile-pick'
                   aria-pressed={icon === null}
-                  aria-label={t('tiles.gameIcon', {})}
+                  aria-label={defaultLabel}
                   onClick={() => setIcon(null)}
                 >
-                  <FontAwesomeIcon icon={TILE_ICON_DEFS[glyph]} />
+                  {defaultMark.logo ? (
+                    <TileLogoMark logo={defaultMark.logo} />
+                  ) : (
+                    <FontAwesomeIcon icon={TILE_ICON_DEFS[glyph]} />
+                  )}
                 </button>
               </Tooltip>
             )}
@@ -148,7 +158,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
                 className='zoron-server-tile-swatch'
                 aria-pressed={color === ''}
                 aria-label={t('tiles.autoColor', {})}
-                style={{ background: serverTile(server.name).background }}
+                style={{ background: defaultColor }}
                 onClick={() => setColor('')}
               />
             </Tooltip>
@@ -167,7 +177,7 @@ export function TileEditor({ server, onClose }: { server: TileServer; onClose: (
           <ColorInput
             size='sm'
             label={t('tiles.customColor', {})}
-            placeholder='#7c5cff'
+            placeholder='#14b8a6'
             value={color}
             format='hex'
             // an empty or half typed colour has no swatch to show, rather than a white one that reads as picked

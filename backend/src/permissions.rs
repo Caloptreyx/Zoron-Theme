@@ -18,7 +18,7 @@ pub(crate) fn register(builder: ExtensionPermissionsBuilder) -> ExtensionPermiss
     };
     group.add_permission(
         "update",
-        "Allows saving the site theme in the Zoron theme editor without access to the rest of the panel settings.",
+        "Allows saving the site theme in Zoron Studio without access to the rest of the panel settings.",
     );
 
     builder.add_admin_permission_group(GROUP, group)

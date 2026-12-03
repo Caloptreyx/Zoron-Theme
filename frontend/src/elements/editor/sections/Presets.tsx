@@ -34,7 +34,7 @@ function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook
       type='button'
       aria-pressed={selected}
       onClick={() => apply(name, look)}
-      className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border p-1.5 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 ${
+      className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border p-1.5 text-left transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${
         selected
           ? 'border-(--zoron-accent-ui) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
           : 'border-(--mantine-color-default-border) hover:border-(--mantine-color-placeholder)'

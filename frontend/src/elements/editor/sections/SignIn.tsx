@@ -4,10 +4,12 @@ import { SegmentedControl, TextInput } from '../../../lib/core.ts';
 import { useCanEditEmails } from '../../../lib/permissions.ts';
 import {
   LOGIN_BUTTONS,
+  LOGIN_HEADINGS,
   LOGIN_LAYOUTS,
   LOGIN_LINK_PLACES,
   LOGIN_LOGO_PLACES,
   LOGIN_LOGO_SIZES,
+  type LoginHeading,
   type LoginLogoPlace,
   type LoginLogoSize,
   MAX_LOGIN_FOOTER,
@@ -28,6 +30,8 @@ const LINK_PLACE_LABEL = {
 } as const;
 
 const LOGO_PLACE_LABEL = { form: 'signin.form', corner: 'signin.corner' } as const;
+
+const HEADING_LABEL = { core: 'signin.headingCore', name: 'signin.headingName' } as const;
 
 export function SignInSection({ draft, valid, set }: SectionProps) {
   const { t } = useExtTranslations();
@@ -101,6 +105,19 @@ export function SignInSection({ draft, valid, set }: SectionProps) {
             onChange={(place) => set({ loginLogoPlace: place as LoginLogoPlace })}
             data={LOGIN_LOGO_PLACES.map((place) => ({ value: place, label: t(LOGO_PLACE_LABEL[place], {}) }))}
           />
+        </Setting>
+        <Setting field='loginHeading'>
+          <div className='flex flex-col gap-1.5'>
+            <span className='text-sm'>{t('search.loginHeading', {})}</span>
+            <SegmentedControl
+              fullWidth
+              aria-label={t('search.loginHeading', {})}
+              value={valid.loginHeading}
+              onChange={(heading) => set({ loginHeading: heading as LoginHeading })}
+              data={LOGIN_HEADINGS.map((heading) => ({ value: heading, label: t(HEADING_LABEL[heading], {}) }))}
+            />
+            <p className='text-xs text-(--mantine-color-dimmed)'>{t('signin.headingHint', {})}</p>
+          </div>
         </Setting>
       </Group>
 

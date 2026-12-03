@@ -7,7 +7,7 @@
  * `normalizeTiles()` checks every field before anything shows it.
  */
 
-import { contrastRatio, HEX, hsl, mix } from './color.ts';
+import type { ZoronTheme } from './theme.ts';
 
 /** The user setting holding the map. */
 export const TILES_KEY = 'zoron::server_tiles';
@@ -96,9 +96,9 @@ export type ServerTiles = Readonly<Record<string, TileStyle>>;
 
 /**
  * The colours the editor offers: the default tiles' own muted range (50% saturation, 48% lightness), eleven hues
- * round the wheel (with "from the name", one row in the editor).
+ * round the wheel, none of them violet (with "from the name", one row in the editor).
  */
-export const TILE_SWATCHES = [0, 28, 45, 90, 140, 170, 195, 215, 240, 270, 315].map((hue) => hsl(hue, 50, 48));
+export const TILE_SWATCHES = [0, 28, 45, 90, 140, 170, 183, 195, 215, 315, 335].map((hue) => hsl(hue, 50, 48));
 
 /** A server's uuid as core sends it, lower case; the key of every per server map kept in user settings. */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -182,22 +182,105 @@ const GAME_GLYPHS: readonly (readonly [RegExp, TileIcon])[] = [
   [/\b(node ?js|nodejs|python|java|bun|deno|golang|dotnet|lua|generic)\b/, 'terminal'],
 ];
 
-/** The glyph for the game an egg runs, or null when it is not one Zoron knows (the tile keeps its initials). */
-export function gameGlyph(egg: string | null | undefined): TileIcon | null {
-  if (!egg) return null;
-  const key = egg
+/**
+ * Products whose own logo a runtime tile may show (`tileLogos`): eggs that `gameGlyph()` gives a generic glyph
+ * (robot, database, globe, terminal), mapped by `gameLogo()`. The files and their licence: assets/logos/.
+ */
+export const TILE_LOGOS = [
+  'discord',
+  'mariadb',
+  'mysql',
+  'postgresql',
+  'redis',
+  'mongodb',
+  'influxdb',
+  'nginx',
+  'apache',
+  'wordpress',
+  'php',
+  'nodejs',
+  'bun',
+  'deno',
+  'python',
+  'java',
+  'go',
+  'dotnet',
+  'lua',
+] as const;
+export type TileLogo = (typeof TILE_LOGOS)[number];
+
+/** The generic glyphs a product logo may stand in for; a game's glyph never gives way to one. */
+const GENERIC_GLYPHS: readonly TileIcon[] = ['robot', 'database', 'globe', 'terminal'];
+
+/** Egg names (as GAME_GLYPHS reads them) to their product's logo, first match winning: a Discord bot in Python is a bot. */
+const RUNTIME_LOGOS: readonly (readonly [RegExp, TileLogo])[] = [
+  [/\bdiscord\b/, 'discord'],
+  [/\bmariadb\b/, 'mariadb'],
+  [/\bmysql\b/, 'mysql'],
+  [/\bpostgres(ql)?\b/, 'postgresql'],
+  [/\bredis\b/, 'redis'],
+  [/\bmongo(db)?\b/, 'mongodb'],
+  [/\binfluxdb\b/, 'influxdb'],
+  [/\bnginx\b/, 'nginx'],
+  [/\bapache\b/, 'apache'],
+  [/\bwordpress\b/, 'wordpress'],
+  [/\bphp\b/, 'php'],
+  [/\b(node ?js|nodejs)\b/, 'nodejs'],
+  [/\bbun\b/, 'bun'],
+  [/\bdeno\b/, 'deno'],
+  [/\bpython\b/, 'python'],
+  [/\bjava\b/, 'java'],
+  [/\bgo(lang)?\b/, 'go'],
+  [/\bdotnet\b/, 'dotnet'],
+  [/\blua\b/, 'lua'],
+];
+
+/** An egg's name as the patterns read it: lower case, apostrophes dropped, other punctuation a space. */
+function eggKey(egg: string): string {
+  return egg
     .toLowerCase()
     .replace(/['’]/g, '')
     .replace(/[^\p{L}\p{N}&]+/gu, ' ')
     .trim();
+}
+
+/** The glyph for the game an egg runs, or null when it is not one Zoron knows (the tile keeps its initials). */
+export function gameGlyph(egg: string | null | undefined): TileIcon | null {
+  if (!egg) return null;
+  const key = eggKey(egg);
   return GAME_GLYPHS.find(([pattern]) => pattern.test(key))?.[1] ?? null;
 }
 
-/** A name's hue, so a server tile or folder keeps its colour wherever it shows. */
-export function hueOf(name: string): number {
+/** The product logo for an egg that `gameGlyph()` gives a generic glyph, or null (a game, or a product with none). */
+export function gameLogo(egg: string | null | undefined): TileLogo | null {
+  const glyph = gameGlyph(egg);
+  if (!egg || !glyph || !GENERIC_GLYPHS.includes(glyph)) return null;
+  const key = eggKey(egg);
+  return RUNTIME_LOGOS.find(([pattern]) => pattern.test(key))?.[1] ?? null;
+}
+
+/** A name's hash: the seed of its default colour, so a server tile or folder keeps it wherever it shows. */
+export function nameHash(name: string): number {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return Math.abs(hash) % 360;
+  return Math.abs(hash);
+}
+
+/**
+ * The HSL hues that read as violet (OKLCH h270 to 330) at the default tile's saturation and lightness (50%, 48%),
+ * and at its darker gradient stop's (54%, 36%). Folders have their own band (folders.ts).
+ */
+const TILE_VIOLET = [230, 302] as const;
+const TILE_DEEP_VIOLET = [231, 302] as const;
+
+/**
+ * A hue out of a band: one inside turns to its mirror image on the band's nearer side, so the hashed hues keep their
+ * spread and every hue outside the band, and so every name's colour outside it, stays as it was.
+ */
+export function foldHue(hue: number, [lo, hi]: readonly [number, number]): number {
+  const h = ((hue % 360) + 360) % 360;
+  if (h < lo || h > hi) return h;
+  return h - lo < hi - h ? 2 * lo - 1 - h : 2 * hi + 1 - h;
 }
 
 /**
@@ -277,6 +360,8 @@ export type Tile = {
   initials: string;
   /** null shows the initials */
   icon: TileIcon | null;
+  /** the product's own logo, shown in place of `icon` on a neutral tile */
+  logo: TileLogo | null;
   /** a CSS background */
   background: string;
   /** the initials' and icon's colour on it (`--zoron-tile-ink`): white, or black on a light tile */
@@ -284,22 +369,64 @@ export type Tile = {
 };
 
 /**
- * A server's tile. Without a colour of the user's, a muted two step gradient of one hue from the real name, the same
- * in the rail and on the page, kept under 55% saturation so a column of them reads as identity, not a rainbow beside
- * the one accent. Without an icon of the user's, `glyph` (the game's, or null) or the initials.
+ * What the theme gives a default tile beyond its name: the game's glyph (`tileGlyphs`), the product's logo
+ * (`tileLogos`, with the glyphs), and the accent whose tones colour it (`tileColors: 'accent'`; null hashes a hue).
  */
-export function serverTile(name: string, style?: TileStyle, glyph: TileIcon | null = null): Tile {
+export type TileLook = { glyph?: TileIcon | null; logo?: TileLogo | null; accent?: string | null };
+
+type TileTheme = Pick<ZoronTheme, 'tileGlyphs' | 'tileLogos' | 'tileColors' | 'accent'>;
+
+/** The accent default tiles and folders take their tones from, or null while they hash a hue from the name. */
+export const tileAccent = (theme: Partial<Pick<ZoronTheme, 'tileColors'>> & Pick<ZoronTheme, 'accent'>) =>
+  theme.tileColors === 'accent' ? theme.accent : null;
+
+/** The theme's look for the tile of a server running `egg`. */
+export function tileLook(theme: TileTheme, egg: string | null | undefined): TileLook {
+  const glyph = theme.tileGlyphs ? gameGlyph(egg) : null;
+  return { glyph, logo: glyph && theme.tileLogos ? gameLogo(egg) : null, accent: tileAccent(theme) };
+}
+
+/** A logo's tile: near white in both schemes, as the marks are drawn for white, so their own colours read. */
+const LOGO_STOPS = ['#f7f7f7', '#e2e2e2'] as const;
+
+/**
+ * A default tile's two stops in tones of the accent: its hue, with a muted saturation (never above the accent's own,
+ * so a grey accent gives greys) and a lightness picked by the name, so tiles still tell apart.
+ */
+function accentStops(accent: string, hash: number): [string, string] {
+  const [hue, saturation] = toHsl(accent);
+  const tone = Math.floor(hash / 360);
+  const sat = Math.min(saturation, 20 + (tone % 3) * 10);
+  const light = 34 + (Math.floor(tone / 3) % 6) * 3;
+  return [hsl(hue, sat, light), hsl(hue, Math.min(saturation, sat + 4), light - 12)];
+}
+
+/**
+ * A server's tile. Without a colour of the user's, a muted two step gradient of one hue from the real name (never a
+ * violet one), or of the accent's hue with `look.accent`, the same in the rail and on the page, kept under 55%
+ * saturation so a column of them reads as identity, not a rainbow beside the one accent. Without an icon of the
+ * user's, the look's glyph (the game's, or none) or the initials; the look's logo replaces the glyph, on a near
+ * white tile, unless the user picked an icon or a colour.
+ */
+export function serverTile(name: string, style?: TileStyle, look: TileLook = {}): Tile {
   const label = style?.name ?? name;
-  const hue = hueOf(name);
+  const logo = style?.icon || style?.color ? null : (look.logo ?? null);
+  const hash = nameHash(name);
+  const hue = foldHue(hash % 360, TILE_VIOLET);
   // a colour of the user's runs to a darker step of itself
   const [from, to] = style?.color
     ? [style.color, mix(style.color, '#000000', 0.75)]
-    : [hsl(hue, 50, 48), hsl(hue + 18, 54, 36)];
+    : logo
+      ? LOGO_STOPS
+      : look.accent
+        ? accentStops(look.accent, hash)
+        : [hsl(hue, 50, 48), hsl(foldHue(hue + 18, TILE_DEEP_VIOLET), 54, 36)];
   return {
     label,
     custom: style?.name !== undefined,
     initials: initialsOf(label),
-    icon: style?.icon === TILE_INITIALS ? null : (style?.icon ?? glyph),
+    icon: style?.icon === TILE_INITIALS ? null : (style?.icon ?? look.glyph ?? null),
+    logo,
     background: `linear-gradient(135deg,${from},${to})`,
     // the glyph sits on the gradient's middle: white where it reads 4.5:1 there, else black, which then always does
     ink: contrastRatio('#ffffff', mix(from, to, 0.5)) >= 4.5 ? '#ffffff' : '#000000',

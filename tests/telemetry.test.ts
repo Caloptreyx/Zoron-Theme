@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  byteSize,
   coreCount,
   EMPTY_TELEMETRY,
   type HistoryPoint,
   historySeed,
-  limitSize,
   pushSample,
   ratesOf,
   SAMPLES,
@@ -157,12 +157,23 @@ describe('console telemetry', () => {
 
   test('a plan limit shows to one decimal in its largest unit, never rounded down to a smaller plan', () => {
     const mib = 1024 * 1024;
-    assert.deepEqual(limitSize(1280 * mib), { value: 1.3, unit: 'GiB' });
-    assert.deepEqual(limitSize(1024 * mib), { value: 1, unit: 'GiB' });
-    assert.deepEqual(limitSize(1536 * mib), { value: 1.5, unit: 'GiB' });
-    assert.deepEqual(limitSize(1000 * mib), { value: 1000, unit: 'MiB' });
-    assert.deepEqual(limitSize(20 * 1024 * mib), { value: 20, unit: 'GiB' });
-    assert.deepEqual(limitSize(0), { value: 0, unit: 'B' });
+    assert.deepEqual(byteSize(1280 * mib), { value: 1.3, unit: 'GiB' });
+    assert.deepEqual(byteSize(1024 * mib), { value: 1, unit: 'GiB' });
+    assert.deepEqual(byteSize(1536 * mib), { value: 1.5, unit: 'GiB' });
+    assert.deepEqual(byteSize(1000 * mib), { value: 1000, unit: 'MiB' });
+    assert.deepEqual(byteSize(20 * 1024 * mib), { value: 20, unit: 'GiB' });
+    assert.deepEqual(byteSize(0), { value: 0, unit: 'B' });
+  });
+
+  test('a live rate reads in the short unit form on both pages, idle included', () => {
+    // what a stopped server or an empty window gives: no "0 Bytes", no NaN
+    assert.deepEqual(byteSize(0.4), { value: 0, unit: 'B' });
+    assert.deepEqual(byteSize(Number.NaN), { value: 0, unit: 'B' });
+    assert.deepEqual(byteSize(512.6), { value: 512.6, unit: 'B' });
+    assert.deepEqual(byteSize(1023), { value: 1023, unit: 'B' });
+    assert.deepEqual(byteSize(1500.7), { value: 1.5, unit: 'KiB' });
+    // past the last unit it stays in PiB rather than running off the list
+    assert.deepEqual(byteSize(1024 ** 6 * 3), { value: 3072, unit: 'PiB' });
   });
 
   test('a CPU limit reads as cores', () => {

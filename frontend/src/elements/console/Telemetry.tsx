@@ -5,7 +5,6 @@ import { Link } from 'react-router';
 import type { ConsoleGraph, ConsoleMetric } from '../../lib/theme.ts';
 import {
   axiosInstance,
-  bytesToString,
   mapUnitToLocale,
   mbToBytes,
   Tooltip,
@@ -15,11 +14,11 @@ import {
 import { corePages } from '../../lib/routes.ts';
 import { useExtTranslations } from '../../translations.ts';
 import {
+  byteSize,
   coreCount,
   EMPTY_TELEMETRY,
   type HistoryPoint,
   historySeed,
-  limitSize,
   SAMPLES,
   seedTelemetry,
   sparkBars,
@@ -89,15 +88,18 @@ export function useTelemetry(seed: boolean) {
   return history;
 }
 
-/** A plan's memory or disk limit as both server pages show it (limitSize: 1280 MiB is "1.3 GiB"). */
-export function formatLimit(bytes: number): string {
-  const { value, unit } = limitSize(bytes);
+/**
+ * A byte figure as both server pages show it, limits, live values, rates and totals alike (byteSize: 1280 MiB is
+ * "1.3 GiB", nothing is "0 B").
+ */
+export function formatBytes(bytes: number): string {
+  const { value, unit } = byteSize(bytes);
   return `${value} ${mapUnitToLocale(unit)}`;
 }
 
 /**
  * The server's limits, each the scale its figure is drawn against (null without one: core's 0 is unlimited) and the
- * limit as text: CPU in cores ("1 core", "2.5 cores"), memory and disk by formatLimit.
+ * limit as text: CPU in cores ("1 core", "2.5 cores"), memory and disk by formatBytes.
  */
 export function useLimits() {
   const { t } = useExtTranslations();
@@ -110,8 +112,8 @@ export function useLimits() {
       max: limits.cpu > 0 ? limits.cpu : null,
       text: limits.cpu > 0 ? t(cores === 1 ? 'overview.core' : 'overview.cores', { count: `${cores}` }) : null,
     },
-    memory: { max: memory, text: memory === null ? null : formatLimit(memory) },
-    disk: { max: disk, text: disk === null ? null : formatLimit(disk) },
+    memory: { max: memory, text: memory === null ? null : formatBytes(memory) },
+    disk: { max: disk, text: disk === null ? null : formatBytes(disk) },
   };
 }
 
@@ -193,15 +195,14 @@ export function Telemetry({
   const history = useTelemetry(graph !== 'none');
   const limits = useLimits();
 
-  const bytes = (value: number) => bytesToString(value, 1, true);
   const titled = (label: string, value: string, limit: string | null) =>
     limit === null ? t('console.noLimit', { label, value }) : t('console.ofLimit', { label, value, limit });
 
   const cpu = `${(live ? (stats?.cpuAbsolute ?? 0) : 0).toFixed(1)}%`;
-  const memory = bytes(live ? (stats?.memoryBytes ?? 0) : 0);
-  const disk = bytes(stats?.diskBytes ?? 0);
-  const rx = t('console.rate', { amount: bytes(live ? (history.rx.at(-1) ?? 0) : 0) });
-  const tx = t('console.rate', { amount: bytes(live ? (history.tx.at(-1) ?? 0) : 0) });
+  const memory = formatBytes(live ? (stats?.memoryBytes ?? 0) : 0);
+  const disk = formatBytes(stats?.diskBytes ?? 0);
+  const rx = t('console.rate', { amount: formatBytes(live ? (history.rx.at(-1) ?? 0) : 0) });
+  const tx = t('console.rate', { amount: formatBytes(live ? (history.tx.at(-1) ?? 0) : 0) });
 
   const meters: Record<ConsoleMetric, { label: string; value: string; title: string; samples: number[]; max: number }> =
     {
@@ -232,7 +233,7 @@ export function Telemetry({
         title: t('console.received', {
           label: t('console.netIn', {}),
           value: rx,
-          total: bytes(stats?.network.rxBytes ?? 0),
+          total: formatBytes(stats?.network.rxBytes ?? 0),
         }),
         samples: history.rx,
         max: NETWORK_FLOOR,
@@ -243,7 +244,7 @@ export function Telemetry({
         title: t('console.sent', {
           label: t('console.netOut', {}),
           value: tx,
-          total: bytes(stats?.network.txBytes ?? 0),
+          total: formatBytes(stats?.network.txBytes ?? 0),
         }),
         samples: history.tx,
         max: NETWORK_FLOOR,

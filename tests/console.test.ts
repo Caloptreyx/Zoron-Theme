@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   barLayout,
+  barNarrowAt,
   bufferText,
   commandOf,
   logFileName,
@@ -189,6 +190,26 @@ describe('console page', () => {
     assert.equal(toggleBar(['identity'], [], false), null);
     assert.deepEqual(shownBarItems(['identity', 'metrics', 'power'], []), ['identity', 'power']);
     assert.deepEqual(shownBarItems(['metrics'], ['cpu']), ['metrics']);
+  });
+
+  test('the figures take a row of their own before their sparklines would squeeze', () => {
+    const five = {
+      consoleMetrics: ['cpu', 'memory', 'disk', 'netIn', 'netOut'],
+      consoleFigureStyle: 'inline',
+      consoleGraphs: 'area',
+    } as const;
+    const full = ['identity', 'metrics', 'power'] as ConsoleBarItem[];
+    const inline = barNarrowAt(full, true, five);
+    // a 1440 window with the side panel open leaves the workspace about 68rem: five figures beside the rest don't fit
+    assert.ok(inline > 68);
+    // stacked figures, or figures without graphs, keep one row in less room; fewer figures too
+    assert.ok(barNarrowAt(full, true, { ...five, consoleFigureStyle: 'stacked' }) <= 68);
+    assert.ok(barNarrowAt(full, true, { ...five, consoleGraphs: 'none' }) < inline);
+    assert.ok(barNarrowAt(full, true, { ...five, consoleMetrics: ['cpu', 'memory'] }) < inline);
+    // never earlier than the original 60rem break, and a bar without the figures has nothing to move
+    assert.equal(barNarrowAt(['metrics'], false, { ...five, consoleMetrics: ['cpu'] }), 60);
+    assert.equal(barNarrowAt(['identity', 'power'], true, five), 60);
+    assert.equal(barNarrowAt(full, true, { ...five, consoleMetrics: [] }), 60);
   });
 });
 

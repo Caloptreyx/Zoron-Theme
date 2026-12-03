@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { hsl, toHsl } from '../frontend/src/lib/color.ts';
+import { DEFAULT_THEME, PRESETS } from '../frontend/src/lib/theme.ts';
 import {
   dropAction,
   dropPart,
+  folderColor,
   looseServers,
   orderGroupServers,
   parseOpenFolders,
   stepAction,
 } from '../frontend/src/elements/shell/folders.ts';
+import { isViolet, oldHue, randomNames } from './oklch.ts';
 
 const server = (uuid: string) => ({ uuid, name: uuid });
 const group = (uuid: string, serverOrder: string[]) => ({ uuid, name: uuid, order: 0, serverOrder });
@@ -137,5 +141,34 @@ describe('rail folders', () => {
       order: ['g2', 'g1'],
     });
     assert.equal(stepAction({ kind: 'folder', groupUuid: 'g2' }, ['g1', 'g2'], 1, groups), null);
+  });
+
+  test('no default folder colour is violet; every other name keeps its old colour', () => {
+    let kept = 0;
+    for (const name of randomNames(10_000)) {
+      const color = folderColor(name);
+      assert.ok(!isViolet(color), `${name}: ${color}`);
+      assert.ok(!isViolet(folderColor(name, DEFAULT_THEME.accent)), name);
+      const old = hsl(oldHue(name), 45, 62);
+      if (!isViolet(old)) {
+        kept++;
+        assert.equal(color, old, name);
+      }
+    }
+    // about one name in five had a violet folder and changed; the rest stayed
+    assert.ok(kept > 7000 && kept < 9000, `${kept} kept`);
+  });
+
+  test("with accent tones a folder takes the accent's hue, muted, its lightness from the name", () => {
+    for (const accent of PRESETS.map((preset) => preset.look.accent)) {
+      const [hue, saturation] = toHsl(accent);
+      const colors = randomNames(100).map((name) => folderColor(name, accent));
+      for (const color of colors) {
+        const [h, s] = toHsl(color);
+        assert.ok(s <= Math.min(saturation, 42) + 1.5, `${accent}: ${color}`);
+        if (s > 8) assert.ok(Math.abs(((h - hue + 540) % 360) - 180) < 8, `${accent}: ${color} off hue`);
+      }
+      assert.ok(new Set(colors).size >= 4, accent);
+    }
   });
 });

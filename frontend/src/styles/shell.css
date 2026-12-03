@@ -110,12 +110,6 @@ html[data-zoron] .zoron-panel[data-collapsed] {
   width: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html[data-zoron] .zoron-panel {
-    transition: none;
-  }
-}
-
 /* core's server block and account card read as part of the panel, not cards floating on it */
 html[data-zoron] .zoron-panel .mantine-Card-root {
   background-color: color-mix(in srgb, var(--mantine-color-text) 4%, transparent);
@@ -184,6 +178,8 @@ html[data-zoron] .zoron-panel-scroll {
     );
     animation: zoron-scroll-fade linear both;
     animation-timeline: scroll(self);
+    /* a control Tab scrolls into view stops clear of the fade, so its focus ring shows whole */
+    scroll-padding-block: 28px;
   }
 }
 
@@ -213,7 +209,7 @@ html[data-zoron] .zoron-rail-btn {
     background-color 200ms ease,
     color 200ms ease,
     box-shadow 240ms ease,
-    transform 140ms var(--zoron-ease);
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 html[data-zoron] .zoron-rail-btn::before {
@@ -242,7 +238,14 @@ html[data-zoron] .zoron-rail-btn::before {
 }
 
 html[data-zoron] .zoron-rail-btn:active {
-  transform: scale(0.94);
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
+}
+
+/* a switch that is on (the rail's Reduce motion): an accent tint, as a chip that is on */
+html[data-zoron] .zoron-rail-btn[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
+  color: var(--zoron-accent-ui);
 }
 
 html[data-zoron] .zoron-rail-btn:focus-visible {
@@ -452,7 +455,7 @@ html[data-zoron] .zoron-rail-servers[data-drop='onto'] {
 
 html[data-zoron] .zoron-rail-ghost {
   border-radius: 14px;
-  box-shadow: 0 14px 30px -10px rgb(0 0 0 / 0.55);
+  box-shadow: 0 14px 30px -10px var(--zoron-shadow-color);
   cursor: grabbing;
 }
 
@@ -495,8 +498,13 @@ html[data-zoron] .zoron-rail-name {
  * Core's power rows as the console's quiet segmented control, each action's colour as text on a hairline outline, a
  * tint under the pointer and a fill only while pressed: the server block pinned above the panel's menu and the
  * overview's header (`.zoron-ov-power`). The overview and the console have their own power, so there the server
- * block's row leaves (`data-page-power`, elements/shell/nav.ts).
+ * block's row leaves (`data-page-power`, elements/shell/nav.ts). The overview's group sits beside its shortcuts
+ * (`default` buttons), so it takes their fill (`--zoron-power-fill`): one secondary look in the row.
  */
+html[data-zoron] .zoron-ov-power {
+  --zoron-power-fill: var(--mantine-color-default);
+}
+
 html[data-zoron] :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power) > div:has(.mantine-Button-root) {
   gap: 0;
 }
@@ -512,7 +520,7 @@ html[data-zoron]
   --zoron-power-tone: var(--mantine-color-text);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 0;
-  background: transparent;
+  background: var(--zoron-power-fill, transparent);
   color: var(--zoron-power-tone);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -520,6 +528,16 @@ html[data-zoron]
 
 html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-root) .mantine-Button-root {
   height: 30px;
+}
+
+/* a coarse pointer: power 44px tall (the server strip's too, a `.zoron-ov-power`); the segments share a hairline */
+@media (pointer: coarse) {
+  html[data-zoron]
+    :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
+    > div:has(.mantine-Button-root)
+    .mantine-Button-root {
+    min-height: 2.75rem;
+  }
 }
 
 html[data-zoron]
@@ -588,7 +606,7 @@ html[data-zoron]
     :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
     > div:has(.mantine-Button-root)
     .mantine-Button-root:not(:disabled):hover {
-    background: color-mix(in srgb, var(--zoron-power-tone) 12%, transparent);
+    background: color-mix(in srgb, var(--zoron-power-tone) 12%, var(--zoron-power-fill, transparent));
   }
 }
 
@@ -596,14 +614,14 @@ html[data-zoron]
   :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
   .mantine-Button-root:not(:disabled):active {
-  background: color-mix(in srgb, var(--zoron-power-tone) 24%, transparent);
+  background: color-mix(in srgb, var(--zoron-power-tone) 24%, var(--zoron-power-fill, transparent));
 }
 
 html[data-zoron]
   :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
   > div:has(.mantine-Button-root)
   .mantine-Button-root:disabled {
-  background: transparent;
+  background: var(--zoron-power-fill, transparent);
   color: var(--mantine-color-dimmed);
   opacity: 0.6;
 }
@@ -714,7 +732,7 @@ html[data-zoron] .zoron-phonebar-icon {
   font-size: 1.05rem;
   transition:
     background-color 200ms ease,
-    transform 140ms var(--zoron-ease);
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 html[data-zoron] .zoron-phonebar-name {
@@ -735,7 +753,8 @@ html[data-zoron] .zoron-phonebar-item[data-active] .zoron-phonebar-icon {
 }
 
 html[data-zoron] .zoron-phonebar-item:active .zoron-phonebar-icon {
-  transform: scale(0.94);
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
 }
 
 html[data-zoron] .zoron-phonebar-item:focus-visible {
@@ -746,12 +765,6 @@ html[data-zoron] .zoron-phonebar-item:focus-visible {
 @media (hover: hover) {
   html[data-zoron] .zoron-phonebar-item:hover {
     color: var(--mantine-color-text);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-zoron] .zoron-phonebar {
-    transition: none;
   }
 }
 

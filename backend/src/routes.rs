@@ -43,7 +43,9 @@ pub(crate) fn store_theme(
         Some(_) => return Err(StoreError::Bad("theme must be an object")),
     };
     if serialized.len() > MAX_THEME_BYTES {
-        return Err(StoreError::Bad("theme is too large"));
+        return Err(StoreError::Bad(
+            "The theme is over 64 KB. Shorten the notes, links or commands and save again.",
+        ));
     }
     if let Some(base) = base
         && base != version(&stored.theme)

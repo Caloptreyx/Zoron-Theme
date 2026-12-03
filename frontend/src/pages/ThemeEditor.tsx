@@ -91,6 +91,7 @@ import {
   savedTheme,
   sendPickMode,
   sendPreview,
+  useResting,
 } from '../lib/store.ts';
 import { DEFAULT_THEME, normalizeTheme, SAFE_URL, sameTheme, type ZoronTheme } from '../lib/theme.ts';
 import { useExtTranslations } from '../translations.ts';
@@ -245,6 +246,9 @@ export default function ThemeEditor() {
   const [serverId, setServerId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [stage, setStage] = useState({ width: 0, height: 0 });
+  // the stage's first measures (as Studio lays out) size the frame at once; only later changes animate its width
+  const [sized, setSized] = useState(false);
+  const resting = useResting();
   // the draft can hold half typed colours; the preview, drawings and checks use the last valid one
   const [valid, setValid] = useState(draft);
   // held down on the compare button: the frame shows the saved theme until it is let go
@@ -341,9 +345,17 @@ export default function ThemeEditor() {
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setStage({ width: el.clientWidth, height: el.clientHeight }));
+    let settle = 0;
+    const observer = new ResizeObserver(() => {
+      setStage({ width: el.clientWidth, height: el.clientHeight });
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => setSized(true), 200);
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(settle);
+    };
   }, []);
 
   useEffect(() => {
@@ -1008,7 +1020,7 @@ export default function ThemeEditor() {
                 </span>
               </div>
               <div
-                className='relative shrink-0 overflow-hidden rounded-2xl border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] transition-[width] duration-300 motion-reduce:transition-none'
+                className={`relative shrink-0 overflow-hidden rounded-2xl border border-(--mantine-color-default-border) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] ${sized && !resting ? 'transition-[width] duration-300' : ''}`}
                 style={{ width: frameWidth, height: logicalHeight * scale }}
               >
                 {load === 'pending' && (

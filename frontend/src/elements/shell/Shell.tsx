@@ -12,7 +12,7 @@ import {
   useServerStore,
   useVisualViewportBottomInset,
 } from '../../lib/core.ts';
-import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
+import { inPreviewFrame, useResting, useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { TileSquare } from '../tiles/TileFace.tsx';
 import { type TileServer, useServerTile } from '../tiles/useTiles.ts';
@@ -80,6 +80,7 @@ function RailShell({ header, footer, children }: SidebarProps) {
   const [toggled, setToggled] = useState(readPanel);
   const collapsed = panelCollapsed(toggled, theme);
   const phoneBar = theme.phoneNav === 'bar';
+  const resting = useResting();
 
   // as core's drawer: closed by a navigation and by the quick actions palette opening over it
   useEffect(() => setDrawer(false), [pathname]);
@@ -188,6 +189,8 @@ function RailShell({ header, footer, children }: SidebarProps) {
         size='min(360px, calc(100vw - 3rem))'
         padding={0}
         classNames={{ content: 'zoron-drawer' }}
+        // resting motion (reduced, or 'none'): the drawer is there at once rather than sliding
+        transitionProps={resting ? { duration: 0 } : undefined}
         styles={{ body: { height: '100%' } }}
       >
         <div className='flex h-full'>

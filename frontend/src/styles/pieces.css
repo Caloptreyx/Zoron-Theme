@@ -18,9 +18,10 @@ html[data-zoron-titles='gradient'] .zoron-greeting-title {
 }
 
 /* an entrance (the greeting, Studio's section) plays as the page changes, never on a load: not while
-   `data-zoron-landing` holds, nor on the ones on screen when it ended (`data-zoron-landed`, lib/store.ts) */
+   `data-zoron-landing` holds, nor on the ones on screen when it ended (`data-zoron-landed`, lib/store.ts); not with
+   motion 'none' */
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-zoron-landing]) .zoron-pop:not([data-zoron-landed]) {
+  html:not([data-zoron-landing], [data-zoron-motion='none']) .zoron-pop:not([data-zoron-landed]) {
     animation: zoron-pop 360ms var(--zoron-ease, ease-out) both;
   }
 }

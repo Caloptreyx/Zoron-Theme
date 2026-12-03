@@ -20,7 +20,10 @@ export function MotionSection({ valid, set }: SectionProps) {
         </Setting>
       </Group>
       {valid.motion !== 'none' && (
-        <Group title={t('motion.transition', {})}>
+        <Group
+          title={t('motion.transition', {})}
+          hint={valid.motion === 'subtle' ? t('motion.transitionSubtle', {}) : undefined}
+        >
           <ChoiceTiles
             field='pageTransition'
             columns={4}
@@ -38,6 +41,13 @@ export function MotionSection({ valid, set }: SectionProps) {
             description={t('motion.liftHint', {})}
             checked={valid.hoverLift}
             onChange={(hoverLift) => set({ hoverLift })}
+          />
+          <ToggleField
+            field='railMotionToggle'
+            label={t('motion.railToggle', {})}
+            description={t('motion.railToggleHint', {})}
+            checked={valid.railMotionToggle}
+            onChange={(railMotionToggle) => set({ railMotionToggle })}
           />
         </Group>
       )}

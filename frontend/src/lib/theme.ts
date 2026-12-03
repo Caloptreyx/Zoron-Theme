@@ -32,7 +32,10 @@ export const NAV_STYLES = ['pill', 'glow', 'bar', 'subtle'] as const;
 export type NavStyle = (typeof NAV_STYLES)[number];
 export const DENSITIES = ['compact', 'comfortable', 'spacious'] as const;
 export type Density = (typeof DENSITIES)[number];
-/** 'subtle' keeps hovers and page transitions but stops the backdrop drifting; 'none' turns every animation off. */
+/**
+ * 'subtle' keeps hovers but stops the backdrop drifting and plays every page transition as a short fade; 'none'
+ * turns every animation off.
+ */
 export const MOTIONS = ['full', 'subtle', 'none'] as const;
 export type Motion = (typeof MOTIONS)[number];
 export const TRANSITIONS = ['rise', 'fade', 'zoom', 'none'] as const;
@@ -1955,6 +1958,22 @@ export function contrastIssues(t: ZoronTheme): ContrastIssue[] {
     .filter((issue) => issue.ratio < issue.min);
 }
 
+/**
+ * The visitor's own "Reduce motion" (`railMotionToggle`, kept in this browser under MOTION_PREF_KEY): while the site
+ * offers the switch (the rail layout with `railMotionToggle`), 'reduce' rests every animation for them, as `motion:
+ * 'none'` does.
+ */
+export type MotionPref = 'reduce' | null;
+export const MOTION_PREF_KEY = 'zoron:motion';
+
+export const parseMotionPref = (raw: string | null): MotionPref => (raw === 'reduce' ? 'reduce' : null);
+
+/** `t` as the visitor sees it with their motion choice; the theme itself when the site offers no switch. */
+export function withMotionPref(t: ZoronTheme, pref: MotionPref): ZoronTheme {
+  if (pref !== 'reduce' || !t.railMotionToggle || t.sidebar !== 'rail' || t.motion === 'none') return t;
+  return { ...t, motion: 'none' };
+}
+
 /** What static CSS (app.css) keys off; every value is an allow listed choice. */
 export function themeAttributes(t: ZoronTheme): Record<string, string> {
   return {
@@ -1968,7 +1987,9 @@ export function themeAttributes(t: ZoronTheme): Record<string, string> {
     zoronButtons: t.buttonStyle,
     zoronNav: t.navStyle,
     zoronMotion: t.motion,
-    zoronTransition: t.motion === 'none' ? 'none' : t.pageTransition,
+    // 'subtle' turns any of the moving transitions into the short fade
+    zoronTransition:
+      t.motion === 'none' || t.pageTransition === 'none' ? 'none' : t.motion === 'subtle' ? 'subtle' : t.pageTransition,
     zoronLift: t.hoverLift && t.motion !== 'none' ? 'on' : 'off',
     zoronTitles: t.gradientTitles ? 'gradient' : 'plain',
     zoronTerminal: t.terminalScheme === 'panel' ? 'panel' : 'custom',
@@ -1976,6 +1997,8 @@ export function themeAttributes(t: ZoronTheme): Record<string, string> {
     zoronTabs: t.tabStyle,
     zoronWidth: t.contentWidth,
     zoronPageTitle: t.pageTitle,
+    zoronTouch: t.touchSize,
+    zoronLinks: t.linkStyle,
   };
 }
 
@@ -2095,6 +2118,19 @@ export function buildCss(t: ZoronTheme): string {
   const gray = [0.03, 0.06, 0.09, 0.13, 0.19, 0.33, 0.5, 0.7, 0.8, 0.88].map((w) => mix(light.text, light.surface, w));
   const lightInk = lightOn(t.accent);
   const lightAccentUi = lightOn(t.accent, 3);
+  // muted text also lands on the faint ink tints Zoron paints (chips, the server block's row): the lightest step from
+  // Mantine's own weight that reads at 4.5:1 there too
+  const dimPapers = [
+    light.surface,
+    light.background,
+    mix(light.text, light.background, 0.04),
+    mix(light.text, light.surface, 0.04),
+  ];
+  const lightDimmed =
+    [0.62, 0.63, 0.64, 0.66, 0.68]
+      .map((w) => mix(light.text, light.surface, w))
+      .find((c) => dimPapers.every((p) => contrastRatio(c, p) >= 4.5)) ??
+    readable(mix(light.text, light.surface, 0.68), light.text, dimPapers);
   const lightScheme: Vars = [
     ...scale('gray', gray),
     ...surfaceVars(t, light, false),
@@ -2103,7 +2139,7 @@ export function buildCss(t: ZoronTheme): string {
     ['--mantine-color-bright', light.text],
     ['--mantine-color-body', light.background],
     ['--mantine-color-text', light.text],
-    ['--mantine-color-dimmed', mix(light.text, light.surface, 0.62)],
+    ['--mantine-color-dimmed', lightDimmed],
     ['--mantine-color-placeholder', lightOn(gray[5])],
     ['--mantine-color-default', light.surface],
     ['--mantine-color-default-hover', gray[0]],
@@ -2152,7 +2188,8 @@ export function buildCss(t: ZoronTheme): string {
   // status colours repaint their Mantine palette and the server state dots; the scales go in plain html:root, the
   // variants in the scheme blocks because core and Mantine pin those on `:root[data-mantine-color-scheme]`. Unset,
   // core keeps Mantine's own, except where its light variants fail: those are picked by contrast like the rest.
-  // A filled colour whose white labels cannot read keeps its shade and gets dark labels (`inkRules`).
+  // A filled colour whose white labels cannot read keeps its shade and gets dark labels (`inkRules`), set or not
+  // (Mantine's green filled is 3.45:1 under white).
   const inkRules: string[] = [];
   const filled = (block: Vars, scheme: 'dark' | 'light', name: string, s: string[], white: string) => {
     const { fill, ink } = statusFill(s, white);
@@ -2178,9 +2215,9 @@ export function buildCss(t: ZoronTheme): string {
   for (const [value, name] of status) {
     const s = value ? shades(value) : MANTINE_STATUS[name];
     const lightText = lightOn(s[6]);
+    filled(darkScheme, 'dark', name, s, '#ffffff');
     if (value) {
       shared.push(...scale(name, s));
-      filled(darkScheme, 'dark', name, s, '#ffffff');
       darkScheme.push(
         [`--mantine-color-${name}-light`, alpha(value, 0.16)],
         [`--mantine-color-${name}-light-hover`, alpha(value, 0.24)],
@@ -2243,6 +2280,19 @@ export function buildCss(t: ZoronTheme): string {
     `html:root .mantine-Badge-root:is(${fill('--badge-bg')},:not([style*="--badge-bg"])){--badge-color:var(--zoron-accent-ink)!important;}`,
     ...inkRules,
   );
+
+  // a pale or deep accent whose fill does not stand off the card and the page at 3:1 gives the filled primary an edge
+  // in the scheme's indicator shade; soft and outline buttons draw their own edge
+  const buttonFills = t.buttonStyle === 'gradient' ? [t.accent, t.accent2] : [t.accent];
+  for (const [scheme, papers] of [
+    ['dark', [t.surface, t.background]],
+    ['light', [light.surface, light.background]],
+  ] as const) {
+    if (buttonFills.every((f) => papers.every((p) => contrastRatio(f, p) >= 3))) continue;
+    css.push(
+      `html:root[data-mantine-color-scheme="${scheme}"]:is([data-zoron-buttons="solid"],[data-zoron-buttons="gradient"]) .mantine-Button-root[data-variant="filled"]${fill('--button-bg')}:not(:disabled,[data-disabled]){border-color:var(--zoron-accent-ui);}`,
+    );
+  }
 
   return css.join('\n');
 }

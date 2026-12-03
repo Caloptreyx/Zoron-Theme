@@ -23,13 +23,13 @@ import {
   useServerStore,
   useVisualViewportBottomInset,
 } from '../../lib/core.ts';
-import { useZoronTheme } from '../../lib/store.ts';
+import { useResting, useZoronTheme } from '../../lib/store.ts';
 import { type ConsoleBarItem, DETAILS_OPEN, type DetailsOpen, terminalPalette } from '../../lib/theme.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { phaseOf } from '../home/home.ts';
 import { TileHeading } from '../tiles/TileFace.tsx';
 import { useServerTile } from '../tiles/useTiles.ts';
-import { barLayout, schemeInk, shownBarItems, toggleBar } from './console.ts';
+import { barLayout, barNarrowAt, schemeInk, shownBarItems, toggleBar } from './console.ts';
 import { Inspector, type InspectorTab, useInspectorTabs } from './Inspector.tsx';
 import { CommandChips } from './QuickCommands.tsx';
 import { Telemetry } from './Telemetry.tsx';
@@ -136,22 +136,48 @@ function readPanel(): PanelChoice | null {
 }
 
 /**
+ * Whether `node` is narrower than `rem` root ems: measured before the first paint and again as it resizes, so the
+ * state changes only when the width crosses it.
+ */
+function useNarrowerThan(node: RefObject<HTMLElement | null>, rem: number): boolean {
+  const [narrower, setNarrower] = useState(false);
+  useLayoutEffect(() => {
+    const element = node.current;
+    if (!element) return;
+    const update = () => {
+      const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setNarrower(element.getBoundingClientRect().width < rem * size);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    update();
+    return () => observer.disconnect();
+  }, [node, rem]);
+  return narrower;
+}
+
+/**
  * One of the workspace's bars, the top one (`header`) or the one under the terminal (`footer`): `children` are its
  * pieces in the order of `items`, the inspector toggle last with `toggle`. Its grid at each size comes from
  * barLayout() as custom properties app.css reads (area names only, never theme text); the top one also carries the
- * window frame's grid, with its dots first.
+ * window frame's grid, with its dots first. Under `narrowAt` rem of its own width (the workspace's; barNarrowAt()) it
+ * is `data-rows='2'`, the figures on a row of their own.
  */
 function CommandBar({
   place,
   items,
   toggle,
+  narrowAt,
   children,
 }: {
   place: 'top' | 'bottom';
   items: readonly ConsoleBarItem[];
   toggle: boolean;
+  narrowAt: number;
   children: ReactNode;
 }) {
+  const box = useRef<HTMLElement>(null);
+  const rows = useNarrowerThan(box, narrowAt) ? '2' : undefined;
   const grid = barLayout(items, toggle);
   const vars: Record<string, string> = {
     '--zoron-bar-areas': grid.wide.areas,
@@ -163,7 +189,7 @@ function CommandBar({
   };
   if (place === 'bottom') {
     return (
-      <footer className='zoron-con-bar' data-place='bottom' style={vars as CSSProperties}>
+      <footer ref={box} className='zoron-con-bar' data-place='bottom' data-rows={rows} style={vars as CSSProperties}>
         {children}
       </footer>
     );
@@ -176,7 +202,7 @@ function CommandBar({
   vars['--zoron-bar-areas-phone-dots'] = dotted.phone.areas;
   vars['--zoron-bar-cols-phone-dots'] = dotted.phone.columns;
   return (
-    <header className='zoron-con-bar' data-place='top' style={vars as CSSProperties}>
+    <header ref={box} className='zoron-con-bar' data-place='top' data-rows={rows} style={vars as CSSProperties}>
       {children}
     </header>
   );
@@ -209,6 +235,7 @@ function ConsolePage() {
   const aside = useRef<HTMLElement>(null);
   const size = usePageSize(root);
   const dark = useComputedColorScheme('dark') === 'dark';
+  const resting = useResting();
   // the visitor's own choice, applied while the theme's default is the one they toggled against
   const [choice, setChoice] = useState(readPanel);
   // the sliding panel and the phone's sheet open on demand, never on load, and only at the size they were opened
@@ -342,6 +369,7 @@ function ConsolePage() {
         data-side={theme.consoleInspector === 'left' ? 'left' : undefined}
         data-density={theme.consoleDensity}
         data-chips={theme.consoleChips}
+        data-figures={theme.consoleFigureStyle}
         data-keyboard={keyboardInset > 0 || undefined}
         style={
           {
@@ -352,7 +380,12 @@ function ConsolePage() {
         }
       >
         {(top.length > 0 || togglePlace === 'top') && (
-          <CommandBar place='top' items={top} toggle={togglePlace === 'top'}>
+          <CommandBar
+            place='top'
+            items={top}
+            toggle={togglePlace === 'top'}
+            narrowAt={barNarrowAt(top, togglePlace === 'top', theme)}
+          >
             {top.map(piece)}
             {togglePlace === 'top' && toggle}
           </CommandBar>
@@ -378,7 +411,12 @@ function ConsolePage() {
         </div>
 
         {(bottom.length > 0 || togglePlace === 'bottom') && (
-          <CommandBar place='bottom' items={bottom} toggle={togglePlace === 'bottom'}>
+          <CommandBar
+            place='bottom'
+            items={bottom}
+            toggle={togglePlace === 'bottom'}
+            narrowAt={barNarrowAt(bottom, togglePlace === 'bottom', theme)}
+          >
             {bottom.map(piece)}
             {togglePlace === 'bottom' && toggle}
           </CommandBar>
@@ -392,6 +430,8 @@ function ConsolePage() {
             position='bottom'
             title={tabbed ? tile.label : t('console.details', {})}
             classNames={{ content: 'zoron-sheet', header: 'zoron-sheet-header', body: 'zoron-sheet-body' }}
+            // resting motion (reduced, or 'none'): the sheet is there at once rather than sliding up
+            transitionProps={resting ? { duration: 0 } : undefined}
           >
             <Inspector tab={tab} onTab={setTab} />
           </Drawer>

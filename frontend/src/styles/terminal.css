@@ -40,11 +40,9 @@ html[data-zoron][data-zoron-term-skin='window'] .zoron-con-bar[data-place='top']
   background: color-mix(in srgb, var(--zoron-con-fg) 6%, transparent);
 }
 
-@container zoron-con (width < 60rem) {
-  html[data-zoron][data-zoron-term-skin='window'] .zoron-con-bar[data-place='top'] {
-    grid-template-columns: var(--zoron-bar-cols-narrow-dots);
-    grid-template-areas: var(--zoron-bar-areas-narrow-dots);
-  }
+html[data-zoron][data-zoron-term-skin='window'] .zoron-con-bar[data-place='top'][data-rows='2'] {
+  grid-template-columns: var(--zoron-bar-cols-narrow-dots);
+  grid-template-areas: var(--zoron-bar-areas-narrow-dots);
 }
 
 html[data-zoron][data-zoron-term-skin='window'] .zoron-con[data-phone] .zoron-con-bar[data-place='top'] {

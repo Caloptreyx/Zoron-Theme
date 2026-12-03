@@ -79,6 +79,7 @@ describe('loginPlan', () => {
       links: null,
       welcome: null,
       corner: false,
+      heading: 'core',
     });
     assert.equal(loginPlan(theme({ loginLinks: [LINK] }), false).links, 'logo');
   });
@@ -119,5 +120,14 @@ describe('loginPlan', () => {
 
   test('the corner logo', () => {
     assert.equal(loginPlan(theme({ loginLogoPlace: 'corner' }), false).corner, true);
+  });
+
+  test("the panel's name leads: beside the logo, or as its own line while the logo sits in the corner", () => {
+    assert.equal(loginPlan(theme({ loginLogoPlace: 'corner' }), false).heading, 'core');
+    for (const loginLayout of ['centred', 'card', 'split', 'image'] as const) {
+      const name = theme({ loginHeading: 'name', loginLayout, loginImage: '/a.jpg' });
+      assert.equal(loginPlan(name, false).heading, 'logo');
+      assert.equal(loginPlan({ ...name, loginLogoPlace: 'corner' }, false).heading, 'line');
+    }
   });
 });

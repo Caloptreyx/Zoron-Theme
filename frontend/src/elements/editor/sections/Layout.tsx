@@ -4,6 +4,8 @@ import {
   BUTTON_STYLES,
   DENSITIES,
   type Density,
+  LINK_STYLES,
+  type LinkStyle,
   MAX_RAIL_SERVER_COUNT,
   NAV_STYLES,
   PHONE_NAVS,
@@ -12,6 +14,8 @@ import {
   RAIL_SERVERS,
   type RailPanelDefault,
   SIDEBARS,
+  TOUCH_SIZES,
+  type TouchSize,
   type ZoronTheme,
 } from '../../../lib/theme.ts';
 import { useExtTranslations } from '../../../translations.ts';
@@ -47,6 +51,16 @@ const PHONE_NAV_LABEL = {
   drawer: 'layout.phoneDrawer',
   bar: 'layout.phoneBar',
 } as const satisfies Record<ZoronTheme['phoneNav'], string>;
+
+const LINK_STYLE_LABEL = {
+  hover: 'layout.linksHover',
+  underline: 'layout.linksUnderline',
+} as const satisfies Record<LinkStyle, string>;
+
+const TOUCH_SIZE_LABEL = {
+  standard: 'layout.touchStandard',
+  large: 'layout.touchLarge',
+} as const satisfies Record<TouchSize, string>;
 
 export function LayoutSection({ draft, valid, set }: SectionProps) {
   const { t } = useExtTranslations();
@@ -209,6 +223,19 @@ export function LayoutSection({ draft, valid, set }: SectionProps) {
           unit='%'
           onChange={(glow) => set({ glow })}
         />
+        <Setting field='linkStyle'>
+          <div className='flex flex-col gap-1.5'>
+            <span className='text-sm'>{t('search.linkStyle', {})}</span>
+            <SegmentedControl
+              fullWidth
+              aria-label={t('search.linkStyle', {})}
+              value={valid.linkStyle}
+              onChange={(linkStyle) => set({ linkStyle: linkStyle as LinkStyle })}
+              data={LINK_STYLES.map((style) => ({ value: style, label: t(LINK_STYLE_LABEL[style], {}) }))}
+            />
+            <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.linkStyleHint', {})}</p>
+          </div>
+        </Setting>
       </Group>
 
       <Group title={t('layout.density', {})}>
@@ -229,6 +256,19 @@ export function LayoutSection({ draft, valid, set }: SectionProps) {
           unit='%'
           onChange={(uiScale) => set({ uiScale })}
         />
+        <Setting field='touchSize'>
+          <div className='flex flex-col gap-1.5'>
+            <span className='text-sm'>{t('search.touchSize', {})}</span>
+            <SegmentedControl
+              fullWidth
+              aria-label={t('search.touchSize', {})}
+              value={valid.touchSize}
+              onChange={(touchSize) => set({ touchSize: touchSize as TouchSize })}
+              data={TOUCH_SIZES.map((size) => ({ value: size, label: t(TOUCH_SIZE_LABEL[size], {}) }))}
+            />
+            <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.touchSizeHint', {})}</p>
+          </div>
+        </Setting>
       </Group>
     </div>
   );

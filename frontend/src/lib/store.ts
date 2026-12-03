@@ -1,3 +1,4 @@
+import { useReducedMotion } from '@mantine/hooks';
 import { useSyncExternalStore } from 'react';
 import { BOOT_THEME_PROPERTY, parseCssString } from './boot.ts';
 import { parseTerminalPrefs, TERMINAL_PREFS_KEY, type TerminalPrefs, withTerminalPrefs } from './terminal.ts';
@@ -5,9 +6,13 @@ import {
   buildCss,
   DEFAULT_THEME,
   FONT_STACKS,
+  MOTION_PREF_KEY,
+  type MotionPref,
   normalizeTheme,
+  parseMotionPref,
   sameTheme,
   themeAttributes,
+  withMotionPref,
   type ZoronTheme,
 } from './theme.ts';
 
@@ -34,9 +39,14 @@ const IDENTIFIER = 'dev_caloptreyx_zoron';
 let saved: ZoronTheme = DEFAULT_THEME;
 /** The theme given to paint (the site's, or a draft in the editor's preview), before the visitor's terminal look. */
 let base: ZoronTheme = DEFAULT_THEME;
-/** What is on screen: `base` with the visitor's terminal look over it. */
+/** What is on screen: `base` with the visitor's terminal look and motion choice over it. */
 let current: ZoronTheme = DEFAULT_THEME;
 let terminalPrefs: TerminalPrefs = {};
+/**
+ * The visitor's rail "Reduce motion" switch. Studio's preview frame shares the editor's storage, so there it neither
+ * reads nor writes the key: a press in the frame lasts while the frame does.
+ */
+let motionPref: MotionPref = null;
 let previewing = false;
 let pendingTimer: number | undefined;
 /** bootTheme() painted before core initialised the extensions. */
@@ -46,7 +56,7 @@ let started = false;
 /** Core mounted without initialising Zoron (disabled on a panel before 1.2.9): nothing paints any more. */
 let dropped = false;
 const listeners = new Set<() => void>();
-/** Studio's preview frame always shows the admin's terminal look, never the visitor's own. */
+/** Studio's preview frame shows the admin's terminal look and motion, never the ones this browser keeps. */
 export const inPreviewFrame = window.parent !== window;
 
 export const savedTheme = () => saved;
@@ -67,6 +77,13 @@ export const currentTheme = () => current;
 /** The theme before the visitor's terminal look: what "Site default" shows. */
 export const useBaseTheme = () => useSyncExternalStore(subscribeTheme, () => base);
 export const useTerminalPrefs = () => useSyncExternalStore(subscribeTheme, () => terminalPrefs);
+export const useMotionPref = () => useSyncExternalStore(subscribeTheme, () => motionPref);
+
+/** Motion rests: the theme on screen (the visitor's switch included) says 'none', or the system asks for less. */
+export function useResting() {
+  const reduced = useReducedMotion();
+  return useZoronTheme().motion === 'none' || reduced;
+}
 
 /**
  * Writes only what changed: a new stylesheet restyles the whole page, so a repaint with the same theme (the fetch
@@ -74,7 +91,7 @@ export const useTerminalPrefs = () => useSyncExternalStore(subscribeTheme, () =>
  */
 function applyTheme(theme: ZoronTheme) {
   if (dropped) return;
-  const shown = inPreviewFrame ? theme : withTerminalPrefs(theme, terminalPrefs);
+  const shown = withMotionPref(inPreviewFrame ? theme : withTerminalPrefs(theme, terminalPrefs), motionPref);
   let el = document.getElementById(STYLE_ID);
   if (!el) {
     el = document.createElement('style');
@@ -123,6 +140,28 @@ export function setTerminalPrefs(prefs: TerminalPrefs) {
   takeTerminalPrefs(prefs);
 }
 
+/** Takes the visitor's motion choice (the rail's switch, or another window's), repainting once the page is shown. */
+function takeMotionPref(pref: MotionPref) {
+  motionPref = pref;
+  if ('zoronPending' in document.documentElement.dataset) return;
+  const before = current;
+  applyTheme(base);
+  if (current === before) for (const listener of listeners) listener();
+}
+
+/** The rail's "Reduce motion": kept in this browser (not in Studio's preview frame) and painted at once. */
+export function setMotionPref(pref: MotionPref) {
+  if (!inPreviewFrame) {
+    try {
+      if (pref) localStorage.setItem(MOTION_PREF_KEY, pref);
+      else localStorage.removeItem(MOTION_PREF_KEY);
+    } catch {
+      // private mode or full storage: the choice lasts until the page closes
+    }
+  }
+  takeMotionPref(pref);
+}
+
 /** Ends the first visit guard with whatever is known by then. */
 function reveal() {
   window.clearTimeout(pendingTimer);
@@ -165,11 +204,13 @@ function applyKnownTheme(): boolean {
   try {
     cached = localStorage.getItem(CACHE_KEY);
     terminalPrefs = parseTerminalPrefs(localStorage.getItem(TERMINAL_PREFS_KEY));
+    if (!inPreviewFrame) motionPref = parseMotionPref(localStorage.getItem(MOTION_PREF_KEY));
   } catch {
     // storage blocked: nothing cached
   }
   window.addEventListener('storage', (event) => {
     if (event.key === TERMINAL_PREFS_KEY) takeTerminalPrefs(parseTerminalPrefs(event.newValue));
+    else if (event.key === MOTION_PREF_KEY && !inPreviewFrame) takeMotionPref(parseMotionPref(event.newValue));
   });
   const fresh = bootCssTheme();
   if (fresh) {

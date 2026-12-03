@@ -1,18 +1,39 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { contrastRatio, mix } from '../frontend/src/lib/color.ts';
+import { contrastRatio, hsl, mix, toHsl } from '../frontend/src/lib/color.ts';
+import { DEFAULT_THEME, PRESETS } from '../frontend/src/lib/theme.ts';
 import {
   cleanTileName,
   gameGlyph,
+  gameLogo,
   initialsOf,
   MAX_TILE_SERVERS,
   normalizeTiles,
   serverTile,
   TILE_ICONS,
+  TILE_LOGOS,
   TILE_NAME_MAX,
   TILE_SWATCHES,
+  tileLook,
   withTile,
 } from '../frontend/src/lib/tiles.ts';
+import { isViolet, oldHue, randomNames } from './oklch.ts';
+
+/** A tile's two gradient stops and the middle its glyph sits on. */
+const stopsOf = (background: string) => {
+  const [from, to] = background.match(/#[0-9a-f]{6}/g) ?? [];
+  return [from, to, mix(from, to, 0.5)];
+};
+/** Every accent a theme ships with, and a few extremes. */
+const ACCENTS = [
+  ...PRESETS.map((preset) => preset.look.accent),
+  '#ffffff',
+  '#000000',
+  '#ffff00',
+  '#00ffff',
+  '#7c5cff',
+  '#808080',
+];
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const A = uuid(1);
@@ -123,20 +144,71 @@ describe('server tiles', () => {
     assert.equal(serverTile('Survival', { name: 'Lobby two' }).initials, 'LT');
   });
 
-  test('the glyph ink reads at 4.5:1 on the middle of every tile, default or custom', () => {
-    const middle = (background: string) => {
-      const [from, to] = background.match(/#[0-9a-f]{6}/g) ?? [];
-      return mix(from, to, 0.5);
-    };
+  test('the glyph ink reads at 4.5:1 on the middle of every tile, default, accent toned, logo or custom', () => {
     const names = Array.from({ length: 400 }, (_, i) => `server ${i}`);
     const colors = [...TILE_SWATCHES, '#ffffff', '#000000', '#ffff00', '#00ffff', '#777777', '#3d99b8'];
-    const tiles = [...names.map((name) => serverTile(name)), ...colors.map((color) => serverTile('x', { color }))];
+    const tiles = [
+      ...names.map((name) => serverTile(name)),
+      ...ACCENTS.flatMap((accent) => names.map((name) => serverTile(name, undefined, { accent }))),
+      serverTile('API', undefined, { glyph: 'terminal', logo: 'nodejs' }),
+      ...colors.map((color) => serverTile('x', { color })),
+    ];
     for (const tile of tiles) {
-      assert.ok(contrastRatio(tile.ink, middle(tile.background)) >= 4.5, `${tile.ink} on ${tile.background}`);
+      assert.ok(contrastRatio(tile.ink, stopsOf(tile.background)[2]) >= 4.5, `${tile.ink} on ${tile.background}`);
     }
     // dark tiles keep white letters, light ones turn dark
     assert.equal(serverTile('x', { color: '#3d3db8' }).ink, '#ffffff');
     assert.equal(serverTile('x', { color: '#b8993d' }).ink, '#000000');
+  });
+
+  test('no default tile, swatch or tone of the default accent is violet; other names keep their old colour', () => {
+    const accent = DEFAULT_THEME.accent;
+    let kept = 0;
+    for (const name of randomNames(10_000)) {
+      for (const look of [{}, { accent }]) {
+        for (const stop of stopsOf(serverTile(name, undefined, look).background)) {
+          assert.ok(!isViolet(stop), `${name}: ${stop}`);
+        }
+      }
+      // a name whose old tile showed no violet keeps it to the last digit
+      const hue = oldHue(name);
+      const old = [hsl(hue, 50, 48), hsl(hue + 18, 54, 36)];
+      if (old.every((stop) => !isViolet(stop))) {
+        kept++;
+        assert.equal(serverTile(name).background, `linear-gradient(135deg,${old[0]},${old[1]})`, name);
+      }
+    }
+    // about a quarter of the names had a violet stop and changed; the rest stayed
+    assert.ok(kept > 7000 && kept < 8000, `${kept} kept`);
+    for (const swatch of TILE_SWATCHES) assert.ok(!isViolet(swatch), swatch);
+    assert.equal(new Set(TILE_SWATCHES).size, TILE_SWATCHES.length);
+  });
+
+  test("accent tones keep the accent's hue, stay muted, and still tell tiles apart; a picked colour wins", () => {
+    for (const accent of ACCENTS) {
+      const [hue, saturation] = toHsl(accent);
+      const backgrounds = randomNames(200).map((name) => serverTile(name, undefined, { accent }).background);
+      for (const background of backgrounds) {
+        for (const stop of stopsOf(background).slice(0, 2)) {
+          const [h, s] = toHsl(stop);
+          assert.ok(s <= Math.min(saturation, 44) + 1.5, `${accent}: ${stop} too saturated`);
+          // a grey has no hue; rounding to whole channels moves a muted one a few degrees
+          if (s > 8) assert.ok(Math.abs(((h - hue + 540) % 360) - 180) < 8, `${accent}: ${stop} off hue`);
+        }
+      }
+      // a grey accent's tones differ in lightness alone
+      const tones = new Set(backgrounds).size;
+      assert.ok(tones >= (saturation < 5 ? 6 : 12), `${accent}: only ${tones} tones`);
+    }
+    // not the hashed hue; a colour the user picked wins
+    const toned = serverTile('Survival', undefined, { accent: '#7c9fe0' });
+    assert.notEqual(toned.background, serverTile('Survival').background);
+    assert.match(
+      serverTile('Survival', { color: '#336699' }, { accent: '#7c9fe0' }).background,
+      /^linear-gradient\(135deg,#336699,/,
+    );
+    assert.equal(tileLook({ ...DEFAULT_THEME, tileColors: 'accent' }, 'Paper').accent, DEFAULT_THEME.accent);
+    assert.equal(tileLook(DEFAULT_THEME, 'Paper').accent, null);
   });
 
   test('an egg finds its game glyph, punctuation and case aside; an unknown one keeps the initials', () => {
@@ -162,6 +234,7 @@ describe('server tiles', () => {
       ['Terraria: tModLoader', 'tree'],
       ['Project Zomboid', 'biohazard'],
       ['Nodejs Generic', 'terminal'],
+      ['Discord.js generic', 'robot'],
       // "Java" in a Minecraft egg is Minecraft, not a runtime
       ['Minecraft: Java Edition (Vanilla)', 'cube'],
       // a word inside another does not count
@@ -176,14 +249,82 @@ describe('server tiles', () => {
   });
 
   test("the game glyph is the default; the user's icon, or their pick of initials, wins", () => {
-    assert.equal(serverTile('Survival', undefined, 'cube').icon, 'cube');
-    assert.equal(serverTile('Survival', { color: '#336699' }, 'cube').icon, 'cube');
-    assert.equal(serverTile('Survival', { icon: 'dragon' }, 'cube').icon, 'dragon');
-    const initials = serverTile('Survival', { icon: 'initials' }, 'cube');
+    assert.equal(serverTile('Survival', undefined, { glyph: 'cube' }).icon, 'cube');
+    assert.equal(serverTile('Survival', { color: '#336699' }, { glyph: 'cube' }).icon, 'cube');
+    assert.equal(serverTile('Survival', { icon: 'dragon' }, { glyph: 'cube' }).icon, 'dragon');
+    const initials = serverTile('Survival', { icon: 'initials' }, { glyph: 'cube' });
     assert.equal(initials.icon, null);
     assert.equal(initials.initials, 'Su');
     assert.equal(serverTile('Survival', { icon: 'initials' }).icon, null);
     // the glyph changes nothing else: the hue still comes from the name
-    assert.equal(serverTile('Survival', undefined, 'cube').background, serverTile('Survival').background);
+    assert.equal(serverTile('Survival', undefined, { glyph: 'cube' }).background, serverTile('Survival').background);
+  });
+
+  test('a runtime egg finds its product logo; a game, or a runtime without one, keeps its glyph', () => {
+    const cases: [string | undefined, string | null][] = [
+      ['Nodejs Generic', 'nodejs'],
+      ['Node.js', 'nodejs'],
+      ['Python Generic', 'python'],
+      ['Java Generic', 'java'],
+      ['Bun generic', 'bun'],
+      ['Deno', 'deno'],
+      ['Golang Generic', 'go'],
+      ['Go Generic', 'go'],
+      ['dotnet generic', 'dotnet'],
+      ['Lua generic', 'lua'],
+      ['PostgreSQL 16', 'postgresql'],
+      ['Postgres', 'postgresql'],
+      ['MariaDB 11', 'mariadb'],
+      ['MySQL', 'mysql'],
+      ['Redis', 'redis'],
+      ['MongoDB 7', 'mongodb'],
+      ['InfluxDB', 'influxdb'],
+      ['NGINX', 'nginx'],
+      ['Apache web server', 'apache'],
+      ['WordPress', 'wordpress'],
+      ['PHP', 'php'],
+      // a bot is a Discord bot before it is the language it is written in
+      ['Discord.js generic', 'discord'],
+      ['discord.py', 'discord'],
+      ['Red Discord Bot', 'discord'],
+      ['Node.js bot', 'nodejs'],
+      // a game's glyph never gives way to a logo, nor does a generic one with no product named
+      ['Minecraft: Java Edition (Vanilla)', null],
+      ['Paper', null],
+      ['Rust (Autowipe)', null],
+      ['Generic', null],
+      ['Database', null],
+      ['Telegram bot', null],
+      ['Caddy', null],
+      ['Custom app', null],
+      ['', null],
+      [undefined, null],
+    ];
+    for (const [egg, logo] of cases) assert.equal(gameLogo(egg), logo, egg);
+    for (const [, logo] of cases) assert.ok(logo === null || TILE_LOGOS.some((known) => known === logo));
+  });
+
+  test("a logo shows with tileGlyphs and tileLogos on, on a near white tile; the user's icon or colour wins", () => {
+    const on = { ...DEFAULT_THEME, tileLogos: true };
+    assert.deepEqual(tileLook(on, 'Python Generic'), { glyph: 'terminal', logo: 'python', accent: null });
+    assert.equal(tileLook(DEFAULT_THEME, 'Python Generic').logo, null);
+    assert.equal(tileLook({ ...on, tileGlyphs: false }, 'Python Generic').logo, null);
+    assert.equal(tileLook(on, 'Paper').logo, null);
+
+    const look = tileLook({ ...on, tileColors: 'accent' }, 'Redis');
+    const tile = serverTile('Cache', undefined, look);
+    assert.equal(tile.logo, 'redis');
+    assert.equal(tile.icon, 'database');
+    assert.equal(tile.ink, '#000000');
+    // near white, neither the hashed hue nor the accent, so the logo's own colours read on it
+    assert.ok(stopsOf(tile.background).every((stop) => toHsl(stop)[2] > 85), tile.background);
+    assert.equal(serverTile('Cache', { name: 'Sessions' }, look).logo, 'redis');
+    const picked = serverTile('Cache', { icon: 'bolt' }, look);
+    assert.equal(picked.logo, null);
+    assert.equal(picked.icon, 'bolt');
+    assert.equal(serverTile('Cache', { icon: 'initials' }, look).logo, null);
+    const colored = serverTile('Cache', { color: '#336699' }, look);
+    assert.equal(colored.logo, null);
+    assert.equal(colored.icon, 'database');
   });
 });

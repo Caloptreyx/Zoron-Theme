@@ -169,8 +169,8 @@ export interface BarGrid {
 }
 
 /**
- * A bar's grid at each size: `wide` (one row), `narrow` (the workspace under 60rem: the figures on a row of their own
- * under the rest) and `phone` (one row per piece).
+ * A bar's grid at each size: `wide` (one row), `narrow` (the workspace under `barNarrowAt()`: the figures on a row of
+ * their own under the rest) and `phone` (one row per piece).
  */
 export interface BarLayout {
   wide: BarGrid;
@@ -250,6 +250,41 @@ export function barLayout(items: readonly ConsoleBarItem[], toggle: boolean, dot
   const phone = barGrid(rows, toggle ? ['minmax(0, 1fr)', 'auto'] : ['minmax(0, 1fr)'], dots);
 
   return { wide, narrow, phone };
+}
+
+/**
+ * About how wide (rem) each piece draws in one bar row: identity at a usual name's length, core's three power buttons,
+ * the toggle, and a figure (label and value, with its sparkline at its fixed width beside them, or under them
+ * `stacked`; without graphs the text alone), plus the history link, the bar's padding and its column gaps.
+ */
+const ROW_REM = { edge: 2, identity: 13, power: 14, toggle: 2.5, gap: 1.25, history: 3.25, figureGap: 1.125 };
+const FIGURE_REM = { inline: 8, stacked: 5, text: 4.75 };
+
+/** The narrowest workspace (rem) that ever keeps the figures beside the other pieces: the bars' original break. */
+export const MIN_NARROW_AT = 60;
+
+/**
+ * The workspace width (whole rem) under which a bar holding `items` (and the toggle with `toggle`) puts the theme's
+ * figures on a row of their own (barLayout's narrow grid), so a figure is never squeezed below its sparkline's fixed
+ * width: the room one row needs, at least MIN_NARROW_AT. A bar without the figures never needs it. Should the
+ * estimate fall short (a long name, other extensions' power buttons), app.css drops whole figures from the end rather
+ * than squeeze them.
+ */
+export function barNarrowAt(
+  items: readonly ConsoleBarItem[],
+  toggle: boolean,
+  theme: Pick<ZoronTheme, 'consoleMetrics' | 'consoleFigureStyle' | 'consoleGraphs'>,
+): number {
+  const figures = theme.consoleMetrics.length;
+  if (!items.includes('metrics') || figures === 0) return MIN_NARROW_AT;
+  const each = theme.consoleGraphs === 'none' ? FIGURE_REM.text : FIGURE_REM[theme.consoleFigureStyle];
+  let need = ROW_REM.edge + ROW_REM.history + figures * each + (figures - 1) * ROW_REM.figureGap;
+  for (const item of items) {
+    if (item === 'identity') need += ROW_REM.identity + ROW_REM.gap;
+    else if (item === 'power') need += ROW_REM.power + ROW_REM.gap;
+  }
+  if (toggle) need += ROW_REM.toggle + ROW_REM.gap;
+  return Math.max(MIN_NARROW_AT, Math.ceil(need));
 }
 
 /**

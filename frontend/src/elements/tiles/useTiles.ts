@@ -11,15 +11,17 @@ import {
 } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import {
-  gameGlyph,
   normalizeTiles,
   type ServerTiles,
   serverTile,
   TILES_KEY,
   type Tile,
   type TileStyle,
+  tileAccent,
+  tileLook,
   withTile,
 } from '../../lib/tiles.ts';
+import { folderColor } from '../shell/folders.ts';
 
 /** What a tile is drawn from: core's server objects all carry the egg. */
 export type TileServer = { uuid: string; name: string; egg?: { name: string } };
@@ -56,12 +58,17 @@ export function useServerTiles(): ServerTiles {
   return unsaved?.tiles ?? saved;
 }
 
-/** Draws any server's tile with the user's look and the theme's game glyphs (Studio's draft included). */
+/** Draws any server's tile with the user's look and the theme's glyphs, logos and colours (Studio's draft included). */
 export function useTileOf() {
   const tiles = useServerTiles();
-  const glyphs = useZoronTheme().tileGlyphs;
-  return (server: TileServer): Tile =>
-    serverTile(server.name, tiles[server.uuid], glyphs ? gameGlyph(server.egg?.name) : null);
+  const theme = useZoronTheme();
+  return (server: TileServer): Tile => serverTile(server.name, tiles[server.uuid], tileLook(theme, server.egg?.name));
+}
+
+/** A folder's colour from its group's name, in the theme's tile colours (`tileColors`). */
+export function useFolderColor() {
+  const accent = tileAccent(useZoronTheme());
+  return (name: string) => folderColor(name, accent);
 }
 
 /** A server's tile with the user's look applied. */

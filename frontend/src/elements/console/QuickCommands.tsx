@@ -362,7 +362,7 @@ export function CommandsEditor({ sender }: { sender?: CommandSender }) {
             value={draft}
             onChange={(event) => setDraft(event.currentTarget.value)}
             placeholder={t('console.commandPlaceholder', {})}
-            aria-label={t('console.commandPlaceholder', {})}
+            aria-label={t('console.command', {})}
             maxLength={MAX_COMMAND}
             classNames={{ input: 'font-mono' }}
           />

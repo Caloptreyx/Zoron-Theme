@@ -106,6 +106,15 @@ html[data-zoron-tabs='segmented']
   box-shadow: none;
 }
 
+/* the underline and segmented rows have no padding around the tabs, and the row clips sideways: the focus ring goes
+   inside the tab */
+html:is([data-zoron-tabs='underline'], [data-zoron-tabs='segmented'])
+  :is(#dashboard-root, #server-root, #admin-root)
+  .mantine-Tabs-list:not([data-orientation='vertical'])
+  .mantine-Tabs-tab:focus-visible {
+  outline-offset: -2px;
+}
+
 /* `contentWidth` 'contained': each page (core's Container's first column: announcements and the routed page) held to
    80rem and centred; Studio, a full screen page of its own, is left out */
 html[data-zoron-width='contained']
@@ -185,6 +194,8 @@ html[data-zoron-page-title='compact']
     );
     animation: zoron-scroll-fade-x linear both;
     animation-timeline: scroll(self inline);
+    /* a control Tab scrolls into view stops clear of the fade, so its focus ring shows whole */
+    scroll-padding-inline: 32px;
   }
 }
 
@@ -204,19 +215,159 @@ html[data-zoron-page-title='compact']
 
 /* ---------- buttons ---------- */
 
+/* hovers come in at 150ms and leave at 120ms, presses take 90ms, all on the UI ease (page.css's tokens) */
 html[data-zoron] :is(.mantine-Button-root, .mantine-ActionIcon-root) {
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 220ms ease,
-    filter 180ms ease,
-    transform 140ms var(--zoron-ease);
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    border-color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui),
+    filter var(--zoron-m-out) var(--zoron-ease-ui),
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
-/* Mantine nudges pressed buttons 1px down; Zoron gives them a short squeeze instead */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-zoron]:not([data-zoron-motion='none']) .mantine-active:active:not(fieldset:disabled *) {
-    transform: scale(0.97);
+html[data-zoron] :is(.mantine-Button-root, .mantine-ActionIcon-root):hover {
+  transition-duration: var(--zoron-m-in);
+}
+
+/* a button steps up 1px under a mouse (not a finger, where a tap would leave it raised); icon buttons don't, as a
+   dense row of them stepping reads as jitter */
+@media (hover: hover) and (pointer: fine) {
+  html[data-zoron] .mantine-Button-root:not(:disabled, [data-disabled], [data-loading]):hover {
+    transform: var(--zoron-step);
+  }
+}
+
+/* Mantine nudges pressed buttons 1px down; Zoron's press sinks 1px below rest and gives a little (`--zoron-press`) */
+html[data-zoron] .mantine-active:not(:disabled, [data-disabled], [data-loading]):active:not(fieldset:disabled *) {
+  transform: var(--zoron-press);
+  transition-duration: var(--zoron-m-press);
+}
+
+/* the segmented power groups (the console's bar, the panel's server block, the overview's header) and Mantine's
+   button groups keep their joined edges: a tone press of their own, no step */
+html[data-zoron] :is(.zoron-con-power, .zoron-panel-head, .zoron-ov-power, .mantine-ButtonGroup-group) {
+  --zoron-press: none;
+  --zoron-step: none;
+}
+
+/* the sidebar's links (core's, and the rail's context panel) are navigation: they tint, never step */
+html[data-zoron] #sidebar-content {
+  --zoron-step: none;
+}
+
+/* ---------- resting motion ---------- */
+
+/*
+ * Reduced motion (the system's) and `motion: 'none'` (the theme's, or the visitor's rail switch, lib/store.ts) rest
+ * what Zoron draws and the core pieces it restyles: transitions keep to colours and opacity, so hovers still tint and
+ * menus fade, but nothing slides, grows or morphs (the panel's width, the rail's radius and pill, the phone bar,
+ * Studio's tiles, Mantine's knobs and indicators), and a press shows as a deeper tone instead of a move. Both blocks
+ * must match.
+ */
+html[data-zoron][data-zoron-motion='none'] {
+  --zoron-press: none;
+  --zoron-press-tile: none;
+  --zoron-step: none;
+}
+
+html[data-zoron][data-zoron-motion='none']
+  :is(
+    [class*='zoron-'],
+    .mantine-Button-root,
+    .mantine-ActionIcon-root,
+    .mantine-Popover-dropdown,
+    .mantine-Tooltip-tooltip,
+    .mantine-Modal-content,
+    .mantine-Drawer-content,
+    .mantine-Switch-thumb,
+    .mantine-SegmentedControl-indicator,
+    .mantine-Accordion-chevron
+  ),
+html[data-zoron][data-zoron-motion='none'] [class*='zoron-']::before,
+html[data-zoron][data-zoron-motion='none'] [class*='zoron-']::after {
+  transition-property: color, background-color, border-color, outline-color, box-shadow, filter, opacity !important;
+}
+
+html[data-zoron][data-zoron-motion='none'] .zoron-tile {
+  translate: none !important;
+}
+
+html[data-zoron][data-zoron-motion='none']
+  :is(
+    .mantine-active[data-variant='filled'],
+    .mantine-active[data-variant='gradient'],
+    .zoron-rail-server,
+    .zoron-rail-folder,
+    .zoron-rail-btn[data-active]
+  ):not(:disabled, [data-disabled]):active {
+  filter: brightness(0.88);
+}
+
+html[data-zoron][data-zoron-motion='none']
+  :is(
+    .mantine-active:not([data-variant='filled'], [data-variant='gradient']),
+    .zoron-chip,
+    .zoron-con-chip,
+    .zoron-ov-copy,
+    .zoron-con-command,
+    .zoron-rail-btn:not([data-active], .zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar)
+  ):not(:disabled, [data-disabled], :is(.zoron-con-power, .zoron-panel-head, .zoron-ov-power) *):active,
+html[data-zoron][data-zoron-motion='none'] .zoron-phonebar-item:active .zoron-phonebar-icon {
+  background-image: linear-gradient(var(--zoron-press-tone), var(--zoron-press-tone));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-zoron] {
+    --zoron-press: none;
+    --zoron-press-tile: none;
+    --zoron-step: none;
+  }
+
+  html[data-zoron]
+    :is(
+      [class*='zoron-'],
+      .mantine-Button-root,
+      .mantine-ActionIcon-root,
+      .mantine-Popover-dropdown,
+      .mantine-Tooltip-tooltip,
+      .mantine-Modal-content,
+      .mantine-Drawer-content,
+      .mantine-Switch-thumb,
+      .mantine-SegmentedControl-indicator,
+      .mantine-Accordion-chevron
+    ),
+  html[data-zoron] [class*='zoron-']::before,
+  html[data-zoron] [class*='zoron-']::after {
+    transition-property: color, background-color, border-color, outline-color, box-shadow, filter, opacity !important;
+  }
+
+  html[data-zoron] .zoron-tile {
+    translate: none !important;
+  }
+
+  /* `:root` outranks the gradient buttons' hover filter */
+  html[data-zoron]:root
+    :is(
+      .mantine-active[data-variant='filled'],
+      .mantine-active[data-variant='gradient'],
+      .zoron-rail-server,
+      .zoron-rail-folder,
+      .zoron-rail-btn[data-active]
+    ):not(:disabled, [data-disabled]):active {
+    filter: brightness(0.88);
+  }
+
+  html[data-zoron]
+    :is(
+      .mantine-active:not([data-variant='filled'], [data-variant='gradient']),
+      .zoron-chip,
+      .zoron-con-chip,
+      .zoron-ov-copy,
+      .zoron-con-command,
+      .zoron-rail-btn:not([data-active], .zoron-rail-server, .zoron-rail-folder, .zoron-rail-avatar)
+    ):not(:disabled, [data-disabled], :is(.zoron-con-power, .zoron-panel-head, .zoron-ov-power) *):active,
+  html[data-zoron] .zoron-phonebar-item:active .zoron-phonebar-icon {
+    background-image: linear-gradient(var(--zoron-press-tone), var(--zoron-press-tone));
   }
 }
 
@@ -272,20 +423,64 @@ html[data-zoron]
   color: color-mix(in srgb, var(--mantine-color-text) 38%, transparent) !important;
 }
 
-/* ---------- inputs ---------- */
-
-html[data-zoron] .mantine-Input-input {
-  transition:
-    border-color 160ms ease,
-    box-shadow 200ms ease,
-    background-color 160ms ease;
+/* one secondary look: core's accent outline and accent tinted (`light`) Buttons and ActionIcons take Mantine's
+   neutral `default` recipe, so the one filled button is the only accent one in a row; green, red and grey keep their
+   status colour, `subtle` stays the icon row look, and a pressed toggle keeps its tint (`!important` against
+   Mantine's inline variables) */
+html[data-zoron]
+  .mantine-Button-root:is(
+    [data-variant='outline'][style*='--button-color: var(--mantine-color-blue-outline)'],
+    [data-variant='light'][style*='--button-bg: var(--mantine-color-blue-light)']
+  ):not(:disabled, [data-disabled], [aria-pressed='true']) {
+  --button-bg: var(--mantine-color-default) !important;
+  --button-hover: var(--mantine-color-default-hover) !important;
+  --button-color: var(--mantine-color-default-color) !important;
+  --button-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border) !important;
 }
 
-html[data-zoron] .mantine-Input-input:focus,
-html[data-zoron] .mantine-Input-input:focus-within,
-html[data-zoron] .mantine-Input-input[data-expanded] {
+html[data-zoron]
+  .mantine-ActionIcon-root:is(
+    [data-variant='outline'][style*='--ai-color: var(--mantine-color-blue-outline)'],
+    [data-variant='light'][style*='--ai-bg: var(--mantine-color-blue-light)']
+  ):not(:disabled, [data-disabled], [aria-pressed='true']) {
+  --ai-bg: var(--mantine-color-default) !important;
+  --ai-hover: var(--mantine-color-default-hover) !important;
+  --ai-color: var(--mantine-color-default-color) !important;
+  --ai-bd: calc(0.0625rem * var(--mantine-scale)) solid var(--mantine-color-default-border) !important;
+}
+
+/* ---------- inputs ---------- */
+
+/* text fields: an edge at 3:1 on the card (`--zoron-control-edge`; Mantine's default border is about 1.3:1), and on
+   focus a 2px accent edge drawn at once, as the focus ring elsewhere. The console's prompt has its own (console.css) */
+html[data-zoron] .mantine-Input-input {
+  transition: background-color 160ms ease;
+}
+
+html[data-zoron]
+  .mantine-Input-input:not(
+    [data-variant='filled'],
+    [data-variant='unstyled'],
+    [data-error],
+    :disabled,
+    [data-disabled]
+  ) {
+  border-color: var(--zoron-control-edge);
+}
+
+html[data-zoron]
+  .mantine-Input-input:is(:focus, :focus-within, [data-expanded]):not(.zoron-con-term *, [data-variant='unstyled']) {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: -1px;
+}
+
+html[data-zoron]
+  .mantine-Input-input:is(:focus, :focus-within, [data-expanded]):not(
+    .zoron-con-term *,
+    [data-variant='unstyled'],
+    [data-error]
+  ) {
   border-color: var(--zoron-accent-ui);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--zoron-accent) 20%, transparent);
 }
 
 /* ---------- switches, checkboxes, radios ---------- */
@@ -294,6 +489,23 @@ html[data-zoron] .mantine-Input-input[data-expanded] {
    thumb turns a plain knob in that colour, where Mantine's dotted white one reads as a radio button */
 html[data-zoron] .mantine-Switch-root {
   --switch-color: var(--zoron-accent-ui);
+}
+
+/* checked boxes, radio dots and slider bars in the accent's indicator shade (3:1 on the card in both schemes), as the
+   switch; Mantine sets these on each root from the raw accent, which a light page can wash out */
+html[data-zoron]
+  :is(
+    .mantine-Checkbox-root,
+    .mantine-CheckboxIndicator-indicator,
+    .mantine-CheckboxCard-card,
+    .mantine-Radio-root,
+    .mantine-RadioIndicator-indicator,
+    .mantine-Slider-root,
+    .mantine-RangeSlider-root
+  ) {
+  --checkbox-color: var(--zoron-accent-ui);
+  --radio-color: var(--zoron-accent-ui);
+  --slider-color: var(--zoron-accent-ui);
 }
 
 html[data-zoron] .mantine-Switch-input:not(:checked, :disabled) + .mantine-Switch-track {
@@ -413,6 +625,28 @@ html[data-zoron-titles='gradient'] :is(#dashboard-root, #server-root, #admin-roo
   color: transparent;
 }
 
+/* `linkStyle` 'underline' (`data-zoron-links`): text links carry a faint line at rest, which turns the link's full
+   colour under the pointer or keyboard focus; 'hover', the default, keeps Mantine's underline on hover only */
+html[data-zoron-links='underline'] :is(.mantine-Anchor-root:not([data-underline='never']), .zoron-ov-link) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+html[data-zoron-links='underline']
+  :is(.mantine-Anchor-root:not([data-underline='never']), .zoron-ov-link):is(:hover, :focus-visible) {
+  text-decoration-thickness: 1px;
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-zoron-links='underline']:not([data-zoron-motion='none'])
+    :is(.mantine-Anchor-root:not([data-underline='never']), .zoron-ov-link) {
+    transition: text-decoration-color 160ms ease;
+  }
+}
+
 /* ---------- page transitions ---------- */
 
 /*
@@ -445,6 +679,15 @@ html[data-zoron-titles='gradient'] :is(#dashboard-root, #server-root, #admin-roo
     > div:first-child
     > :not(:has(.zoron-editor), [data-zoron-landed]) {
     animation: zoron-zoom 420ms var(--zoron-ease);
+  }
+
+  /* `motion: 'subtle'`: whichever moving transition the theme picks, a short fade */
+  html[data-zoron-transition='subtle']:not([data-zoron-landing])
+    :is(#dashboard-root, #server-root, #admin-root)
+    > div
+    > div:first-child
+    > :not(:has(.zoron-editor), [data-zoron-landed]) {
+    animation: zoron-fade 150ms var(--zoron-ease-ui);
   }
 }
 

@@ -39,7 +39,20 @@ html[data-mantine-color-scheme='light']:not([data-zoron]) #root > div > .spinner
 }
 
 html[data-zoron] {
+  /* entrances settle on this curve; hovers and presses take the UI ease: 150ms in, 120ms out, 90ms press */
   --zoron-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --zoron-ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --zoron-m-in: 150ms;
+  --zoron-m-out: 120ms;
+  --zoron-m-press: 90ms;
+  /* one press for Zoron's controls: buttons and chips sink 1px and give a little, tiles and rows only give (a row
+     sinking would misalign its hairlines), a button steps 1px up on hover; resting motion (core.css) and the
+     segmented groups turn them off */
+  --zoron-press: translateY(1px) scale(0.985);
+  --zoron-press-tile: scale(0.985);
+  --zoron-step: translateY(-1px);
+  /* resting motion's press: a tone over the control's own fill instead of a move */
+  --zoron-press-tone: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
   background-color: var(--mantine-color-body);
   background-size: cover;
   background-position: center;
@@ -158,8 +171,20 @@ html[data-zoron] ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* core resets the outline on buttons and inputs; keyboard focus gets a visible accent ring back (3:1 on the page) */
-html[data-zoron] :is(a, button, [role='button'], [role='tab'], [role='switch']):focus-visible {
+/* core resets the outline on buttons and inputs; keyboard focus gets a visible accent ring back (3:1 on the page),
+   shown at once (never transitioned). Text fields have their own focus edge (core.css) */
+html[data-zoron]
+  :is(
+    a,
+    button,
+    input:is([type='checkbox'], [type='radio']),
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='slider'],
+    [role='checkbox'],
+    [role='radio']
+  ):focus-visible {
   outline: 2px solid var(--zoron-accent-ui);
   outline-offset: 2px;
 }

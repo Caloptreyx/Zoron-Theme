@@ -73,7 +73,7 @@ export { default as UserSettingScopeMenu } from '@/elements/UserSettingScopeMenu
 export { isAdmin } from '@/lib/auth/permissions.ts';
 export { isConflictingState } from '@/lib/domain/server.ts';
 export { downloadTextFile } from '@/lib/download/download.ts';
-export { bytesToString, mapUnitToLocale, mbToBytes } from '@/lib/format/size.ts';
+export { mapUnitToLocale, mbToBytes } from '@/lib/format/size.ts';
 export { formatMilliseconds } from '@/lib/format/time.ts';
 export { redactConsoleLine } from '@/lib/network/redact.ts';
 export { queryKeys } from '@/lib/queryKeys.ts';

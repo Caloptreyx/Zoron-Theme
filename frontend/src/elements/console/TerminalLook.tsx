@@ -1,7 +1,7 @@
 import { faMinus, faPalette, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useComputedColorScheme } from '@mantine/core';
-import { type ReactNode, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { z } from 'zod';
 import {
   ActionIcon,
@@ -21,7 +21,12 @@ import {
   type ZoronTheme,
 } from '../../lib/theme.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { TerminalSkinMock } from '../editor/mocks.tsx';
+
+// the frame drawings are Studio's (editor/mocks.tsx): loaded when the Frame tab first shows, so that module and
+// Studio's chunk stay out of what every visitor loads
+const TerminalSkinMock = lazy(() =>
+  import('../editor/mocks.tsx').then((mocks) => ({ default: mocks.TerminalSkinMock })),
+);
 
 /** Core's terminal colours (xterm's Tango) for the 'panel' swatch, on the card it sits on. */
 const PANEL_INK = { green: '#4e9a06', red: '#cc0000' };
@@ -204,12 +209,14 @@ export default function TerminalLook() {
             <div className='zoron-look-list zoron-look-grid' role='radiogroup' aria-label={t('terminalLook.frame', {})}>
               <LookOption frame checked={!prefs.skin} onPick={() => setTerminalPrefs({ ...prefs, skin: undefined })}>
                 <span className='zoron-look-swatch block'>
-                  <TerminalSkinMock
-                    look={look}
-                    palette={palette}
-                    scheme={theme.terminalScheme}
-                    skin={site.terminalSkin}
-                  />
+                  <Suspense fallback={null}>
+                    <TerminalSkinMock
+                      look={look}
+                      palette={palette}
+                      scheme={theme.terminalScheme}
+                      skin={site.terminalSkin}
+                    />
+                  </Suspense>
                 </span>
                 <span className='zoron-look-name'>{t('terminalLook.siteDefault', {})}</span>
               </LookOption>
@@ -221,7 +228,9 @@ export default function TerminalLook() {
                   onPick={() => setTerminalPrefs({ ...prefs, skin })}
                 >
                   <span className='zoron-look-swatch block'>
-                    <TerminalSkinMock look={look} palette={palette} scheme={theme.terminalScheme} skin={skin} />
+                    <Suspense fallback={null}>
+                      <TerminalSkinMock look={look} palette={palette} scheme={theme.terminalScheme} skin={skin} />
+                    </Suspense>
                   </span>
                   <span className='zoron-look-name'>{t(`consoleSection.${skin}`, {})}</span>
                 </LookOption>

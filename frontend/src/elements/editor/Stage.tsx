@@ -117,7 +117,7 @@ export function ShownOn({ page }: { page: PreviewPage }) {
     >
       {t('preview.shownOn', { page: name })}
       <span aria-hidden> · </span>
-      <span className='font-medium text-(--zoron-accent-ui)'>{t('preview.show', {})}</span>
+      <span className='font-medium text-(--mantine-color-anchor)'>{t('preview.show', {})}</span>
     </button>
   );
 }

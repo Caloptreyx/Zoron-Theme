@@ -186,8 +186,7 @@ JetBrains Mono for code; headings follow their own picker and weight (Carbon 600
 - **Mono** (400, 0.875rem): addresses, uptime figures, telemetry values, the terminal (line height setting, 1.2).
 
 ### Named Rules
-**The Sentence Case Rule.** Labels are sentence case; no uppercase tracking (Studio's group headings are the one
-exception today and are flagged in the review).
+**The Sentence Case Rule.** Labels are sentence case; no uppercase tracking anywhere, Studio's headings included.
 
 **The Figures In Mono Rule.** Numbers a user compares (usage, addresses, uptime) use Geist Mono with tabular figures.
 

@@ -96,7 +96,7 @@ export const SECTION_FIELDS = {
     homeLayoutChoice: 'layout.homeLayoutChoice',
     greeting: 'layout.greeting',
     tileGlyphs: 'layout.tileGlyphs',
-    tileLogos: 'search.tileLogos',
+    tileLogos: 'layout.tileLogos',
     tileColors: 'search.tileColors',
     tabStyle: 'search.tabStyle',
     contentWidth: 'frame.width',

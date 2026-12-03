@@ -13,6 +13,14 @@ html[data-zoron] .zoron-auth-logo {
   display: contents;
 }
 
+/* cores up to 1.2.6 print each step's intro line and its dimmed links ('Forgot Password', 'Create account') in
+   Tailwind's neutral-400 (`text-neutral-400!`), one grey for both schemes that light mode leaves at 2.3:1. Tailwind
+   keeps its utilities in a cascade layer, which no unlayered `!important` outranks, so the colour it reads is pointed
+   at the scheme's dimmed text instead (later cores use `c='dimmed'` themselves) */
+html[data-zoron] .zoron-auth {
+  --color-neutral-400: var(--mantine-color-dimmed);
+}
+
 /* core's sign in column sits 8px off a phone's edge; its text gets a real margin */
 @media (max-width: 47.99rem) {
   html[data-zoron] .zoron-auth :has(> .zoron-auth-logo) {
@@ -84,6 +92,68 @@ html[data-zoron] .zoron-auth[data-logo='large'] .zoron-auth-corner > div:not(:ha
   height: 56px;
 }
 
+/* ---------- the heading: core's step title, or the panel's name (`loginHeading`, data-heading) ---------- */
+
+/* the name core's AppIcon shows beside the logo, or Zoron's own line atop the column while the logo sits in the corner,
+   is the page's display line (a banner has no name: it leads as it is); core's `font-bold!` weight reads Tailwind's
+   variable, pointed at the heading weight */
+html[data-zoron] .zoron-auth[data-heading='logo'] .zoron-auth-logo > div:has(> h1) {
+  height: auto;
+}
+
+html[data-zoron] .zoron-auth[data-heading='logo'] .zoron-auth-logo > div > h1,
+html[data-zoron] .zoron-auth-name {
+  --font-weight-bold: var(--mantine-h1-font-weight, 700);
+  font-family: var(--mantine-font-family-headings);
+  font-size: 1.875rem;
+  font-weight: var(--mantine-h1-font-weight, 700);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+html[data-zoron] .zoron-auth-name {
+  width: 100%;
+  margin: 0 0 24px;
+}
+
+@media (min-width: 40rem) {
+  html[data-zoron] .zoron-auth-name {
+    text-align: center;
+  }
+}
+
+/* the corner keeps the logo; its name is the column's line */
+html[data-zoron] .zoron-auth[data-heading='line'] .zoron-auth-corner > div > h1 {
+  display: none;
+}
+
+/* under the name, core's step title ('Login', 'Register') is a label, and a welcome heading the line between */
+html[data-zoron] .zoron-auth:not([data-heading='core']) .mantine-Title-root[data-order='2'] {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+html[data-zoron] .zoron-auth:not([data-heading='core']) .zoron-auth-logo .zoron-auth-title {
+  font-size: 1.25rem;
+}
+
+/* a welcome heading in the column leads core's step title, which steps down under it */
+html[data-zoron]
+  .zoron-auth[data-heading='core']:not([data-layout='split']):has(.zoron-auth-logo .zoron-auth-title)
+  .mantine-Title-root[data-order='2'] {
+  font-size: 1.25rem;
+}
+
+@media (max-width: 47.99rem) {
+  html[data-zoron]
+    .zoron-auth[data-heading='core'][data-layout='split']:has(.zoron-auth-logo .zoron-auth-title)
+    .mantine-Title-root[data-order='2'] {
+    font-size: 1.25rem;
+  }
+}
+
 /* ---------- the top bar: the corner logo, the links at the right ---------- */
 
 html[data-zoron] .zoron-auth-top {
@@ -103,13 +173,13 @@ html[data-zoron] .zoron-auth-top {
 
 /* ---------- the links (elements/LoginLinks.tsx) ---------- */
 
-/* under the logo: quiet chips as wide as the form, aligned like the logo (to the start on a phone, where it spans the
-   column, centred under it from sm) */
+/* under the logo: quiet chips at their own width, wrapping freely, aligned like the logo (to the start on a phone,
+   where it spans the column, centred under it from sm) */
 html[data-zoron] .zoron-login-links {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   margin: -8px 0 24px;
 }
@@ -144,17 +214,11 @@ html[data-zoron] .zoron-login-links[data-place='panel'] {
   margin-top: 24px;
 }
 
-/* three or more share their rows edge to edge, so a wrap leaves no chip alone under the others */
-html[data-zoron] .zoron-login-links[data-fill] > .zoron-login-link {
-  flex: 1 1 auto;
-  justify-content: center;
-}
-
 html[data-zoron] .zoron-login-link {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-height: 30px;
   padding: 4px 12px;
   border: 1px solid var(--zoron-hairline);
@@ -200,7 +264,7 @@ html[data-zoron] .zoron-login-link:focus-visible {
 html[data-zoron] .zoron-auth-welcome {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   margin-bottom: 24px;
 }
@@ -214,7 +278,7 @@ html[data-zoron] .zoron-auth-welcome {
 html[data-zoron] .zoron-auth-title {
   margin: 0;
   font-family: var(--mantine-font-family-headings);
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: var(--mantine-h2-font-weight, 600);
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -431,5 +495,44 @@ html[data-zoron]
     .mantine-Button-root:has(> .mantine-Button-inner > .mantine-Button-section[data-position='left']):hover {
     border-color: color-mix(in srgb, var(--zoron-accent-ui) 45%, var(--mantine-color-default-border));
     background: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+  }
+}
+
+/*
+ * the theme's buttons: each step's own main button is its one filled button; the providers' (core draws each one filled
+ * in the accent) take the secondary look, their icon kept. Same buttons as the quiet look's; the passkey's is already
+ * a light one.
+ */
+html[data-zoron]
+  .zoron-auth[data-buttons='theme'][data-page='login']
+  .mantine-Divider-root
+  ~ .mantine-Button-root[data-variant='filled']:has(
+    > .mantine-Button-inner > .mantine-Button-section[data-position='left']
+  ),
+html[data-zoron]
+  .zoron-auth[data-buttons='theme'][data-page='oauth']
+  .mantine-Button-root[data-variant='filled']:has(
+    > .mantine-Button-inner > .mantine-Button-section[data-position='left']
+  ) {
+  border: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-default);
+  box-shadow: none;
+  color: var(--mantine-color-default-color);
+  filter: none;
+}
+
+@media (hover: hover) {
+  html[data-zoron]
+    .zoron-auth[data-buttons='theme'][data-page='login']
+    .mantine-Divider-root
+    ~ .mantine-Button-root[data-variant='filled']:has(
+      > .mantine-Button-inner > .mantine-Button-section[data-position='left']
+    ):hover,
+  html[data-zoron]
+    .zoron-auth[data-buttons='theme'][data-page='oauth']
+    .mantine-Button-root[data-variant='filled']:has(
+      > .mantine-Button-inner > .mantine-Button-section[data-position='left']
+    ):hover {
+    background: var(--mantine-color-default-hover);
   }
 }

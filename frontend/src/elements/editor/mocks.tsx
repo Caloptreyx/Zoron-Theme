@@ -29,10 +29,11 @@ import {
   type TerminalPalette,
   type TerminalScheme,
   type TerminalSkin,
+  type TileColors,
   type Transition,
   type ZoronTheme,
 } from '../../lib/theme.ts';
-import { serverTile } from '../../lib/tiles.ts';
+import { serverTile, tileAccent } from '../../lib/tiles.ts';
 import { sparkBars, sparkPath } from '../console/telemetry.ts';
 
 /**
@@ -41,7 +42,8 @@ import { sparkBars, sparkPath } from '../console/telemetry.ts';
  */
 
 type Look = Pick<PresetLook, 'accent' | 'accent2' | 'background' | 'surface' | 'text'> &
-  Partial<Pick<PresetLook, 'backdropIntensity' | 'radius' | 'controlRadius'>>;
+  Partial<Pick<PresetLook, 'backdropIntensity' | 'radius' | 'controlRadius'>> &
+  Partial<Pick<ZoronTheme, 'tileColors'>>;
 
 const gradient = (t: Look) => `linear-gradient(135deg,${t.accent},${t.accent2})`;
 
@@ -242,13 +244,14 @@ export function RailWidthMock({ look, width }: { look: Look; width: RailPanelWid
 
 /** What the rail lists (`railServers`): Home, then a folder and loose server tiles, the folders alone, or nothing. */
 export function RailServersMock({ look, servers }: { look: Look; servers: RailServers }) {
+  const shown = homeTiles(look);
   const folder = (key: number) => (
     <div
       key={`folder-${key}`}
       className='grid size-3 grid-cols-2 gap-px rounded-[3px] p-px'
       style={{ background: alpha(look.text, 0.14) }}
     >
-      {HOME_TILES.slice(key * 4, key * 4 + 4).map((tile) => (
+      {shown.slice(key * 4, key * 4 + 4).map((tile) => (
         <div key={tile.name} className='rounded-[1px]' style={{ background: tile.background }} />
       ))}
     </div>
@@ -323,10 +326,12 @@ export function PhoneNavMock({ look, nav }: { look: Look; nav: PhoneNav }) {
   );
 }
 
-/** A few made up servers in their default tiles, for the servers page drawings. */
-const HOME_TILES = ['Survival', 'Creative', 'Lobby', 'Modded', 'Skyblock', 'Proxy', 'Factions', 'Hub', 'Events'].map(
-  (name) => ({ name, background: serverTile(name).background }),
-);
+/** A few made up servers in their default tiles (in the draft's `tileColors`), for the servers page drawings. */
+const homeTiles = (look: Look) =>
+  ['Survival', 'Creative', 'Lobby', 'Modded', 'Skyblock', 'Proxy', 'Factions', 'Hub', 'Events'].map((name) => ({
+    name,
+    background: serverTile(name, undefined, { accent: tileAccent(look) }).background,
+  }));
 
 /**
  * The servers page's layout (`homeLayout`): a grid of cards (tile, name and game, a power button), a denser grid of
@@ -340,12 +345,13 @@ export function HomeLayoutMock({ look, layout }: { look: Look; layout: HomeLayou
   const line = (width: string, strength = 0.45) => (
     <div className='h-1 shrink-0 rounded-sm' style={{ width, background: alpha(look.text, strength) }} />
   );
+  const tiles = homeTiles(look);
   if (layout === 'list') {
     return frame(
       look,
       'spotlight',
       <div className='absolute inset-1.5 flex flex-col overflow-hidden' style={surface}>
-        {HOME_TILES.slice(0, 4).map((tile, i) => (
+        {tiles.slice(0, 4).map((tile, i) => (
           <div
             key={tile.name}
             className='flex min-h-0 flex-1 items-center gap-[3px] px-[3px]'
@@ -369,7 +375,7 @@ export function HomeLayoutMock({ look, layout }: { look: Look; layout: HomeLayou
       look,
       'spotlight',
       <div className='absolute inset-1.5 grid grid-cols-3 grid-rows-3 gap-[3px]'>
-        {HOME_TILES.map((tile) => (
+        {tiles.map((tile) => (
           <div key={tile.name} className='flex min-w-0 items-center gap-[2px] px-[2px]' style={surface}>
             <div className='size-1.5 shrink-0 rounded-[2px]' style={{ background: tile.background }} />
             {line('55%')}
@@ -382,7 +388,7 @@ export function HomeLayoutMock({ look, layout }: { look: Look; layout: HomeLayou
     look,
     'spotlight',
     <div className='absolute inset-1.5 grid grid-cols-2 grid-rows-2 gap-[3px]'>
-      {HOME_TILES.slice(0, 4).map((tile) => (
+      {tiles.slice(0, 4).map((tile) => (
         <div key={tile.name} className='flex min-w-0 flex-col justify-between p-[3px]' style={surface}>
           <div className='flex items-center gap-[3px]'>
             <div className='size-2 shrink-0 rounded-[2px]' style={{ background: tile.background }} />
@@ -638,23 +644,26 @@ const GRAPH_SAMPLE = [3, 4, 4, 6, 5, 7, 9, 8, 6, 7, 10, 12, 11, 9, 8, 10, 13, 15
 
 /**
  * One of the command bar's figures in a graph style (`consoleGraphs`), on the scheme's background: a label over a
- * value, and beside it the line over a faint fill, the line, thin columns, or nothing.
+ * value, and beside it (or with `stacked`, `consoleFigureStyle`, under it, short) the line over a faint fill, the
+ * line, thin columns, or nothing.
  */
 export function ConsoleGraphMock({
   look,
   palette,
   graph,
+  stacked = false,
 }: {
   look: Look;
   palette: TerminalPalette | null;
   graph: ConsoleGraph;
+  stacked?: boolean;
 }) {
   const c = terminalInk(palette);
   const size = GRAPH_SAMPLE.length;
   const path = sparkPath(GRAPH_SAMPLE, 60, 20, 0, size);
   return (
     <div
-      className='flex h-full items-center gap-1.5 px-2.5'
+      className={`flex h-full px-2.5 ${stacked ? 'flex-col justify-center gap-1' : 'items-center gap-1.5'}`}
       style={{ background: palette?.background ?? look.surface }}
     >
       <div className='flex shrink-0 flex-col gap-1'>
@@ -662,7 +671,12 @@ export function ConsoleGraphMock({
         <div className='h-1.5 w-6 rounded-sm' style={{ background: c.foreground }} />
       </div>
       {graph !== 'none' && (
-        <svg viewBox='0 0 60 20' preserveAspectRatio='none' className='h-5 min-w-0 flex-1' aria-hidden='true'>
+        <svg
+          viewBox='0 0 60 20'
+          preserveAspectRatio='none'
+          className={stacked ? 'h-2.5 w-8 shrink-0' : 'h-5 min-w-0 flex-1'}
+          aria-hidden='true'
+        >
           {graph === 'bars' ? (
             <path d={sparkBars(GRAPH_SAMPLE, 60, 20, 0, size, 12)} fill={alpha(look.accent, 0.75)} />
           ) : (
@@ -926,8 +940,6 @@ export function OverviewUsageMock({ look, usage }: { look: Look; usage: Overview
   );
 }
 
-const SAMPLE_TILE = serverTile('Survival');
-
 /**
  * The overview's head (`overviewHeader`): the server's tile, name, a status chip and the buttons on the page; the
  * same with a larger tile in a band tinted with the accent; one slim line with the address chip; or a tall header,
@@ -937,6 +949,7 @@ export function OverviewHeaderMock({ look, header }: { look: Look; header: Overv
   const banner = header === 'banner';
   const hero = header === 'hero';
   const radius = Math.max(3, (look.radius ?? 16) / 3);
+  const sample = serverTile('Survival', undefined, { accent: tileAccent(look) });
   const buttons = (
     <>
       <div className='h-2.5 w-4 shrink-0 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
@@ -954,7 +967,7 @@ export function OverviewHeaderMock({ look, header }: { look: Look; header: Overv
       look,
       'spotlight',
       <div className='absolute flex items-center gap-1 px-1.5' style={{ inset: '36% 6%' }}>
-        <div className='size-2 shrink-0 rounded-[3px]' style={{ background: SAMPLE_TILE.background }} />
+        <div className='size-2 shrink-0 rounded-[3px]' style={{ background: sample.background }} />
         {name}
         <div className='h-1.5 w-5 rounded-sm' style={{ border: `1px solid ${alpha(look.text, 0.25)}` }} />
         <div className='flex-1' />
@@ -980,7 +993,7 @@ export function OverviewHeaderMock({ look, header }: { look: Look; header: Overv
     >
       <div
         className={`${hero ? 'size-5' : banner ? 'size-4' : 'size-3'} shrink-0 rounded-[4px]`}
-        style={{ background: SAMPLE_TILE.background }}
+        style={{ background: sample.background }}
       />
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         {name}
@@ -1152,20 +1165,20 @@ export function LoginLinksMock({ look, place }: { look: Look; place: LoginLinkPl
 }
 
 /**
- * The passkey and OAuth buttons (`loginButtons`): the theme's buttons (core's light passkey button, a filled one per
+ * The passkey and OAuth buttons (`loginButtons`): the theme's buttons (core's light passkey button, a secondary one per
  * provider), or quiet full width outlines with the provider's icon.
  */
 export function LoginButtonsMock({ look, buttons }: { look: Look; buttons: LoginButtons }) {
   const radius = Math.max(2, (look.controlRadius ?? 10) / 2.5);
   const quiet = { borderRadius: radius, border: `1px solid ${alpha(look.text, 0.22)}` };
+  const rows = [
+    { borderRadius: radius, background: alpha(look.accent, 0.22) },
+    { borderRadius: radius, background: alpha(look.text, 0.07), border: `1px solid ${alpha(look.text, 0.14)}` },
+  ];
   return (
     <div className='flex h-full flex-col justify-center gap-1 px-4' style={{ background: look.surface }}>
-      {[alpha(look.accent, 0.22), look.accent].map((fill, row) => (
-        <div
-          key={row}
-          className='flex h-2.5 items-center gap-1 px-1'
-          style={buttons === 'quiet' ? quiet : { borderRadius: radius, background: fill }}
-        >
+      {rows.map((style, row) => (
+        <div key={row} className='flex h-2.5 items-center gap-1 px-1' style={buttons === 'quiet' ? quiet : style}>
           <div
             className='size-1.5 rounded-full'
             style={{ background: buttons === 'quiet' ? alpha(look.text, 0.6) : alpha(look.text, 0.45) }}
@@ -1176,6 +1189,19 @@ export function LoginButtonsMock({ look, buttons }: { look: Look; buttons: Login
           />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Default server tiles (`tileColors`): five made up servers' tiles, a hue from each name or tones of the accent. */
+export function TileColorsMock({ look, colors }: { look: Look; colors: TileColors }) {
+  return (
+    <div className='flex h-full items-center justify-center gap-1.5' style={{ background: look.surface }}>
+      {homeTiles({ ...look, tileColors: colors })
+        .slice(0, 5)
+        .map((tile) => (
+          <div key={tile.name} className='size-6 rounded-md' style={{ background: tile.background }} />
+        ))}
     </div>
   );
 }

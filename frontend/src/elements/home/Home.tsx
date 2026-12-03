@@ -32,8 +32,7 @@ import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
 import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
 import { HOME_LAYOUTS, type HomeLayout } from '../../lib/theme.ts';
 import { useExtTranslations } from '../../translations.ts';
-import { folderColor } from '../shell/folders.ts';
-import { useServerTiles } from '../tiles/useTiles.ts';
+import { useFolderColor, useServerTiles } from '../tiles/useTiles.ts';
 import {
   homeLayoutOf,
   type LayoutPick,
@@ -178,6 +177,7 @@ export default function Home() {
   const subscribeToNode = useUserStore((state) => state.subscribeToNode);
   const { handleBulkPowerAction, bulkActionLoading } = useBulkPowerActions();
   const tiles = useServerTiles();
+  const folderColor = useFolderColor();
   useLoadServerGroups();
   const theme = useZoronTheme();
 
@@ -443,7 +443,7 @@ export default function Home() {
           hint={t('home.noMatchHint', {})}
           action={
             filtered && (
-              <Button variant='light' onClick={clearFilters}>
+              <Button variant='default' onClick={clearFilters}>
                 {t('home.clearFilters', {})}
               </Button>
             )

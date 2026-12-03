@@ -33,12 +33,10 @@ export default function LoginLinks({
   if (loginLinks.length === 0) return null;
 
   return (
-    // three or more fill their rows edge to edge, so a wrap never leaves one chip alone under the others
     <nav
       aria-label={t('login.links', {})}
       className={narrow ? 'zoron-login-links zoron-auth-narrow' : 'zoron-login-links'}
       data-place={place}
-      data-fill={((place === 'logo' || place === 'form') && loginLinks.length >= 3) || undefined}
     >
       {loginLinks.map((link, index) => {
         const external = !link.url.startsWith('/');

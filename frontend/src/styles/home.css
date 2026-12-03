@@ -9,7 +9,8 @@ html[data-zoron] .zoron-chips {
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  /* the row clips sideways, which clips it vertically too: room for the chips' 2px focus ring and its 2px offset */
+  padding-block: 4px;
 }
 
 html[data-zoron] .zoron-chip {
@@ -31,7 +32,7 @@ html[data-zoron] .zoron-chip {
     background-color 160ms ease,
     border-color 160ms ease,
     color 160ms ease,
-    transform 120ms var(--zoron-ease);
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 @media (hover: hover) {
@@ -47,7 +48,8 @@ html[data-zoron] .zoron-chip:focus-visible {
 }
 
 html[data-zoron] .zoron-chip:active {
-  transform: scale(0.97);
+  transform: var(--zoron-press);
+  transition-duration: var(--zoron-m-press);
 }
 
 /* the current chip: an accent tint and outline, so a row of them never turns into a gradient strip */
@@ -205,12 +207,21 @@ html[data-zoron] .zoron-home-stop:not(:disabled):active {
     inset: -6px 0;
   }
 
+  /* 50px with its padding and border, so each view is 44 by 44 inside */
   html[data-zoron] .zoron-home-views {
-    height: 44px;
+    height: 50px;
   }
 
   html[data-zoron] .zoron-home-view {
-    width: 40px;
+    width: 44px;
+  }
+
+  html[data-zoron] .zoron-home-address {
+    min-height: 2.5rem;
+  }
+
+  html[data-zoron-touch='large'] .zoron-home-address {
+    min-height: 2.75rem;
   }
 }
 
@@ -439,6 +450,15 @@ html[data-zoron] .zoron-server-tile {
 
 html[data-zoron] .zoron-con-id > .zoron-server-tile {
   align-self: center;
+}
+
+/* a product's logo in place of a tile's glyph (`tileLogos`), every tile and pick: half again the glyph's size */
+html[data-zoron] .zoron-tile-logo {
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 /* the overview's tile opens the tile editor */

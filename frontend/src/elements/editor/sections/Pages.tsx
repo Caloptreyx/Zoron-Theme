@@ -1,20 +1,34 @@
 import type { SectionProps } from './types.ts';
-import { CONTENT_WIDTHS, HOME_LAYOUTS, PAGE_TITLES, TAB_STYLES, type ZoronTheme } from '../../../lib/theme.ts';
-import { gameGlyph, serverTile } from '../../../lib/tiles.ts';
+import {
+  CONTENT_WIDTHS,
+  HOME_LAYOUTS,
+  PAGE_TITLES,
+  TAB_STYLES,
+  TILE_COLORS,
+  type TileColors,
+  type ZoronTheme,
+} from '../../../lib/theme.ts';
+import { serverTile, tileLook } from '../../../lib/tiles.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { TileSquare } from '../../tiles/TileFace.tsx';
 import { ChoiceTiles, Group, ToggleField } from '../controls.tsx';
-import { HomeLayoutMock, PageFrameMock } from '../mocks.tsx';
+import { HomeLayoutMock, PageFrameMock, TileColorsMock } from '../mocks.tsx';
 
-/** Made up servers and their eggs, drawn as `tileGlyphs` draws them under its switch. */
+/** Made up servers and their eggs, drawn as the tile settings draw them under their controls. */
 const SAMPLE_SERVERS = [
   ['Survival', 'Paper'],
   ['Lobby', 'Velocity'],
   ['Rust main', 'Rust'],
   ['Valheim', 'Valheim'],
   ['Retakes', 'Counter-Strike 2'],
+  ['API', 'Node.js'],
   ['Bot', 'Custom app'],
 ] as const;
+
+const TILE_COLORS_LABEL = {
+  hash: 'layout.tileColorsHash',
+  accent: 'layout.tileColorsAccent',
+} as const satisfies Record<TileColors, string>;
 
 const HOME_LAYOUT_LABEL = {
   cards: 'layout.homeCards',
@@ -80,13 +94,29 @@ export function PagesSection({ valid, set }: SectionProps) {
           checked={valid.tileGlyphs}
           onChange={(tileGlyphs) => set({ tileGlyphs })}
         />
+        <ToggleField
+          field='tileLogos'
+          label={t('layout.tileLogos', {})}
+          description={valid.tileGlyphs ? t('layout.tileLogosHint', {}) : t('layout.tileLogosNeedsGlyphs', {})}
+          checked={valid.tileLogos}
+          disabled={!valid.tileGlyphs}
+          onChange={(tileLogos) => set({ tileLogos })}
+        />
+        <ChoiceTiles
+          field='tileColors'
+          label={t('layout.tileColors', {})}
+          value={valid.tileColors}
+          options={TILE_COLORS.map((colors) => ({
+            value: colors,
+            label: t(TILE_COLORS_LABEL[colors], {}),
+            preview: <TileColorsMock look={valid} colors={colors} />,
+          }))}
+          onChange={(tileColors) => set({ tileColors })}
+        />
+        <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.tileColorsHint', {})}</p>
         <div className='flex flex-wrap gap-2' aria-hidden>
           {SAMPLE_SERVERS.map(([name, egg]) => (
-            <TileSquare
-              key={name}
-              tile={serverTile(name, undefined, valid.tileGlyphs ? gameGlyph(egg) : null)}
-              size={36}
-            />
+            <TileSquare key={name} tile={serverTile(name, undefined, tileLook(valid, egg))} size={36} />
           ))}
         </div>
       </Group>

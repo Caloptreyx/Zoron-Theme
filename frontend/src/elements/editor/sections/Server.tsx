@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { SectionProps } from './types.ts';
 import { ActionIcon, Button, SegmentedControl, TextInput } from '../../../lib/core.ts';
 import {
+  CONSOLE_FIGURE_STYLES,
   CONSOLE_GRAPHS,
   CONSOLE_LAYOUTS,
   CONSOLE_METRICS,
@@ -152,7 +153,7 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
             className='flex-1'
             classNames={{ input: 'font-mono' }}
             placeholder={t('consoleSection.siteCommandPlaceholder', {})}
-            aria-label={t('consoleSection.siteCommandPlaceholder', {})}
+            aria-label={t('consoleSection.siteCommand', {})}
             value={raw}
             maxLength={MAX_SITE_COMMAND}
             disabled={full}
@@ -180,13 +181,14 @@ function SiteCommands({ valid, set }: Omit<SectionProps, 'draft'>) {
 }
 
 /**
- * Studio's Server page tab: how a server's two pages are laid out. First Arrange (each page's canvas drawn on the stage
- * at full width, Stage.tsx), the page a server opens on and whether the console is Zoron's, then ready made layouts
- * for the console and the overview (tiles that write the fields Customize edits, never stored as a name; a theme that
- * matches none reads as Custom), when the console's details panel opens, the overview's head and its shortcuts, and
- * the strip over the other server pages; then Customize, a disclosure holding every single setting those layouts set:
- * the arrange canvases, the figures, the spacing, the commands for everyone (which feed the console's chips and the
- * overview's commands block, so they stay editable whatever the chips are), the overview's console lines and notes.
+ * Studio's Overview and console tab: how a server's two pages are laid out. First Arrange (each page's canvas drawn on
+ * the stage at full width, Stage.tsx), the page a server opens on and whether the console is Zoron's, then ready made
+ * layouts for the console and the overview (tiles that write the fields Customise edits, never stored as a name; a
+ * theme that matches none reads as Custom), when the console's details panel opens, the overview's head and its
+ * shortcuts, and the strip over the other server pages; then Customise, a disclosure holding every single setting
+ * those layouts set: the arrange canvases, the figures and their style, the spacing, the commands for everyone (which
+ * feed the console's chips and the overview's commands block, so they stay editable whatever the chips are), the
+ * overview's console lines and notes.
  * The settings search opens it when it picks a setting inside (ThemeEditor). Groups shown on a page the preview
  * isn't on offer to show it (ShownOn).
  */
@@ -419,9 +421,7 @@ export function ServerSection({ draft, valid, set }: SectionProps) {
             className='mt-1 text-[0.625rem] text-(--mantine-color-dimmed) transition-transform duration-150 group-open/customize:rotate-90'
           />
           <span className='min-w-0'>
-            <span className='block text-[0.6875rem] font-semibold uppercase tracking-[0.09em] text-(--mantine-color-dimmed)'>
-              {t('consoleSection.customize', {})}
-            </span>
+            <span className='block text-sm font-medium'>{t('consoleSection.customize', {})}</span>
             <span className='mt-0.5 block text-xs text-(--mantine-color-placeholder)'>
               {t('consoleSection.customizeHint', {})}
             </span>
@@ -467,9 +467,35 @@ export function ServerSection({ draft, valid, set }: SectionProps) {
                 options={CONSOLE_GRAPHS.map((graph) => ({
                   value: graph,
                   label: t(GRAPH_LABEL[graph], {}),
-                  preview: <ConsoleGraphMock look={valid} palette={palette} graph={graph} />,
+                  preview: (
+                    <ConsoleGraphMock
+                      look={valid}
+                      palette={palette}
+                      graph={graph}
+                      stacked={valid.consoleFigureStyle === 'stacked'}
+                    />
+                  ),
                 }))}
               />
+              <ChoiceTiles
+                field='consoleFigureStyle'
+                label={t('consoleSection.figureStyle', {})}
+                value={valid.consoleFigureStyle}
+                onChange={(consoleFigureStyle) => set({ consoleFigureStyle })}
+                options={CONSOLE_FIGURE_STYLES.map((style) => ({
+                  value: style,
+                  label: t(style === 'stacked' ? 'consoleSection.figureStacked' : 'consoleSection.figureInline', {}),
+                  preview: (
+                    <ConsoleGraphMock
+                      look={valid}
+                      palette={palette}
+                      graph={valid.consoleGraphs === 'none' ? 'area' : valid.consoleGraphs}
+                      stacked={style === 'stacked'}
+                    />
+                  ),
+                }))}
+              />
+              <p className='-mt-1 text-xs text-(--mantine-color-dimmed)'>{t('consoleSection.figureStyleHint', {})}</p>
             </Group>
           )}
 

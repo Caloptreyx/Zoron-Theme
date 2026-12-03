@@ -114,7 +114,7 @@ html[data-zoron] .zoron-ov-section {
 }
 
 html[data-zoron] .zoron-ov-link {
-  color: var(--zoron-accent-ui);
+  color: var(--mantine-color-anchor);
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -204,7 +204,9 @@ html[data-zoron] .zoron-ov-copy {
   font-family: var(--mantine-font-family-monospace);
   font-size: 0.8125rem;
   text-align: left;
-  transition: border-color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 @media (hover: hover) {
@@ -214,7 +216,8 @@ html[data-zoron] .zoron-ov-copy {
 }
 
 html[data-zoron] .zoron-ov-copy:active {
-  transform: scale(0.99);
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
 }
 
 /* the 'compact' head: one line of the tile, name, state and address, the shortcuts and power at its end; it wraps
@@ -263,6 +266,10 @@ html[data-zoron] :is(.zoron-ov-compact-address, .zoron-strip-copy) {
 @media (pointer: coarse) {
   html[data-zoron] :is(.zoron-ov-compact-address, .zoron-strip-copy) {
     min-height: 2.5rem;
+  }
+
+  html[data-zoron-touch='large'] :is(.zoron-ov-compact-address, .zoron-strip-copy) {
+    min-height: 2.75rem;
   }
 }
 
@@ -518,9 +525,14 @@ html[data-zoron] .zoron-strip-power {
   margin-left: auto;
 }
 
+/* power is 44px under a coarse pointer, as everywhere (shell.css) */
 @media (pointer: coarse) {
-  html[data-zoron] :is(.zoron-strip-power .mantine-Button-root, .zoron-strip-name) {
+  html[data-zoron] .zoron-strip-name {
     min-height: 2.5rem;
+  }
+
+  html[data-zoron-touch='large'] .zoron-strip-name {
+    min-height: 2.75rem;
   }
 }
 

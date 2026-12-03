@@ -2,18 +2,10 @@ import type { ReactNode } from 'react';
 import { faArrowUpRightFromSquare, faCopy } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { OverviewUsage } from '../../lib/theme.ts';
-import {
-  bytesToString,
-  Card,
-  CopyOnClick,
-  useAuth,
-  useRedactAddresses,
-  useRedactedAddress,
-  useServerStore,
-} from '../../lib/core.ts';
+import { Card, CopyOnClick, useAuth, useRedactAddresses, useRedactedAddress, useServerStore } from '../../lib/core.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { SAMPLES, sparkPath } from '../console/telemetry.ts';
-import { NETWORK_FLOOR, useLimits, useTelemetry } from '../console/Telemetry.tsx';
+import { formatBytes, NETWORK_FLOOR, useLimits, useTelemetry } from '../console/Telemetry.tsx';
 import { addressOf, type Phase, phaseOf } from '../home/home.ts';
 import { levelOf, percentOf, ringOffset } from './overview.ts';
 
@@ -215,7 +207,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
   const bars = usage === 'bars';
   const graphs = usage === 'graphs';
   const rings = usage === 'rings';
-  const rate = (samples: number[]) => t('console.rate', { amount: bytesToString(live ? (samples.at(-1) ?? 0) : 0, 1) });
+  const rate = (samples: number[]) => t('console.rate', { amount: formatBytes(live ? (samples.at(-1) ?? 0) : 0) });
 
   return (
     <Card className='zoron-stats' data-usage={usage}>
@@ -229,7 +221,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
       />
       <Stat
         label={t('overview.memory', {})}
-        value={bytesToString(memory, 1)}
+        value={formatBytes(memory)}
         detail={ofLimit(limits.memory.text)}
         percent={bars ? percentOf(memory, limits.memory.max) : undefined}
         ring={rings ? percentOf(memory, limits.memory.max) : undefined}
@@ -237,7 +229,7 @@ export function UsageStrip({ usage }: { usage: OverviewUsage }) {
       />
       <Stat
         label={t('overview.disk', {})}
-        value={bytesToString(disk, 1)}
+        value={formatBytes(disk)}
         detail={ofLimit(limits.disk.text)}
         percent={bars ? percentOf(disk, limits.disk.max) : undefined}
         ring={rings ? percentOf(disk, limits.disk.max) : undefined}

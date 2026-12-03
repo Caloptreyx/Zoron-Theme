@@ -71,15 +71,23 @@ html[data-zoron] .zoron-con[data-density='spacious'] {
 }
 
 /* a coarse pointer (a tablet, or a touch screen at desktop width; phones have their own sizes below): the bar's
-   controls, the chips and the prompt at least 40px to the touch at every density */
+   controls, the chips and the prompt at least 40px to the touch at every density, power 44px; `touchSize` 'large'
+   makes the controls, chips and the inspector's rows 44px */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-con,
   html[data-zoron] .zoron-con[data-density] {
     --zoron-con-control: 2.5rem;
+    --zoron-con-power: 2.75rem;
     --zoron-con-tool: 2.75rem;
     --zoron-con-chips-y: 6px;
     --zoron-con-chip: 2.5rem;
     --zoron-con-prompt: 3rem;
+  }
+
+  html[data-zoron-touch='large'] .zoron-con,
+  html[data-zoron-touch='large'] .zoron-con[data-density] {
+    --zoron-con-control: 2.75rem;
+    --zoron-con-chip: 2.75rem;
   }
 }
 
@@ -102,8 +110,9 @@ html[data-zoron-terminal='custom'] .zoron-con {
 
 /* the command bars: who and how the server is, its live figures, power and the inspector toggle, in the theme's
    order, above the terminal (`consoleBar`) and under it (`consoleFooter`). Console.tsx writes each bar's grid from
-   console.ts's barLayout() as custom properties of fixed area names: one row; under 60rem of workspace the figures on
-   a row of their own under the rest; on phones (below) a row per piece */
+   console.ts's barLayout() as custom properties of fixed area names: one row; the figures on a row of their own
+   under the rest while the bar is narrower than one row of them needs (`data-rows='2'`, barNarrowAt(), never above
+   60rem); on phones (below) a row per piece */
 html[data-zoron] .zoron-con-bar {
   display: grid;
   grid-template-columns: var(--zoron-bar-cols);
@@ -126,16 +135,15 @@ html[data-zoron] .zoron-con-bar > :has(.zoron-con-toggle) {
   grid-area: toggle;
 }
 
-@container zoron-con (width < 60rem) {
-  html[data-zoron] .zoron-con-bar {
-    grid-template-columns: var(--zoron-bar-cols-narrow);
-    grid-template-areas: var(--zoron-bar-areas-narrow);
-  }
+html[data-zoron] .zoron-con-bar[data-rows='2'] {
+  grid-template-columns: var(--zoron-bar-cols-narrow);
+  grid-template-areas: var(--zoron-bar-areas-narrow);
+}
 
-  html[data-zoron] .zoron-con-meter {
-    flex: 1 1 0;
-    grid-template-columns: max-content minmax(1rem, 6rem);
-  }
+/* with a row to themselves the figures share it out, each sparkline wider up to 6rem */
+html[data-zoron] .zoron-con-bar[data-rows='2'] .zoron-con-meter {
+  flex: 1 1 0;
+  grid-template-columns: max-content minmax(3.25rem, 6rem);
 }
 
 html[data-zoron] .zoron-con-id {
@@ -175,32 +183,41 @@ html[data-zoron] .zoron-con-uptime {
   white-space: nowrap;
 }
 
-/* telemetry: a dimmed label over a tabular value, a sparkline of the last minute beside them; the sparklines give
-   way first when space runs short */
+/* telemetry: a dimmed label over a tabular value, a sparkline of the last minute (52px, never squeezed) beside them.
+   One row of whole figures: one that doesn't fit wraps to a second line, which the row's height hides, so a bar
+   short of room drops figures from the end rather than squeeze their charts */
 html[data-zoron] .zoron-con-meters {
+  --zoron-meter-h: 2.125rem;
+  position: relative;
   display: flex;
   grid-area: meters;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  /* a wrapped line starts below the row's height, wholly hidden */
+  gap: 4rem 18px;
   min-width: 0;
+  max-height: max(var(--zoron-meter-h), var(--zoron-con-control));
   overflow: hidden;
+}
+
+html[data-zoron] .zoron-con-meters:has(> .zoron-con-history) {
+  padding-inline-end: calc(var(--zoron-con-control) + 12px);
 }
 
 html[data-zoron] .zoron-con-meter {
   display: grid;
-  grid-template-columns: max-content minmax(1rem, 3.25rem);
+  grid-template-columns: max-content 3.25rem;
   grid-template-areas:
     'label spark'
     'value spark';
   align-items: center;
   column-gap: 8px;
-  min-width: 0;
 }
 
 html[data-zoron] .zoron-con-meter-label {
   grid-area: label;
   color: var(--mantine-color-dimmed);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;
 }
@@ -225,6 +242,26 @@ html[data-zoron] .zoron-con-spark {
   overflow: visible;
   border-radius: 3px;
   background-color: color-mix(in srgb, var(--zoron-con-fg) 5%, transparent);
+}
+
+/* `consoleFigureStyle: 'stacked'`: a 48px sparkline under the value, so more figures keep their trend in a narrow
+   bar (phones keep their own grid of figures, below) */
+html[data-zoron] .zoron-con[data-figures='stacked']:not([data-phone]) .zoron-con-meters {
+  --zoron-meter-h: 3.25rem;
+}
+
+html[data-zoron] .zoron-con[data-figures='stacked']:not([data-phone]) .zoron-con-meter {
+  grid-template-columns: minmax(3rem, max-content);
+  grid-template-areas:
+    'label'
+    'value'
+    'spark';
+}
+
+html[data-zoron] .zoron-con[data-figures='stacked']:not([data-phone]) .zoron-con-spark {
+  width: 3rem;
+  height: 0.875rem;
+  margin-top: 3px;
 }
 
 html[data-zoron] .zoron-con-spark-line {
@@ -265,13 +302,14 @@ html[data-zoron] .zoron-con-meter:not([data-live]) .zoron-con-spark-bars {
   fill: color-mix(in srgb, var(--zoron-con-fg) 22%, transparent);
 }
 
-/* the link to core's resource history (panel 1.2.9) ends the figures; while they run out of room it stays at the
-   end of the row, over the bar's own colour */
+/* the link to core's resource history (panel 1.2.9) ends the figures, held at the row's end outside the wrapping
+   figures, so it stays when some drop */
 html[data-zoron] .zoron-con-history {
-  position: sticky;
+  position: absolute;
+  inset-block: 0;
   inset-inline-end: 0;
-  flex-shrink: 0;
-  background: linear-gradient(var(--zoron-con-step), var(--zoron-con-step)), var(--zoron-con-solid);
+  display: flex;
+  align-items: center;
 }
 
 html[data-zoron] .zoron-con-history > a {
@@ -310,7 +348,7 @@ html[data-zoron] .zoron-con-power > div {
 }
 
 html[data-zoron] .zoron-con-power .mantine-Button-root.mantine-Button-root {
-  height: var(--zoron-con-control);
+  height: var(--zoron-con-power, var(--zoron-con-control));
   padding-inline: 12px;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 0;
@@ -547,7 +585,7 @@ html[data-zoron] .zoron-con-chip {
   transition:
     border-color 160ms ease,
     color 160ms ease,
-    transform 120ms var(--zoron-ease);
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 html[data-zoron] .zoron-con-chip-cue {
@@ -579,7 +617,8 @@ html[data-zoron] .zoron-con-chip[data-edit] {
 }
 
 html[data-zoron] .zoron-con-chip:not(:disabled):active {
-  transform: scale(0.97);
+  transform: var(--zoron-press);
+  transition-duration: var(--zoron-m-press);
 }
 
 html[data-zoron] .zoron-con-chip:focus-visible {
@@ -630,7 +669,7 @@ html[data-zoron] .zoron-con[data-inspector='over'] .zoron-con-aside {
   display: flex;
   width: min(22rem, 100% - 3rem);
   background: linear-gradient(var(--zoron-con-step), var(--zoron-con-step)), var(--zoron-con-solid);
-  box-shadow: -16px 0 32px -20px rgba(0, 0, 0, 0.5);
+  box-shadow: -16px 0 32px -20px var(--zoron-shadow-color);
   opacity: 0;
   transform: translateX(1.5rem);
   visibility: hidden;
@@ -642,7 +681,7 @@ html[data-zoron] .zoron-con[data-inspector='over'] .zoron-con-aside {
 
 html[data-zoron] .zoron-con[data-inspector='over'][data-side='left'] .zoron-con-aside {
   inset: 0 auto 0 0;
-  box-shadow: 16px 0 32px -20px rgba(0, 0, 0, 0.5);
+  box-shadow: 16px 0 32px -20px var(--zoron-shadow-color);
   transform: translateX(-1.5rem);
 }
 
@@ -784,7 +823,9 @@ html[data-zoron] .zoron-con-command {
   font-family: var(--mantine-font-family-monospace);
   font-size: 0.8125rem;
   text-align: left;
-  transition: border-color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
 }
 
 @media (hover: hover) {
@@ -794,7 +835,8 @@ html[data-zoron] .zoron-con-command {
 }
 
 html[data-zoron] .zoron-con-command:not(:disabled):active {
-  transform: scale(0.99);
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
 }
 
 html[data-zoron] .zoron-con-command:focus-visible {
@@ -827,6 +869,15 @@ html[data-zoron] .zoron-con-command:disabled {
   html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-section .mantine-ActionIcon-root {
     min-width: 2.25rem;
     min-height: 2.5rem;
+  }
+
+  html[data-zoron-touch='large'] :is(.zoron-con-tab, .zoron-con-command) {
+    min-height: 2.75rem;
+  }
+
+  html[data-zoron-touch='large'] .zoron-con-commands .mantine-ActionIcon-root {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 }
 
@@ -884,7 +935,7 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-power > div {
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-power .mantine-Button-root {
   flex: 1 1 0;
-  height: 2.5rem;
+  height: var(--zoron-con-power, 2.5rem);
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-meters {
@@ -892,6 +943,8 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-meters {
   grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
   align-items: start;
   gap: 12px 16px;
+  max-height: none;
+  padding-inline-end: 0;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-meter {

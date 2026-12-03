@@ -71,6 +71,19 @@ export function hsl(h: number, s: number, l: number): string {
   return toHex([channel(0), channel(8), channel(4)]);
 }
 
+/** A colour's hue in degrees (0 for a grey) and its saturation and lightness in percent: `hsl()` the other way. */
+export function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = toRgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const light = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, light * 100];
+  const sat = d / (1 - Math.abs(2 * light - 1));
+  const hue = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, sat * 100, light * 100];
+}
+
 /**
  * Turns what people paste into colour fields (`#abc`, `abc123`, `rgb(1, 2, 3)`) into `#rrggbb`, or null.
  * The editor runs it on blur; normalizeTheme() only ever sees the result.

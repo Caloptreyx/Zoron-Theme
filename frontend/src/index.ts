@@ -1,6 +1,6 @@
 import { faGauge, faPalette } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { createElement, lazy } from 'react';
+import { createElement, lazy, Suspense } from 'react';
 import { Extension, type ExtensionContext } from 'shared';
 import { AuthBody, AuthFrame, AuthLogo } from './elements/auth/AuthFrame.tsx';
 import { ConsoleSwitch } from './elements/console/Console.tsx';
@@ -16,7 +16,6 @@ import { THEME_UPDATE_PERMISSION } from './lib/permissions.ts';
 import { AUTH_PREVIEW_PATHS, corePages } from './lib/routes.ts';
 import { watchSideScrollers } from './lib/scrollers.ts';
 import { bootTheme, currentTheme, listenForPreview, startTheme } from './lib/store.ts';
-import ThemeEditor from './pages/ThemeEditor.tsx';
 import { getExtTranslations } from './translations.ts';
 
 // core awaits its startup requests (settings, and icons from panel 1.2.7) before it initialises extensions and
@@ -28,9 +27,18 @@ const Login = lazy(() => import('@/pages/auth/Login.tsx'));
 const Register = lazy(() => import('@/pages/auth/Register.tsx'));
 const ForgotPassword = lazy(() => import('@/pages/auth/ForgotPassword.tsx'));
 
+// Studio (about a third of Zoron's script) is its own chunk, fetched the first time an admin opens it, so the sign in
+// page and every other visitor never load it. Core renders both places it shows (its admin routes, the extension's
+// configure page among them) inside a Suspense with its spinner; this one keeps the page around it up, painting
+// nothing for the moment the chunk takes
+const ThemeEditor = lazy(() => import('./pages/ThemeEditor.tsx'));
+function Studio() {
+  return createElement(Suspense, { fallback: null }, createElement(ThemeEditor));
+}
+
 class DevCaloptreyxZoronExtension extends Extension {
   public cardIcon = createElement(FontAwesomeIcon, { icon: faPalette });
-  public cardConfigurationPage: React.FC | null = ThemeEditor;
+  public cardConfigurationPage: React.FC | null = Studio;
   public cardComponent: React.FC | null = null;
 
   public initialize(ctx: ExtensionContext): void {
@@ -171,7 +179,7 @@ class DevCaloptreyxZoronExtension extends Extension {
       category: 'system',
       // core shows it to roles holding either; saving needs settings.update or zoron-theme.update (lib/permissions.ts)
       permission: ['settings.read', THEME_UPDATE_PERMISSION],
-      element: ThemeEditor,
+      element: Studio,
       exact: true,
     });
   }
