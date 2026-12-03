@@ -248,6 +248,22 @@ export const MAX_LOGIN_TITLE = 60;
 export const MAX_LOGIN_SUBTITLE = 160;
 export const MAX_LOGIN_FOOTER = 200;
 
+/** The default server tile colours: a hue hashed from the name ('hash'), or tones of the accent ('accent'). */
+export const TILE_COLORS = ['hash', 'accent'] as const;
+export type TileColors = (typeof TILE_COLORS)[number];
+/** The sign in page's display line: core's step title ('core'), or the panel's name set large ('name'). */
+export const LOGIN_HEADINGS = ['core', 'name'] as const;
+export type LoginHeading = (typeof LOGIN_HEADINGS)[number];
+/** Text links: underlined on hover only ('hover'), or a faint line at rest the ink line draws over ('underline'). */
+export const LINK_STYLES = ['hover', 'underline'] as const;
+export type LinkStyle = (typeof LINK_STYLES)[number];
+/** Touch targets under a coarse pointer: 44px for power and primary actions, 40px for chips ('standard'); 44 for all. */
+export const TOUCH_SIZES = ['standard', 'large'] as const;
+export type TouchSize = (typeof TOUCH_SIZES)[number];
+/** The console's figures: label, value and sparkline in a row ('inline'), or the sparkline under the value. */
+export const CONSOLE_FIGURE_STYLES = ['inline', 'stacked'] as const;
+export type ConsoleFigureStyle = (typeof CONSOLE_FIGURE_STYLES)[number];
+
 export interface LoginLink {
   label: string;
   /** http(s) or root relative, checked by SAFE_URL. */
@@ -301,6 +317,16 @@ export interface ZoronOptions {
   loginFooter: string;
   loginLinksPlace: LoginLinkPlace;
   loginButtons: LoginButtons;
+
+  /** Real full colour logos on tiles of runtime eggs (Node.js, Python, Java…) that otherwise get a generic glyph. */
+  tileLogos: boolean;
+  tileColors: TileColors;
+  loginHeading: LoginHeading;
+  linkStyle: LinkStyle;
+  touchSize: TouchSize;
+  /** A "Reduce motion" switch in the rail, kept per visitor (this browser). */
+  railMotionToggle: boolean;
+  consoleFigureStyle: ConsoleFigureStyle;
 }
 
 export interface ZoronTheme extends ZoronOptions {
@@ -610,6 +636,13 @@ export const DEFAULT_THEME: ZoronTheme = {
   loginFooter: '',
   loginLinksPlace: 'logo',
   loginButtons: 'theme',
+  tileLogos: false,
+  tileColors: 'hash',
+  loginHeading: 'core',
+  linkStyle: 'hover',
+  touchSize: 'standard',
+  railMotionToggle: false,
+  consoleFigureStyle: 'inline',
 };
 
 export type PresetId =
@@ -1333,6 +1366,13 @@ export function normalizeTheme(raw: unknown, d: ZoronTheme = DEFAULT_THEME): Zor
     loginFooter: plainText(r.loginFooter, MAX_LOGIN_FOOTER) ?? d.loginFooter,
     loginLinksPlace: choice(r.loginLinksPlace, LOGIN_LINK_PLACES, d.loginLinksPlace),
     loginButtons: choice(r.loginButtons, LOGIN_BUTTONS, d.loginButtons),
+    tileLogos: flag(r.tileLogos, d.tileLogos),
+    tileColors: choice(r.tileColors, TILE_COLORS, d.tileColors),
+    loginHeading: choice(r.loginHeading, LOGIN_HEADINGS, d.loginHeading),
+    linkStyle: choice(r.linkStyle, LINK_STYLES, d.linkStyle),
+    touchSize: choice(r.touchSize, TOUCH_SIZES, d.touchSize),
+    railMotionToggle: flag(r.railMotionToggle, d.railMotionToggle),
+    consoleFigureStyle: choice(r.consoleFigureStyle, CONSOLE_FIGURE_STYLES, d.consoleFigureStyle),
   };
 }
 

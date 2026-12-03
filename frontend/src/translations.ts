@@ -209,6 +209,13 @@ const translations = defineTranslations({
       railSearch: 'Rail search button',
       railAdmin: 'Rail admin button',
       phoneNav: 'Phone navigation',
+      linkStyle: 'Link style',
+      touchSize: 'Touch target size',
+      tileLogos: 'Product logos on server tiles',
+      tileColors: 'Server tile colours',
+      consoleFigureStyle: 'Console figure style',
+      loginHeading: 'Sign-in heading',
+      railMotionToggle: 'Visitors can reduce motion',
       // words each setting is also found by, space separated; the label and the tab's name count too
       keywords: {
         customPresets: 'preset saved look theme',
@@ -314,6 +321,13 @@ const translations = defineTranslations({
         railLinks: 'sidebar rail links pinned discord docs status',
         railSchemeToggle: 'sidebar rail light dark mode scheme theme toggle',
         phoneNav: 'mobile phone bottom bar tab bar drawer menu',
+        linkStyle: 'links anchor underline hover',
+        touchSize: 'touch tap phone mobile target size 44 large buttons',
+        tileLogos: 'server tiles icons logos runtime node python java bot database',
+        tileColors: 'server tiles colour color hue accent calm',
+        consoleFigureStyle: 'console figures sparkline stacked compact graphs',
+        loginHeading: 'login sign in auth panel name title heading large',
+        railMotionToggle: 'animation reduced motion visitors users switch rail',
       },
     },
     presets: {

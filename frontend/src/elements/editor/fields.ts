@@ -86,6 +86,8 @@ export const SECTION_FIELDS = {
     railPanelWidth: 'search.railPanelWidth',
     railLinks: 'layout.railLinks',
     phoneNav: 'search.phoneNav',
+    linkStyle: 'search.linkStyle',
+    touchSize: 'search.touchSize',
   },
   pages: {
     homePage: 'layout.homePage',
@@ -94,6 +96,8 @@ export const SECTION_FIELDS = {
     homeLayoutChoice: 'layout.homeLayoutChoice',
     greeting: 'layout.greeting',
     tileGlyphs: 'layout.tileGlyphs',
+    tileLogos: 'search.tileLogos',
+    tileColors: 'search.tileColors',
     tabStyle: 'search.tabStyle',
     contentWidth: 'frame.width',
     pageTitle: 'search.pageTitle',
@@ -111,6 +115,7 @@ export const SECTION_FIELDS = {
     consoleChips: 'consoleSection.chips',
     consoleMetrics: 'search.consoleFigures',
     consoleGraphs: 'search.consoleGraphs',
+    consoleFigureStyle: 'search.consoleFigureStyle',
     consoleCommands: 'consoleSection.siteCommands',
     overviewGrid: 'search.overviewArrange',
     overviewExtensions: 'overviewSection.extensions',
@@ -142,6 +147,7 @@ export const SECTION_FIELDS = {
     loginLinks: 'layout.login',
     loginLinksPlace: 'signin.linksPlace',
     loginButtons: 'signin.buttons',
+    loginHeading: 'search.loginHeading',
     emailTemplates: 'layout.emailTemplates',
     emailSync: 'layout.emailSync',
     emailLogo: 'layout.emailLogo',
@@ -151,6 +157,7 @@ export const SECTION_FIELDS = {
     motion: 'search.motionLevel',
     pageTransition: 'motion.transition',
     hoverLift: 'motion.lift',
+    railMotionToggle: 'search.railMotionToggle',
   },
 } as const satisfies Record<SectionId, Partial<Record<Field, ExtTranslationKey>>>;
 
