@@ -42,6 +42,14 @@ Open Studio from **Admin â†’ Zoron Studio** or the extension's card on **Admin â
 | --- | --- |
 | ![Servers page with the rail](docs/servers.png) | ![Server page](docs/server-page.png) |
 
+| Sidebar and the servers table | Top bar with tabs |
+| --- | --- |
+| ![The sidebar layout with the servers page as a table](docs/sidebar-table.png) | ![The top bar's tabs design on a server's overview](docs/topbar-tabs.png) |
+
+| Floating dock and detailed cards | Top bar with the rail, a status board |
+| --- | --- |
+| ![The floating dock with detailed server cards](docs/dock-detailed.png) | ![The top bar beside the rail, the servers page as a board](docs/topbar-board.png) |
+
 | Window frame, Catppuccin | CRT frame, phosphor |
 | --- | --- |
 | ![Console with the window frame](docs/console-window.png) | ![Console with the CRT frame](docs/console-crt.png) |
