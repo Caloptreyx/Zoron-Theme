@@ -22,9 +22,40 @@ export const SURFACES = ['glass', 'solid', 'outline'] as const;
 export type Surface = (typeof SURFACES)[number];
 export const SHADOWS = ['none', 'soft', 'deep'] as const;
 export type Shadow = (typeof SHADOWS)[number];
-/** Navigation: Zoron's icon rail and context panel (elements/shell), or core's sidebar floating or flush. */
-export const SIDEBARS = ['rail', 'floating', 'docked'] as const;
+/**
+ * Navigation: Zoron's own layouts (elements/shell): the icon rail and context panel, one labelled sidebar, an icon only
+ * dock, or a top bar (`topNavStyle`); or core's sidebar floating or flush.
+ */
+export const SIDEBARS = ['rail', 'sidebar', 'dock', 'top', 'floating', 'docked'] as const;
 export type Sidebar = (typeof SIDEBARS)[number];
+/** The layouts Zoron draws itself; core's own sidebar draws 'floating' and 'docked'. */
+export const ZORON_NAVS = ['rail', 'sidebar', 'dock', 'top'] as const satisfies readonly Sidebar[];
+export type ZoronNav = (typeof ZORON_NAVS)[number];
+export const isZoronNav = (sidebar: Sidebar): sidebar is ZoronNav => (ZORON_NAVS as readonly Sidebar[]).includes(sidebar);
+/**
+ * The top bar (`sidebar: 'top'`): one full width bar with the page links in it; a floating bar with the links centred;
+ * a slim bar of areas over a second row of the page links; or the rail of servers beside a bar of the page links.
+ */
+export const TOP_NAV_STYLES = ['bar', 'centred', 'tabs', 'rail'] as const;
+export type TopNavStyle = (typeof TOP_NAV_STYLES)[number];
+/**
+ * How the side panel (rail) or the sidebar folds: a button, kept per visitor; resting narrow and opening over the page
+ * under the pointer or keyboard focus; or never.
+ */
+export const NAV_COLLAPSES = ['toggle', 'hover', 'never'] as const;
+export type NavCollapse = (typeof NAV_COLLAPSES)[number];
+/** Core's labelled sections in the side panel and the sidebar: plain headings, or headings that fold their links. */
+export const NAV_GROUPS = ['flat', 'collapsible'] as const;
+export type NavGroups = (typeof NAV_GROUPS)[number];
+/** The sidebar's order: the page links first, or the servers and groups first. */
+export const NAV_ORDERS = ['pages', 'servers'] as const;
+export type NavOrder = (typeof NAV_ORDERS)[number];
+/** Where the server block (name, state, power) sits in the side panel and the sidebar on a server's pages. */
+export const SERVER_BLOCKS = ['top', 'bottom'] as const;
+export type ServerBlock = (typeof SERVER_BLOCKS)[number];
+/** Zoron's side navigation flush with the window's edge, or a floating card inset from it. */
+export const NAV_FRAMES = ['flush', 'floating'] as const;
+export type NavFrame = (typeof NAV_FRAMES)[number];
 export const BUTTON_STYLES = ['gradient', 'solid', 'soft', 'outline'] as const;
 export type ButtonStyle = (typeof BUTTON_STYLES)[number];
 /** The current sidebar link: a filled gradient pill, a soft tint with a glow, an edge bar, or a plain tint. */
@@ -92,9 +123,15 @@ export type OverviewHeader = (typeof OVERVIEW_HEADERS)[number];
 export const MIN_OVERVIEW_ACTIVITY = 3;
 export const MAX_OVERVIEW_ACTIVITY = 20;
 
-/** The servers page: a grid of cards, a denser grid of small tiles, or one row per server. */
-export const HOME_LAYOUTS = ['cards', 'compact', 'list'] as const;
+/**
+ * The servers page: a grid of cards, a denser grid of small cards, one row per server, a dense table with sortable
+ * columns and live usage, large cards with live resource bars, square launcher tiles, or a board of columns by state.
+ */
+export const HOME_LAYOUTS = ['cards', 'compact', 'list', 'table', 'detailed', 'tiles', 'board'] as const;
 export type HomeLayout = (typeof HOME_LAYOUTS)[number];
+/** What the servers page's sections (`homeGroups`) follow: the server groups (the rail's folders), the node, the game. */
+export const HOME_GROUP_BY = ['folder', 'node', 'game'] as const;
+export type HomeGroupBy = (typeof HOME_GROUP_BY)[number];
 
 /**
  * The console's colours: derived from the theme, core's own (no override), or a named scheme. Named schemes keep
@@ -330,6 +367,16 @@ export interface ZoronOptions {
   /** A "Reduce motion" switch in the rail, kept per visitor (this browser). */
   railMotionToggle: boolean;
   consoleFigureStyle: ConsoleFigureStyle;
+
+  /** The top bar's design while `sidebar` is 'top'. */
+  topNavStyle: TopNavStyle;
+  navCollapse: NavCollapse;
+  navGroups: NavGroups;
+  navOrder: NavOrder;
+  serverBlock: ServerBlock;
+  navFrame: NavFrame;
+  /** What the servers page's sections follow while `homeGroups` is on. */
+  homeGroupBy: HomeGroupBy;
 }
 
 export interface ZoronTheme extends ZoronOptions {
@@ -693,6 +740,13 @@ export const DEFAULT_THEME: ZoronTheme = {
   touchSize: 'standard',
   railMotionToggle: false,
   consoleFigureStyle: 'inline',
+  topNavStyle: 'bar',
+  navCollapse: 'toggle',
+  navGroups: 'flat',
+  navOrder: 'pages',
+  serverBlock: 'top',
+  navFrame: 'flush',
+  homeGroupBy: 'folder',
 };
 
 /**
@@ -1529,6 +1583,13 @@ export function normalizeTheme(raw: unknown, fallback: ZoronTheme = DEFAULT_THEM
     touchSize: choice(r.touchSize, TOUCH_SIZES, d.touchSize),
     railMotionToggle: flag(r.railMotionToggle, d.railMotionToggle),
     consoleFigureStyle: choice(r.consoleFigureStyle, CONSOLE_FIGURE_STYLES, d.consoleFigureStyle),
+    topNavStyle: choice(r.topNavStyle, TOP_NAV_STYLES, d.topNavStyle),
+    navCollapse: choice(r.navCollapse, NAV_COLLAPSES, d.navCollapse),
+    navGroups: choice(r.navGroups, NAV_GROUPS, d.navGroups),
+    navOrder: choice(r.navOrder, NAV_ORDERS, d.navOrder),
+    serverBlock: choice(r.serverBlock, SERVER_BLOCKS, d.serverBlock),
+    navFrame: choice(r.navFrame, NAV_FRAMES, d.navFrame),
+    homeGroupBy: choice(r.homeGroupBy, HOME_GROUP_BY, d.homeGroupBy),
   };
 }
 
@@ -2133,7 +2194,7 @@ export const parseMotionPref = (raw: string | null): MotionPref => (raw === 'red
 
 /** `t` as the visitor sees it with their motion choice; the theme itself when the site offers no switch. */
 export function withMotionPref(t: ZoronTheme, pref: MotionPref): ZoronTheme {
-  if (pref !== 'reduce' || !t.railMotionToggle || t.sidebar !== 'rail' || t.motion === 'none') return t;
+  if (pref !== 'reduce' || !t.railMotionToggle || !isZoronNav(t.sidebar) || t.motion === 'none') return t;
   return { ...t, motion: 'none' };
 }
 

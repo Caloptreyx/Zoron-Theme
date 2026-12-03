@@ -22,6 +22,7 @@ import { useExtTranslations } from '../../../translations.ts';
 import { ChoiceTiles, Group, Setting, SliderField, ToggleField } from '../controls.tsx';
 import { LinksField } from '../LinksField.tsx';
 import { ButtonMock, NavMock, PhoneNavMock, RailServersMock, RailWidthMock, SidebarMock } from '../mocks.tsx';
+import { TopNavGroup } from './TopNavGroup.tsx';
 
 const BUTTON_LABEL = {
   gradient: 'layout.gradient',
@@ -81,6 +82,8 @@ export function LayoutSection({ draft, valid, set }: SectionProps) {
         />
         {!rail && <p className='text-xs text-(--mantine-color-placeholder)'>{t('layout.railOnly', {})}</p>}
       </Group>
+
+      {valid.sidebar === 'top' && <TopNavGroup draft={draft} valid={valid} set={set} />}
 
       <Group title={t('layout.nav', {})}>
         <ChoiceTiles
