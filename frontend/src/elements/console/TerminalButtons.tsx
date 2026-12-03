@@ -37,7 +37,7 @@ export default function TerminalButtons() {
       <TerminalLook />
       <Tooltip label={t('console.clear', {})} innerClassName='zoron-term-tool'>
         <ActionIcon
-          className='group'
+          className='group zoron-term-button'
           size='xs'
           radius={0}
           variant='transparent'
@@ -52,7 +52,7 @@ export default function TerminalButtons() {
       </Tooltip>
       <Tooltip label={t('console.download', {})} innerClassName='zoron-term-tool'>
         <ActionIcon
-          className='group'
+          className='group zoron-term-button'
           size='xs'
           radius={0}
           variant='transparent'
@@ -69,7 +69,7 @@ export default function TerminalButtons() {
         <Menu.Target>
           <ActionIcon
             ref={more}
-            className='group zoron-term-more'
+            className='group zoron-term-button zoron-term-more'
             size='xs'
             radius={0}
             variant='transparent'

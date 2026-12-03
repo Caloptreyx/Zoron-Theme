@@ -126,7 +126,7 @@ html[data-zoron] .zoron-panel[data-collapsed] .zoron-panel-body {
 }
 
 /* core's server block and account card read as part of the panel, not cards floating on it */
-html[data-zoron] .zoron-panel .mantine-Card-root {
+html[data-zoron] :is(.zoron-panel, .zoron-side, .zoron-block-pop) .mantine-Card-root {
   background-color: var(--zoron-well, color-mix(in srgb, var(--mantine-color-text) 4.5%, transparent));
   box-shadow: none;
   -webkit-backdrop-filter: none;
@@ -143,8 +143,9 @@ html[data-zoron] .zoron-panel-scroll {
 }
 
 /*
- * The panel's links and the rail's servers fade out at an edge only while there is more to scroll that way. Scroll
- * driven, so where it isn't supported (or nothing scrolls, which leaves the timeline inactive) nothing fades.
+ * The panel's links, the rail's servers, the sidebar's and the dock's lists fade out at an edge only while there is
+ * more to scroll that way. Scroll driven, so where it isn't supported (or nothing scrolls, which leaves the timeline
+ * inactive) nothing fades.
  */
 @property --zoron-fade-top {
   syntax: '<length>';
@@ -176,7 +177,7 @@ html[data-zoron] .zoron-panel-scroll {
 }
 
 @supports (animation-timeline: scroll()) {
-  html[data-zoron] :is(.zoron-panel-scroll, .zoron-rail-servers) {
+  html[data-zoron] :is(.zoron-panel-scroll, .zoron-rail-servers, .zoron-side-scroll, .zoron-dock-scroll) {
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent,
@@ -445,7 +446,11 @@ html[data-zoron] .zoron-rail-folder-open[data-drop='onto'] {
 }
 
 /* the bar sits in the 8px gap above or below the target */
-html[data-zoron] :is(.zoron-rail-drag, .zoron-rail-folder-open):is([data-drop='before'], [data-drop='after'])::after {
+html[data-zoron]
+  :is(.zoron-rail-drag, .zoron-rail-folder-open, .zoron-side-folder-open):is(
+    [data-drop='before'],
+    [data-drop='after']
+  )::after {
   content: '';
   position: absolute;
   left: 0;
@@ -552,7 +557,7 @@ html[data-zoron] .zoron-panel-head .mantine-Card-root > div:has(.mantine-Button-
     :is(.zoron-panel-head .mantine-Card-root, .zoron-ov-power)
     > div:has(.mantine-Button-root)
     .mantine-Button-root {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -679,6 +684,13 @@ html[data-zoron] :is(.zoron-shell, .zoron-topbar) ~ :is(#dashboard-root, #server
   outline: none;
 }
 
+/* Studio (`data-zoron-studio`, fixed and full screen) covers every layout's navigation: what is behind it leaves the
+   tab order and the accessibility tree while it is open; the preview frame is a document of its own */
+html[data-zoron][data-zoron-studio]
+  :is(.zoron-skip, .zoron-shell, .zoron-topbar, .zoron-phonebar, .zoron-topnav, .zoron-topnav-side) {
+  visibility: hidden;
+}
+
 /*
  * `phoneNav: 'bar'` (Shell.tsx): below lg, Home, this server, search and Menu along the bottom edge as a tab bar,
  * clear of the home indicator, sliding away while the on-screen keyboard is up; the page leaves it room.
@@ -784,12 +796,18 @@ html[data-zoron] .zoron-phonebar-item:focus-visible {
   }
 }
 
-/* touch: the top bar's buttons get 44px targets */
+/* touch: the top bar's buttons and its brand link get 44px targets */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-topbar .mantine-ActionIcon-root {
     width: 44px;
     min-width: 44px;
     height: 44px;
+    min-height: 44px;
+  }
+
+  html[data-zoron] .zoron-topbar-brand {
+    justify-content: center;
+    min-width: 44px;
     min-height: 44px;
   }
 }

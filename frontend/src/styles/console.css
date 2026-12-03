@@ -77,18 +77,18 @@ html[data-zoron] .zoron-con[data-density='spacious'] {
 @media (pointer: coarse) {
   html[data-zoron] .zoron-con,
   html[data-zoron] .zoron-con[data-density] {
-    --zoron-con-control: 2.5rem;
-    --zoron-con-power: 2.75rem;
-    --zoron-con-tool: 2.75rem;
+    --zoron-con-control: max(2.5rem, 40px);
+    --zoron-con-power: max(2.75rem, 44px);
+    --zoron-con-tool: max(2.75rem, 44px);
     --zoron-con-chips-y: 6px;
-    --zoron-con-chip: 2.5rem;
+    --zoron-con-chip: max(2.5rem, 40px);
     --zoron-con-prompt: 3rem;
   }
 
   html[data-zoron-touch='large'] .zoron-con,
   html[data-zoron-touch='large'] .zoron-con[data-density] {
-    --zoron-con-control: 2.75rem;
-    --zoron-con-chip: 2.75rem;
+    --zoron-con-control: max(2.75rem, 44px);
+    --zoron-con-chip: max(2.75rem, 44px);
   }
 }
 
@@ -858,31 +858,31 @@ html[data-zoron] .zoron-con-command:disabled {
    least 40px to the touch (the bar, chips and toolbar follow the variables above and terminal.css) */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-con-tab {
-    height: 2.5rem;
+    height: max(2.5rem, 40px);
   }
 
   html[data-zoron] .zoron-con-command {
-    min-height: 2.5rem;
+    min-height: max(2.5rem, 40px);
   }
 
   html[data-zoron] .zoron-con-commands .mantine-ActionIcon-root {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
+    min-width: max(2.5rem, 40px);
+    min-height: max(2.5rem, 40px);
   }
 
   /* as wide as core lets its section be (an inline width), as tall as the prompt's field */
   html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-section .mantine-ActionIcon-root {
     min-width: 2.25rem;
-    min-height: 2.5rem;
+    min-height: max(2.5rem, 40px);
   }
 
   html[data-zoron-touch='large'] :is(.zoron-con-tab, .zoron-con-command) {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 
   html[data-zoron-touch='large'] .zoron-con-commands .mantine-ActionIcon-root {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+    min-width: max(2.75rem, 44px);
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -940,7 +940,7 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-power > div {
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-power .mantine-Button-root {
   flex: 1 1 0;
-  height: var(--zoron-con-power, 2.5rem);
+  height: var(--zoron-con-power, max(2.5rem, 40px));
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-meters {
@@ -978,8 +978,8 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-history {
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-history > a {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: max(2.5rem, 40px);
+  height: max(2.5rem, 40px);
 }
 
 html[data-zoron] .zoron-con[data-phone][data-keyboard] :is(.zoron-con-power, .zoron-con-meters) {
@@ -1001,9 +1001,9 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :first-child .mantine-ActionIcon-root {
   flex-shrink: 0;
-  width: 2.5rem;
-  min-width: 2.5rem;
-  height: 2.5rem;
+  width: max(2.5rem, 40px);
+  min-width: max(2.5rem, 40px);
+  height: max(2.5rem, 40px);
   margin: 0;
 }
 
@@ -1028,14 +1028,14 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-chips {
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-chip {
-  height: 2.5rem;
+  height: max(2.5rem, 40px);
   padding: 0 14px;
   font-size: 0.8125rem;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-chip[data-edit]:not(:has(span)) {
   justify-content: center;
-  width: 2.5rem;
+  width: max(2.5rem, 40px);
   padding: 0;
 }
 
@@ -1046,7 +1046,7 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-input {
-  height: 2.5rem;
+  height: max(2.5rem, 40px);
   font-size: 1rem;
 }
 
@@ -1074,7 +1074,7 @@ html[data-zoron] .zoron-sheet .zoron-con-inspect-head {
 }
 
 html[data-zoron] .zoron-sheet .zoron-con-tab {
-  height: 2.5rem;
+  height: max(2.5rem, 40px);
   padding: 0 14px;
 }
 
@@ -1086,9 +1086,9 @@ html[data-zoron] .zoron-sheet .zoron-con-inspect-body {
 html[data-zoron]
   .zoron-sheet
   :is(.zoron-con-command, .mantine-Input-input, .mantine-Button-root, .zoron-con-commands .mantine-ActionIcon-root) {
-  min-height: 2.5rem;
+  min-height: max(2.5rem, 40px);
 }
 
 html[data-zoron] .zoron-sheet .zoron-con-commands .mantine-ActionIcon-root {
-  min-width: 2.5rem;
+  min-width: max(2.5rem, 40px);
 }

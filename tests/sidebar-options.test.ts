@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  navFolded,
   otherScheme,
   panelCollapsed,
+  parseFoldedSections,
   phoneBarItems,
   railCurrent,
   railList,
   serverOf,
+  sidebarParts,
+  splitSections,
   storedPanel,
+  toggleSection,
+  unfoldSection,
 } from '../frontend/src/elements/shell/options.ts';
 import {
   applyPreset,
@@ -126,5 +132,76 @@ describe('rail rules', () => {
     assert.equal(serverOf('/server/ab12cd'), 'ab12cd');
     assert.deepEqual(phoneBarItems(serverOf('/account')), ['home', 'search', 'menu']);
     assert.equal(serverOf('/servers'), null);
+  });
+});
+
+describe('side navigation options', () => {
+  test('an upgrading site keeps the rail as it was', () => {
+    for (const theme of [DEFAULT_THEME, normalizeTheme({ accent: '#123456' })]) {
+      assert.equal(theme.sidebar, 'rail');
+      assert.equal(theme.navCollapse, 'toggle');
+      assert.equal(theme.navGroups, 'flat');
+      assert.equal(theme.serverBlock, 'top');
+      assert.equal(theme.navFrame, 'flush');
+      assert.equal(theme.navOrder, 'pages');
+    }
+  });
+
+  test('folding: the visitor toggles, hover follows the pointer, never stays open', () => {
+    const closed = { railPanelDefault: 'closed' } as const;
+    assert.equal(navFolded('toggle', null, false, closed), true);
+    assert.equal(navFolded('toggle', false, false, closed), false);
+    // hover ignores both the stored toggle and the default
+    assert.equal(navFolded('hover', false, false, { railPanelDefault: 'open' }), true);
+    assert.equal(navFolded('hover', true, true, closed), false);
+    assert.equal(navFolded('never', true, false, closed), false);
+  });
+
+  test('the sidebar lists pages or servers first', () => {
+    assert.deepEqual(sidebarParts('pages'), ['pages', 'servers']);
+    assert.deepEqual(sidebarParts('servers'), ['servers', 'pages']);
+  });
+
+  test('the menu splits at its labelled dividers, links before the first one leading', () => {
+    const label = (node: string) => (node.startsWith('#') ? node.slice(1) : null);
+    assert.deepEqual(splitSections(['a', '#One', 'b', 'c', '#Two', 'd'], label), [
+      { label: null, heading: null, items: ['a'] },
+      { label: 'One', heading: '#One', items: ['b', 'c'] },
+      { label: 'Two', heading: '#Two', items: ['d'] },
+    ]);
+    // no lead section when the menu opens with a heading, and an empty section keeps its heading
+    assert.deepEqual(
+      splitSections(['#One', '#Two', 'x'], label).map((section) => [section.label, section.items]),
+      [
+        ['One', []],
+        ['Two', ['x']],
+      ],
+    );
+    assert.deepEqual(splitSections([], label), []);
+  });
+
+  test('folded sections are kept per area and survive bad storage', () => {
+    assert.deepEqual(parseFoldedSections(null), {});
+    assert.deepEqual(parseFoldedSections('not json'), {});
+    assert.deepEqual(parseFoldedSections('["System"]'), {});
+    assert.deepEqual(
+      parseFoldedSections(
+        JSON.stringify({ admin: ['System', 'System', 4, 'x'.repeat(200)], server: 'Files', elsewhere: ['A'] }),
+      ),
+      { admin: ['System'] },
+    );
+    const once = toggleSection({}, 'admin', 'System');
+    assert.deepEqual(once, { admin: ['System'] });
+    assert.deepEqual(toggleSection(once, 'home', 'Account'), { admin: ['System'], home: ['Account'] });
+    // unfolding the last one drops the area
+    assert.deepEqual(toggleSection(once, 'admin', 'System'), {});
+  });
+
+  test('arriving on a page opens its folded section, and only that one', () => {
+    const folded = { admin: ['System', 'Storage'] };
+    assert.deepEqual(unfoldSection(folded, 'admin', 'Storage'), { admin: ['System'] });
+    // nothing to open: the same object, so nothing is written
+    assert.equal(unfoldSection(folded, 'admin', 'Nodes'), folded);
+    assert.equal(unfoldSection(folded, 'server', 'System'), folded);
   });
 });

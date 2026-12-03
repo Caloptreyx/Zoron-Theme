@@ -113,7 +113,7 @@ export function ShownOn({ page }: { page: PreviewPage }) {
       type='button'
       aria-label={t('preview.showPage', { page: name })}
       onClick={() => stage.show(page)}
-      className='-my-0.5 shrink-0 cursor-pointer rounded-[var(--zoron-control-radius)] px-1.5 py-0.5 text-xs whitespace-nowrap text-(--mantine-color-dimmed) transition-colors duration-150 hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text) focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui)'
+      className='zoron-target -my-1 min-h-[24px] shrink-0 cursor-pointer rounded-[var(--zoron-control-radius)] px-1.5 py-0.5 text-xs whitespace-nowrap text-(--mantine-color-dimmed) transition-colors duration-150 hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text) focus-visible:outline-2 focus-visible:outline-(--zoron-accent-ui) pointer-coarse:min-h-[40px]'
     >
       {t('preview.shownOn', { page: name })}
       <span aria-hidden> · </span>

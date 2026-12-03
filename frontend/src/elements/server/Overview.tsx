@@ -213,6 +213,7 @@ function Overview() {
     <Button
       key={shortcut}
       variant='default'
+      className='zoron-ov-shortcut'
       leftSection={<FontAwesomeIcon icon={SHORTCUT_ICONS[shortcut]} />}
       onClick={() => navigate(`${base}${SHORTCUT_PATHS[shortcut]}`)}
     >

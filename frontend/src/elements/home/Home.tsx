@@ -1,12 +1,21 @@
 import {
+  faArrowDown,
   faArrowDownWideShort,
+  faArrowUp,
+  faArrowUpWideShort,
   faCheck,
+  faChevronDown,
+  faGamepad,
+  faGaugeHigh,
+  faGrip,
   faList,
   faMagnifyingGlass,
   faServer,
   faSliders,
   faTableCells,
   faTableCellsLarge,
+  faTableColumns,
+  faTableList,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -21,7 +30,6 @@ import {
   Menu,
   Switch,
   TextInput,
-  Tooltip,
   useAdminCan,
   useAuth,
   useBulkPowerActions,
@@ -31,20 +39,31 @@ import {
 import { useGroupServers, useLoadServerGroups } from '../../lib/groups.ts';
 import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
 import { HOME_LAYOUTS, type HomeLayout } from '../../lib/theme.ts';
+import { gameGlyph } from '../../lib/tiles.ts';
 import { useExtTranslations } from '../../translations.ts';
+import { TILE_ICON_DEFS } from '../tiles/TileFace.tsx';
 import { useFolderColor, useServerTiles } from '../tiles/useTiles.ts';
 import {
+  type BoardColumn,
+  boardOf,
+  type HomeSection,
   homeLayoutOf,
   type LayoutPick,
+  nextSortPick,
   parseLayoutPick,
+  parseSortPick,
   SORTS,
   type Sort,
+  type SortPick,
   STATUS_FILTERS,
   type StatusFilter,
   sectionsOf,
+  sortDirection,
+  sortPickKey,
   statusCounts,
   visibleServers,
 } from './home.ts';
+import HomeTable from './HomeTable.tsx';
 import ServerCard from './ServerCard.tsx';
 
 type ContainerProps = ComponentProps<typeof AccountContentContainer>;
@@ -60,7 +79,7 @@ export function HomeSwitch({ element }: ContainerProps & { element: ReactElement
   return cloneElement(element, { hideTitleComponent: true, children: <Home /> });
 }
 
-/** The chosen sort, per browser. */
+/** The chosen sort and its direction, per browser (`sortPickKey`). */
 const SORT_KEY = 'zoron:home-sort';
 /** The visitor's own layout, per browser, while the site lets visitors pick (`homeLayoutChoice`). */
 const LAYOUT_KEY = 'zoron:home-layout';
@@ -77,16 +96,45 @@ const SORT_LABEL = {
   default: 'home.sortDefault',
   name: 'home.sortName',
   status: 'home.sortStatus',
+  game: 'home.sortGame',
+  node: 'home.sortNode',
+  address: 'home.sortAddress',
+  cpu: 'home.sortCpu',
+  memory: 'home.sortMemory',
+  disk: 'home.sortDisk',
+  uptime: 'home.sortUptime',
 } as const satisfies Record<Sort, string>;
 const LAYOUT_LABEL = {
   cards: 'home.layoutCards',
   compact: 'home.layoutCompact',
   list: 'home.layoutList',
+  table: 'home.layoutTable',
+  detailed: 'home.layoutDetailed',
+  tiles: 'home.layoutTiles',
+  board: 'home.layoutBoard',
 } as const satisfies Record<HomeLayout, string>;
-const LAYOUT_ICON = { cards: faTableCellsLarge, compact: faTableCells, list: faList } satisfies Record<
-  HomeLayout,
-  typeof faList
->;
+const LAYOUT_ICON = {
+  cards: faTableCellsLarge,
+  compact: faTableCells,
+  list: faList,
+  table: faTableList,
+  detailed: faGaugeHigh,
+  tiles: faGrip,
+  board: faTableColumns,
+} satisfies Record<HomeLayout, typeof faList>;
+const BOARD_LABEL = {
+  running: 'home.boardRunning',
+  changing: 'home.boardChanging',
+  offline: 'home.boardOffline',
+  attention: 'home.boardAttention',
+} as const satisfies Record<BoardColumn, string>;
+/** The state colour each board column's dot takes (home.css's status colours). */
+const BOARD_PHASE = {
+  running: 'running',
+  changing: 'starting',
+  offline: 'offline',
+  attention: 'failed',
+} as const satisfies Record<BoardColumn, string>;
 
 /** Every server the user can list (or, for an admin who asks, other users' servers), up to MAX_PAGES pages. */
 async function loadServers(others: boolean): Promise<{ servers: CoreServer[]; total: number }> {
@@ -133,18 +181,62 @@ function Empty({ title, hint, action }: { title: string; hint: string; action?: 
   );
 }
 
+const bar = (width: string) => (
+  <div className={`zoron-skeleton h-3 ${width} max-w-[50%] rounded bg-(--mantine-color-default)`} />
+);
+const tileBlock = (size: number) => (
+  <div
+    className='zoron-skeleton shrink-0 bg-(--mantine-color-default)'
+    style={{ width: size, height: size, borderRadius: `calc(${size}px * var(--zoron-tile-ratio))` }}
+  />
+);
+
 /** Placeholders shaped like the layout's servers while the list loads. */
 function Skeleton({ layout }: { layout: HomeLayout }) {
-  if (layout === 'list') {
+  const rows = [0, 1, 2, 3];
+  if (layout === 'list' || layout === 'table') {
     return (
-      <Card className='zoron-home-list'>
-        {[0, 1, 2, 3].map((i) => (
+      <Card className={layout === 'list' ? 'zoron-home-list' : 'zoron-home-tcard'} data-skeleton>
+        {rows.map((i) => (
           <div key={i} className='zoron-home-row-skeleton'>
-            <div className='zoron-skeleton size-[34px] rounded-[calc(34px*var(--zoron-tile-ratio))] bg-(--mantine-color-default)' />
-            <div className='zoron-skeleton h-3 w-40 max-w-[50%] rounded bg-(--mantine-color-default)' />
+            {tileBlock(layout === 'list' ? 34 : 28)}
+            {bar('w-40')}
+            {layout === 'table' && (
+              <div className='ml-auto flex gap-6'>
+                {[0, 1, 2].map((j) => (
+                  <span key={j}>{bar('w-12')}</span>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </Card>
+    );
+  }
+  if (layout === 'tiles') {
+    return (
+      <div className='zoron-home-launch'>
+        {rows.map((i) => (
+          <div key={i} className='zoron-home-launch-item' data-skeleton>
+            {tileBlock(64)}
+            {bar('w-16')}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (layout === 'board') {
+    return (
+      <div className='zoron-home-board'>
+        {[2, 1, 1].map((count, i) => (
+          <div key={i} className='zoron-home-board-col'>
+            <div className='zoron-home-board-head'>{bar('w-20')}</div>
+            {Array.from({ length: count }, (_, j) => (
+              <Card key={j} className='zoron-home-card zoron-skeleton' data-layout='compact' data-skeleton />
+            ))}
+          </div>
+        ))}
+      </div>
     );
   }
   return (
@@ -160,11 +252,14 @@ function Skeleton({ layout }: { layout: HomeLayout }) {
  * Zoron's servers page (`homePage` on), in place of both of core's lists: a search, status chips with counts, a chip
  * per server group (the rail's folders), a sort, then the servers in the theme's layout (`homeLayout`): 'cards', a
  * grid of server cards with address, uptime and power buttons; 'compact', a denser grid of small cards (tile, name,
- * game, state; power stays in the menu); 'list', one surface with a row per server in shared columns. With
- * `homeLayoutChoice` a switch beside the sort lets each visitor pick their own (`zoron:home-layout`), except in
- * Studio's preview, which shows the draft's. With `homeGroups` and no group chip picked, the servers come in a
- * section per group, the ungrouped last. Selecting servers brings up core's bulk power bar. Live state comes from
- * core's store, polled per node while the page is open.
+ * game, state; power stays in the menu); 'list', one surface with a row per server in shared columns; 'table', a
+ * sortable table with live CPU, memory and disk; 'detailed', large cards with live usage bars; 'tiles', a launcher
+ * grid of big server tiles; 'board', a column per state (running, starting or stopping, offline, needing attention)
+ * of compact cards. With `homeLayoutChoice` a menu beside the sort lets each visitor pick their own
+ * (`zoron:home-layout`), except in Studio's preview, which shows the draft's. With `homeGroups` the servers come in
+ * sections by `homeGroupBy` (server group, node or game); the board keeps its state columns instead. Selecting
+ * servers brings up core's bulk power bar. Live state and usage come from core's store, polled per node while the
+ * page is open.
  */
 export default function Home() {
   const { t } = useExtTranslations();
@@ -185,14 +280,14 @@ export default function Home() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [groupUuid, setGroupUuid] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
-  const [sort, setSort] = useState<Sort>(() => {
+  const [sortPick, setSortPick] = useState<SortPick>(() => {
     try {
-      const saved = localStorage.getItem(SORT_KEY);
-      return SORTS.find((option) => option === saved) ?? 'default';
+      return parseSortPick(localStorage.getItem(SORT_KEY));
     } catch {
-      return 'default';
+      return parseSortPick(null);
     }
   });
+  const { sort } = sortPick;
   // Studio's preview frame shares the editor's storage, so it neither reads nor keeps a pick: the draft decides
   const [pick, setPick] = useState<LayoutPick | null>(() => {
     if (inPreviewFrame) return null;
@@ -226,19 +321,26 @@ export default function Home() {
     };
   }, [nodes, subscribeToNode]);
 
-  const shown = visibleServers(pool, usage, { query, status, sort }, tiles);
+  const shown = visibleServers(pool, usage, { query, status, sort, reversed: sortPick.reversed }, tiles);
   const counts = statusCounts(pool, usage, query, tiles);
   const filtered = query.trim() !== '' || status !== 'all' || group !== null;
   const shownUuids = shown.map((server) => server.uuid);
   const allShownSelected = shownUuids.length > 0 && shownUuids.every((uuid) => selected.includes(uuid));
-  // sections by group only over the user's own servers as a whole, and only once some shown server is in a group
-  const sections = theme.homeGroups && !group && !others ? sectionsOf(shown, shownGroups, sort) : [];
-  const sectioned = sections.some((section) => section.group !== null);
+  const someShownSelected = shownUuids.some((uuid) => selected.includes(uuid));
+  // sections by group only over the user's own servers as a whole, and only once some shown server is in a group;
+  // by node or game over whatever is shown. The board's columns are by state, so it takes none.
+  const by = theme.homeGroupBy;
+  const sections =
+    theme.homeGroups && layout !== 'board' && (by !== 'folder' || (!group && !others))
+      ? sectionsOf(shown, { by, groups: shownGroups, sort })
+      : [];
+  const sectioned = by === 'folder' ? sections.some((section) => section.group !== null) : sections.length > 0;
 
   const chooseSort = (next: Sort) => {
-    setSort(next);
+    const picked = nextSortPick(sortPick, next);
+    setSortPick(picked);
     try {
-      localStorage.setItem(SORT_KEY, next);
+      localStorage.setItem(SORT_KEY, sortPickKey(picked));
     } catch {
       // storage blocked: the sort lasts until the next load
     }
@@ -254,50 +356,142 @@ export default function Home() {
   };
   const toggle = (uuid: string, on: boolean) =>
     setSelected((current) => (on ? [...current, uuid] : current.filter((other) => other !== uuid)));
+  const toggleAllShown = () =>
+    setSelected(
+      allShownSelected
+        ? selected.filter((uuid) => !shownUuids.includes(uuid))
+        : [...new Set([...selected, ...shownUuids])],
+    );
   const clearFilters = () => {
     setQuery('');
     setStatus('all');
     setGroupUuid(null);
   };
+  const card = (server: (typeof shown)[number], as: HomeLayout = layout) => (
+    <ServerCard
+      key={server.uuid}
+      server={server}
+      usage={usage[server.uuid]}
+      layout={as}
+      selected={selected.includes(server.uuid)}
+      selecting={selected.length > 0}
+      onSelect={(on) => toggle(server.uuid, on)}
+    />
+  );
   const serverList = (list: typeof shown) => {
-    const cards = list.map((server) => (
-      <ServerCard
-        key={server.uuid}
-        server={server}
-        usage={usage[server.uuid]}
-        layout={layout}
-        selected={selected.includes(server.uuid)}
-        selecting={selected.length > 0}
-        onSelect={(on) => toggle(server.uuid, on)}
-      />
-    ));
+    const cards = list.map((server) => card(server));
     // the list is one surface, its rows sharing the columns of one grid
-    return layout === 'list' ? (
-      <Card className='zoron-home-list'>
-        <div className='zoron-home-rows'>{cards}</div>
-      </Card>
-    ) : (
+    if (layout === 'list') {
+      return (
+        <Card className='zoron-home-list'>
+          <div className='zoron-home-rows'>{cards}</div>
+        </Card>
+      );
+    }
+    if (layout === 'tiles') return <div className='zoron-home-launch'>{cards}</div>;
+    return (
       <div className='zoron-home-grid' data-layout={layout}>
         {cards}
       </div>
     );
   };
+  // a section's heading: the folder's colour, the node, or the game's glyph where Zoron knows it
+  const sectionHead = (section: HomeSection<(typeof shown)[number], (typeof shownGroups)[number]>) => {
+    const glyph = by === 'game' ? gameGlyph(section.name) : null;
+    return (
+      <span className='zoron-home-section'>
+        {section.group ? (
+          <span className='zoron-chip-dot' style={{ background: folderColor(section.group.name) }} />
+        ) : (
+          by !== 'folder' && (
+            <FontAwesomeIcon
+              className='zoron-home-section-icon'
+              icon={by === 'node' ? faServer : glyph ? TILE_ICON_DEFS[glyph] : faGamepad}
+            />
+          )
+        )}
+        <span className='truncate'>{section.name ?? t('home.otherServers', {})}</span>
+        <span className='zoron-home-section-count'>{section.servers.length}</span>
+      </span>
+    );
+  };
+  const table = (
+    <HomeTable
+      sections={
+        sectioned
+          ? sections.map((section) => ({ key: section.key, head: sectionHead(section), servers: section.servers }))
+          : [{ key: 'all', head: null, servers: shown }]
+      }
+      row={(server) => card(server)}
+      pick={sortPick}
+      onSort={chooseSort}
+      allSelected={allShownSelected}
+      someSelected={someShownSelected}
+      onSelectAll={toggleAllShown}
+    />
+  );
+  // the board: a column per state, each with its count, of compact cards
+  const board = (
+    <div className='zoron-home-board'>
+      {boardOf(shown, usage).map(({ column, servers }) => (
+        <section key={column} className='zoron-home-board-col' aria-labelledby={`zoron-board-${column}`}>
+          <h3 className='zoron-home-board-head' id={`zoron-board-${column}`}>
+            <span className='zoron-status' data-phase={BOARD_PHASE[column]} data-bare>
+              <span className='zoron-status-dot' />
+            </span>
+            <span className='truncate'>{t(BOARD_LABEL[column], {})}</span>
+            <span className='zoron-home-section-count'>{servers.length}</span>
+          </h3>
+          {servers.length > 0 ? (
+            servers.map((server) => card(server, 'compact'))
+          ) : (
+            <p className='zoron-home-board-empty'>{t('home.boardEmpty', {})}</p>
+          )}
+        </section>
+      ))}
+    </div>
+  );
 
-  // the sort's choices, in the desktop's sort menu and the phone's View menu
+  // the sort's choices, in the desktop's sort menu and the phone's View menu: the sort that is on shows its direction,
+  // and picking it again reverses it
+  const direction = sortDirection(sortPick);
   const sortItems = (
     <>
       <Menu.Label>{t('home.sort', {})}</Menu.Label>
       {SORTS.map((option) => (
         <Menu.Item
           key={option}
+          closeMenuOnClick={option !== sort || option === 'default'}
           onClick={() => chooseSort(option)}
-          rightSection={option === sort ? <FontAwesomeIcon icon={faCheck} /> : null}
+          rightSection={
+            option !== sort ? null : direction === null ? (
+              <FontAwesomeIcon icon={faCheck} />
+            ) : (
+              <>
+                <FontAwesomeIcon icon={direction === 'ascending' ? faArrowUp : faArrowDown} />
+                <span className='sr-only'>
+                  {t(direction === 'ascending' ? 'home.ascending' : 'home.descending', {})}
+                </span>
+              </>
+            )
+          }
         >
           {t(SORT_LABEL[option], {})}
         </Menu.Item>
       ))}
     </>
   );
+  const layoutItems = HOME_LAYOUTS.map((option) => (
+    <Menu.Item
+      key={option}
+      leftSection={<FontAwesomeIcon icon={LAYOUT_ICON[option]} fixedWidth />}
+      onClick={() => chooseLayout(option)}
+      rightSection={option === layout ? <FontAwesomeIcon icon={faCheck} /> : null}
+      aria-current={option === layout || undefined}
+    >
+      {t(LAYOUT_LABEL[option], {})}
+    </Menu.Item>
+  ));
 
   return (
     <div className='zoron-home flex flex-col gap-(--zoron-stack)'>
@@ -314,13 +508,7 @@ export default function Home() {
               className='zoron-chip'
               data-active={allShownSelected || undefined}
               aria-pressed={allShownSelected}
-              onClick={() =>
-                setSelected(
-                  allShownSelected
-                    ? selected.filter((uuid) => !shownUuids.includes(uuid))
-                    : [...new Set([...selected, ...shownUuids])],
-                )
-              }
+              onClick={toggleAllShown}
             >
               <FontAwesomeIcon icon={faCheck} />
               {t('home.selectAll', {})}
@@ -350,26 +538,21 @@ export default function Home() {
             <div className='sm:hidden'>
               <Menu position='bottom-end' withinPortal>
                 <Menu.Target>
-                  <Button variant='default' leftSection={<FontAwesomeIcon icon={faSliders} />}>
+                  <Button
+                    variant='default'
+                    className='zoron-home-viewbtn'
+                    leftSection={<FontAwesomeIcon icon={faSliders} />}
+                  >
                     {t('home.view', {})}
                   </Button>
                 </Menu.Target>
-                <Menu.Dropdown>
+                <Menu.Dropdown className='zoron-home-viewmenu'>
                   {sortItems}
                   {theme.homeLayoutChoice && (
                     <>
                       <Menu.Divider />
                       <Menu.Label>{t('home.layout', {})}</Menu.Label>
-                      {HOME_LAYOUTS.map((option) => (
-                        <Menu.Item
-                          key={option}
-                          leftSection={<FontAwesomeIcon icon={LAYOUT_ICON[option]} />}
-                          onClick={() => chooseLayout(option)}
-                          rightSection={option === layout ? <FontAwesomeIcon icon={faCheck} /> : null}
-                        >
-                          {t(LAYOUT_LABEL[option], {})}
-                        </Menu.Item>
-                      ))}
+                      {layoutItems}
                     </>
                   )}
                 </Menu.Dropdown>
@@ -378,28 +561,37 @@ export default function Home() {
             <div className='hidden gap-2 sm:flex'>
               <Menu position='bottom-end' withinPortal>
                 <Menu.Target>
-                  <Button variant='default' leftSection={<FontAwesomeIcon icon={faArrowDownWideShort} />}>
+                  <Button
+                    variant='default'
+                    className='zoron-home-viewbtn'
+                    leftSection={
+                      <FontAwesomeIcon icon={direction === 'ascending' ? faArrowUpWideShort : faArrowDownWideShort} />
+                    }
+                  >
                     {t(SORT_LABEL[sort], {})}
                   </Button>
                 </Menu.Target>
-                <Menu.Dropdown>{sortItems}</Menu.Dropdown>
+                <Menu.Dropdown className='zoron-home-viewmenu'>{sortItems}</Menu.Dropdown>
               </Menu>
+              {/* seven layouts: a menu naming the one shown, each choice with its icon */}
               {theme.homeLayoutChoice && (
-                <div className='zoron-home-views' role='group' aria-label={t('home.layout', {})}>
-                  {HOME_LAYOUTS.map((option) => (
-                    <Tooltip key={option} label={t(LAYOUT_LABEL[option], {})} classNames={{ tooltip: 'zoron-tip' }}>
-                      <button
-                        type='button'
-                        className='zoron-home-view'
-                        aria-pressed={layout === option}
-                        aria-label={t(LAYOUT_LABEL[option], {})}
-                        onClick={() => chooseLayout(option)}
-                      >
-                        <FontAwesomeIcon icon={LAYOUT_ICON[option]} />
-                      </button>
-                    </Tooltip>
-                  ))}
-                </div>
+                <Menu position='bottom-end' withinPortal>
+                  <Menu.Target>
+                    <Button
+                      variant='default'
+                      className='zoron-home-viewbtn zoron-home-views'
+                      aria-label={t('home.layoutIs', { layout: t(LAYOUT_LABEL[layout], {}) })}
+                      leftSection={<FontAwesomeIcon icon={LAYOUT_ICON[layout]} fixedWidth />}
+                      rightSection={<FontAwesomeIcon icon={faChevronDown} className='text-[0.625rem] opacity-60' />}
+                    >
+                      {t(LAYOUT_LABEL[layout], {})}
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown className='zoron-home-viewmenu'>
+                    <Menu.Label>{t('home.layout', {})}</Menu.Label>
+                    {layoutItems}
+                  </Menu.Dropdown>
+                </Menu>
               )}
             </div>
           </div>
@@ -449,16 +641,14 @@ export default function Home() {
             )
           }
         />
+      ) : layout === 'board' ? (
+        board
+      ) : layout === 'table' ? (
+        table
       ) : sectioned ? (
         sections.map((section) => (
-          <section key={section.group?.uuid ?? 'other'} className='flex flex-col gap-3'>
-            <h3 className='zoron-home-section'>
-              {section.group && (
-                <span className='zoron-chip-dot' style={{ background: folderColor(section.group.name) }} />
-              )}
-              <span className='truncate'>{section.group?.name ?? t('home.otherServers', {})}</span>
-              <span className='zoron-home-section-count'>{section.servers.length}</span>
-            </h3>
+          <section key={section.key} className='flex flex-col gap-3'>
+            <h3>{sectionHead(section)}</h3>
             {serverList(section.servers)}
           </section>
         ))

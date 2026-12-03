@@ -648,21 +648,47 @@ html[data-zoron] #title-card-header > #title-card-icon {
 
 /* ---------- touch targets ---------- */
 
-/* a coarse pointer: the filled primary 44px tall; in Studio the small icon buttons, buttons and chips 40px. With
-   `touchSize` 'large' (`data-zoron-touch`) every Zoron target is 44px: page tabs, menu rows and Studio's controls
-   here, the rest in each area's file */
+/* targets hold their size in px: `uiScale` scales rem, so a smaller interface never takes one under. Studio's
+   controls are at least 24px to any pointer (icon buttons, segmented choices, a switch's row, which its input covers) */
+html[data-zoron] .zoron-editor .mantine-ActionIcon-root {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+html[data-zoron] .zoron-editor :is(.mantine-SegmentedControl-label, .mantine-Switch-body) {
+  align-items: center;
+  min-height: 24px;
+}
+
+html[data-zoron] .zoron-editor .mantine-SegmentedControl-label {
+  display: flex;
+  justify-content: center;
+}
+
+/* a coarse pointer: the filled primary 44px tall; in Studio every control 40px (fields through Mantine's heights, so
+   their sections stay centred) and its filled primary 44px. With `touchSize` 'large' (`data-zoron-touch`) every Zoron
+   target is 44px: page tabs, menu rows and Studio's controls here, the rest in each area's file */
 @media (pointer: coarse) {
-  html[data-zoron] .mantine-Button-root[data-variant='filled'][style*='--button-bg: var(--mantine-color-blue-filled)'] {
-    min-height: 2.75rem;
+  html[data-zoron] .mantine-Button-root[data-variant='filled'][style*='--button-bg: var(--mantine-color-blue-filled)'],
+  html[data-zoron] .zoron-editor .mantine-Button-root[data-variant='filled'] {
+    min-height: max(2.75rem, 44px);
   }
 
-  html[data-zoron] .zoron-editor .mantine-ActionIcon-root:is([data-size='xs'], [data-size='sm']) {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
+  html[data-zoron] .zoron-editor .mantine-ActionIcon-root {
+    min-width: max(2.5rem, 40px);
+    min-height: max(2.5rem, 40px);
   }
 
-  html[data-zoron] .zoron-editor :is(.mantine-Button-root[data-size='xs'], .mantine-Chip-label) {
-    min-height: 2.5rem;
+  html[data-zoron]
+    .zoron-editor
+    :is(.mantine-Button-root, .mantine-Chip-label, .mantine-SegmentedControl-label, .mantine-Switch-body) {
+    min-height: max(2.5rem, 40px);
+  }
+
+  html[data-zoron] .zoron-editor .mantine-Input-wrapper {
+    --input-height-xs: max(2.5rem, 40px);
+    --input-height-sm: max(2.5rem, 40px);
+    --input-height-md: max(2.625rem, 40px);
   }
 
   html[data-zoron][data-zoron-touch='large'] :is(#dashboard-root, #server-root, #admin-root) .mantine-Tabs-tab,
@@ -670,13 +696,27 @@ html[data-zoron] #title-card-header > #title-card-icon {
   html[data-zoron][data-zoron-touch='large'] #sidebar-content a > .mantine-Button-root,
   html[data-zoron][data-zoron-touch='large']
     .zoron-editor
-    :is(.mantine-Button-root, .mantine-Chip-label, .mantine-Input-input) {
-    min-height: 2.75rem;
+    :is(
+      .mantine-Button-root,
+      .mantine-Chip-label,
+      .mantine-SegmentedControl-label,
+      .mantine-Switch-body,
+      .zoron-target,
+      .zoron-target-square
+    ) {
+    min-height: max(2.75rem, 44px);
   }
 
-  html[data-zoron][data-zoron-touch='large'] .zoron-editor .mantine-ActionIcon-root {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+  html[data-zoron][data-zoron-touch='large'] .zoron-editor .mantine-Input-wrapper {
+    --input-height-xs: max(2.75rem, 44px);
+    --input-height-sm: max(2.75rem, 44px);
+    --input-height-md: max(2.75rem, 44px);
+  }
+
+  /* icon buttons and Studio's own square targets (`zoron-target-square`; its rows, `zoron-target`, above) */
+  html[data-zoron][data-zoron-touch='large'] .zoron-editor :is(.mantine-ActionIcon-root, .zoron-target-square) {
+    min-width: max(2.75rem, 44px);
+    min-height: max(2.75rem, 44px);
   }
 
   /* the sign in link chips (auth.css): 30px, a 44px hit area */

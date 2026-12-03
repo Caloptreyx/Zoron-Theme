@@ -10,9 +10,12 @@ import {
   type ContentWidth,
   type Font,
   type HomeLayout,
+  type LayoutLook,
   type LoginButtons,
   type LoginLayout,
   type LoginLinkPlace,
+  type NavCollapse,
+  type NavFrame,
   type NavStyle,
   type OverviewHeader,
   type OverviewItem,
@@ -23,6 +26,7 @@ import {
   type PresetLook,
   type RailPanelWidth,
   type RailServers,
+  type ServerBlock,
   type Sidebar,
   type Surface,
   type TabStyle,
@@ -180,6 +184,57 @@ export function SidebarMock({ look, sidebar }: { look: Look; sidebar: Sidebar })
       </>,
     );
   }
+  if (sidebar === 'sidebar') {
+    // one labelled column: the mark and name, rows of an icon and a name, the first current
+    return frame(
+      look,
+      'aurora',
+      <>
+        <div className='absolute top-1.5 bottom-1.5 left-1.5 flex flex-col gap-1' style={{ width: '30%' }}>
+          <div className='flex items-center gap-1'>
+            <div className='size-2 rounded-[2px]' style={{ background: alpha(look.text, 0.45) }} />
+            <div className='h-1.5 flex-1 rounded-sm' style={{ background: alpha(look.text, 0.35) }} />
+          </div>
+          {[0, 1, 2, 3].map((row) => (
+            <div
+              key={row}
+              className='flex h-2 items-center gap-1 rounded-[2px] px-0.5'
+              style={{ background: row === 0 ? alpha(look.accent, 0.35) : undefined }}
+            >
+              <div className='size-1 rounded-[1px]' style={{ background: alpha(look.text, 0.4) }} />
+              <div className='h-1 flex-1 rounded-sm' style={{ background: alpha(look.text, row === 0 ? 0.4 : 0.2) }} />
+            </div>
+          ))}
+        </div>
+        {card(look, { inset: '6% 5% 6% 38%', background: alpha(mix(look.surface, look.background, 0.55), 0.8) })}
+      </>,
+    );
+  }
+  if (sidebar === 'dock') {
+    // one icon column: areas, a rule, the page icons, a rule, server tiles; no side panel
+    const shown = homeTiles(look);
+    const square = (key: string, background: string) => (
+      <div key={key} className='size-2.5 shrink-0 rounded-[3px]' style={{ background }} />
+    );
+    const rule = (key: string) => (
+      <div key={key} className='h-px w-2 shrink-0' style={{ background: alpha(look.text, 0.25) }} />
+    );
+    return frame(
+      look,
+      'aurora',
+      <>
+        <div className='absolute top-1 bottom-1 left-1 flex flex-col items-center gap-[3px] overflow-hidden'>
+          {square('home', alpha(look.text, 0.18))}
+          {rule('a')}
+          {square('page', gradient(look))}
+          {square('page2', alpha(look.text, 0.18))}
+          {rule('b')}
+          {shown.slice(0, 2).map((tile) => square(tile.name, tile.background))}
+        </div>
+        {card(look, { inset: '6% 5% 6% 20px', background: alpha(mix(look.surface, look.background, 0.55), 0.8) })}
+      </>,
+    );
+  }
   const inset = sidebar === 'docked' ? 0 : 6;
   return frame(
     look,
@@ -210,50 +265,217 @@ export function SidebarMock({ look, sidebar }: { look: Look; sidebar: Sidebar })
   );
 }
 
-/** The top bar (`sidebar: 'top'`) in its `topNavStyle`, the page's canvas under it. */
-export function TopNavMock({ look, style }: { look: Look; style: TopNavStyle }) {
-  const edge = `1px solid ${alpha(look.text, 0.12)}`;
-  const floating = style === 'centred';
-  const rail = style === 'rail';
-  const rows = style === 'tabs' ? 2 : 1;
+/** The canvas beside a side navigation drawing, as SidebarMock's. */
+const sideCanvas = (look: Look, left: string) =>
+  card(look, { inset: `6% 5% 6% ${left}`, background: alpha(mix(look.surface, look.background, 0.55), 0.8) });
+
+/** A side panel's rows, the first current, for the option drawings below. */
+const panelRows = (look: Look, count = 4) =>
+  Array.from({ length: count }, (_, row) => (
+    <div
+      key={row}
+      className='h-1.5 rounded-sm'
+      style={{ width: `${[78, 62, 70, 54][row % 4]}%`, background: alpha(look.text, row === 0 ? 0.35 : 0.18) }}
+    />
+  ));
+
+/** A rail's squares, the first current. */
+const railSquares = (look: Look) => (
+  <div className='absolute top-1.5 bottom-1.5 left-1 flex flex-col items-center gap-1'>
+    {[0, 1, 2, 3].map((square) => (
+      <div
+        key={square}
+        className='size-2.5 rounded-[3px]'
+        style={{ background: square === 0 ? gradient(look) : alpha(look.text, 0.18) }}
+      />
+    ))}
+  </div>
+);
+
+/**
+ * `navCollapse`: 'toggle' the panel with its fold button at the foot; 'hover' the panel lying over the page, a shadow
+ * under it; 'never' the panel open with no button.
+ */
+export function NavCollapseMock({ look, collapse }: { look: Look; collapse: NavCollapse }) {
+  const over = collapse === 'hover';
   return frame(
     look,
     'aurora',
     <>
-      {rail && (
-        <div className='absolute top-1.5 bottom-1.5 left-1 flex flex-col items-center gap-1'>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className='size-2.5 rounded-[3px]' style={{ background: alpha(look.text, 0.18) }} />
+      {railSquares(look)}
+      {sideCanvas(look, over ? '20px' : '46%')}
+      <div
+        className='absolute top-1.5 bottom-1.5 flex flex-col gap-1 p-1'
+        style={{
+          left: 18,
+          width: '34%',
+          borderRadius: 4,
+          background: over ? look.surface : undefined,
+          border: over ? `1px solid ${alpha(look.text, 0.16)}` : undefined,
+          boxShadow: over ? `0 4px 10px ${alpha('#000000', 0.35)}` : undefined,
+        }}
+      >
+        {panelRows(look)}
+        {collapse === 'toggle' && (
+          <div className='mt-auto size-2 rounded-[2px]' style={{ background: alpha(look.text, 0.35) }} />
+        )}
+      </div>
+    </>,
+  );
+}
+
+/** `serverBlock`: the server's card above the panel's links or at its foot. */
+export function ServerBlockMock({ look, place }: { look: Look; place: ServerBlock }) {
+  const block = (
+    <div
+      className='flex h-3.5 shrink-0 flex-col justify-center gap-0.5 rounded-[3px] px-1'
+      style={{ background: alpha(look.text, 0.1) }}
+    >
+      <div className='h-1 w-3/5 rounded-sm' style={{ background: alpha(look.text, 0.4) }} />
+      <div className='h-0.5 w-2/5 rounded-sm' style={{ background: look.accent }} />
+    </div>
+  );
+  return frame(
+    look,
+    'aurora',
+    <>
+      {railSquares(look)}
+      <div className='absolute top-1.5 bottom-1.5 flex flex-col gap-1' style={{ left: 18, width: '30%' }}>
+        {place === 'top' && block}
+        {panelRows(look, 3)}
+        {place === 'bottom' && <div className='mt-auto'>{block}</div>}
+      </div>
+      {sideCanvas(look, '44%')}
+    </>,
+  );
+}
+
+/** `navFrame`: the navigation flush with the window's edge, or one card inset from it. */
+export function NavFrameMock({ look, frame: navFrame }: { look: Look; frame: NavFrame }) {
+  const floating = navFrame === 'floating';
+  return frame(
+    look,
+    'aurora',
+    <>
+      <div
+        className='absolute flex flex-col gap-1 p-1'
+        style={{
+          left: floating ? 5 : 0,
+          top: floating ? '6%' : 0,
+          bottom: floating ? '6%' : 0,
+          width: '30%',
+          borderRadius: floating ? 6 : 0,
+          background: floating ? alpha(look.surface, 0.85) : undefined,
+          border: floating ? `1px solid ${alpha(look.text, 0.14)}` : undefined,
+        }}
+      >
+        {panelRows(look)}
+      </div>
+      {sideCanvas(look, floating ? '38%' : '34%')}
+    </>,
+  );
+}
+
+/**
+ * The top bar (`sidebar: 'top'`) in its `topNavStyle`, the page's canvas under it: 'bar' one flush row (mark, links,
+ * actions), 'centred' a floating card with the links in a pill at its centre, 'tabs' a slim row over a tab row with its
+ * current tab underlined, 'rail' the rail down the left and a row of links across the content column.
+ */
+export function TopNavMock({ look, style }: { look: Look; style: TopNavStyle }) {
+  const edge = `1px solid ${alpha(look.text, 0.12)}`;
+  const quiet = alpha(look.text, 0.22);
+  const canvas = alpha(mix(look.surface, look.background, 0.55), 0.8);
+  const mark = <div className='size-2 shrink-0 rounded-[2px]' style={{ background: gradient(look) }} />;
+  const links = (current: number, count = 4, underline = false) =>
+    Array.from({ length: count }, (_, i) => (
+      <div
+        key={i}
+        className='h-1 w-3 shrink-0 rounded-sm'
+        style={{
+          background: i === current && !underline ? gradient(look) : quiet,
+          boxShadow: i === current && underline ? `0 3px 0 ${look.accent}` : undefined,
+        }}
+      />
+    ));
+  const actions = (
+    <div className='ml-auto flex shrink-0 items-center gap-1'>
+      <div className='size-1.5 rounded-full' style={{ background: quiet }} />
+      <div className='size-1.5 rounded-full' style={{ background: quiet }} />
+      <div className='size-2.5 rounded-full' style={{ background: alpha(look.text, 0.4) }} />
+    </div>
+  );
+
+  if (style === 'rail') {
+    return frame(
+      look,
+      'aurora',
+      <>
+        <div className='absolute top-1 bottom-1 left-1 flex flex-col items-center gap-1'>
+          {mark}
+          {[0, 1, 2].map((i) => (
+            <div key={i} className='size-2 rounded-[2px]' style={{ background: alpha(look.text, 0.18) }} />
           ))}
         </div>
-      )}
+        <div className='absolute top-0 right-1 flex h-3 items-center gap-1' style={{ left: 16 }}>
+          {links(0)}
+        </div>
+        {card(look, { inset: '13px 4px 4px 16px', background: canvas })}
+      </>,
+    );
+  }
+  if (style === 'tabs') {
+    return frame(
+      look,
+      'aurora',
+      <>
+        <div
+          className='absolute inset-x-0 top-0 flex flex-col'
+          style={{ background: alpha(look.surface, 0.7), borderBottom: edge }}
+        >
+          <div className='flex h-2.5 items-center gap-1 px-1.5'>
+            {mark}
+            <div className='h-1 w-2.5 rounded-sm' style={{ background: quiet }} />
+            <div className='h-1 w-2.5 rounded-sm' style={{ background: quiet }} />
+            {actions}
+          </div>
+          <div className='flex h-2.5 items-center gap-1.5 px-1.5'>{links(1, 5, true)}</div>
+        </div>
+        {card(look, { inset: '25px 4px 4px 4px', background: canvas })}
+      </>,
+    );
+  }
+  const floating = style === 'centred';
+  return frame(
+    look,
+    'aurora',
+    <>
       <div
         className='absolute flex items-center gap-1 px-1.5'
         style={{
-          left: rail ? 18 : floating ? '12%' : 0,
-          right: floating ? '12%' : 0,
-          top: floating ? 5 : 0,
-          height: 12 * rows,
-          flexWrap: 'wrap',
-          borderRadius: floating ? 8 : 0,
-          background: alpha(look.surface, 0.7),
+          left: floating ? 4 : 0,
+          right: floating ? 4 : 0,
+          top: floating ? 3 : 0,
+          height: 12,
+          borderRadius: floating ? Math.max(3, (look.radius ?? 16) / 4) : 0,
+          background: alpha(look.surface, floating ? 0.85 : 0.7),
           border: floating ? edge : undefined,
           borderBottom: edge,
-          justifyContent: floating ? 'center' : 'flex-start',
         }}
       >
-        {[0, 1, 2, 3].map((i) => (
+        {mark}
+        {floating ? (
           <div
-            key={i}
-            className='h-1.5 w-4 rounded-sm'
-            style={{ background: i === 0 ? gradient(look) : alpha(look.text, 0.22) }}
-          />
-        ))}
+            className='absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full px-1 py-0.5'
+            style={{ background: alpha(look.text, 0.08) }}
+          >
+            {links(0)}
+          </div>
+        ) : (
+          <div className='flex items-center gap-1 pl-1'>{links(0)}</div>
+        )}
+        {actions}
       </div>
-      {card(look, {
-        inset: `${12 * rows + (floating ? 12 : 6)}px 5% 6% ${rail ? '18px' : '5%'}`,
-        background: alpha(mix(look.surface, look.background, 0.55), 0.8),
-      })}
+      {card(look, { inset: `${floating ? 19 : 16}px 4px 4px 4px`, background: canvas })}
     </>,
   );
 }
@@ -378,82 +600,11 @@ export function PhoneNavMock({ look, nav }: { look: Look; nav: PhoneNav }) {
 }
 
 /** A few made up servers in their default tiles (in the draft's `tileColors`), for the servers page drawings. */
-const homeTiles = (look: Look) =>
+export const homeTiles = (look: Look) =>
   ['Survival', 'Creative', 'Lobby', 'Modded', 'Skyblock', 'Proxy', 'Factions', 'Hub', 'Events'].map((name) => ({
     name,
     background: serverTile(name, undefined, tilePaint(look)).background,
   }));
-
-/**
- * The servers page's layout (`homeLayout`): a grid of cards (tile, name and game, a power button), a denser grid of
- * small cards (tile and name), or one surface with a row per server between hairlines (tile, name, status, address,
- * a power button).
- */
-export function HomeLayoutMock({ look, layout }: { look: Look; layout: HomeLayout }) {
-  const radius = Math.max(2, (look.radius ?? 16) / 5);
-  const edge = `1px solid ${alpha(look.text, 0.12)}`;
-  const surface = { borderRadius: radius, background: alpha(look.surface, 0.85), border: edge };
-  const line = (width: string, strength = 0.45) => (
-    <div className='h-1 shrink-0 rounded-sm' style={{ width, background: alpha(look.text, strength) }} />
-  );
-  const tiles = homeTiles(look);
-  if (layout === 'list') {
-    return frame(
-      look,
-      'spotlight',
-      <div className='absolute inset-1.5 flex flex-col overflow-hidden' style={surface}>
-        {tiles.slice(0, 4).map((tile, i) => (
-          <div
-            key={tile.name}
-            className='flex min-h-0 flex-1 items-center gap-[3px] px-[3px]'
-            style={{ borderTop: i > 0 ? edge : undefined }}
-          >
-            <div className='size-1.5 shrink-0 rounded-[2px]' style={{ background: tile.background }} />
-            {line('28%')}
-            <div
-              className='ml-auto h-1 w-2 shrink-0 rounded-full'
-              style={{ background: alpha(i === 2 ? look.text : '#22c55e', 0.5) }}
-            />
-            {line('18%', 0.2)}
-            <div className='h-1 w-1.5 shrink-0 rounded-sm' style={{ background: look.accent }} />
-          </div>
-        ))}
-      </div>,
-    );
-  }
-  if (layout === 'compact') {
-    return frame(
-      look,
-      'spotlight',
-      <div className='absolute inset-1.5 grid grid-cols-3 grid-rows-3 gap-[3px]'>
-        {tiles.map((tile) => (
-          <div key={tile.name} className='flex min-w-0 items-center gap-[2px] px-[2px]' style={surface}>
-            <div className='size-1.5 shrink-0 rounded-[2px]' style={{ background: tile.background }} />
-            {line('55%')}
-          </div>
-        ))}
-      </div>,
-    );
-  }
-  return frame(
-    look,
-    'spotlight',
-    <div className='absolute inset-1.5 grid grid-cols-2 grid-rows-2 gap-[3px]'>
-      {tiles.slice(0, 4).map((tile) => (
-        <div key={tile.name} className='flex min-w-0 flex-col justify-between p-[3px]' style={surface}>
-          <div className='flex items-center gap-[3px]'>
-            <div className='size-2 shrink-0 rounded-[2px]' style={{ background: tile.background }} />
-            <div className='flex min-w-0 flex-1 flex-col gap-[2px]'>
-              {line('80%')}
-              {line('50%', 0.2)}
-            </div>
-          </div>
-          <div className='h-1 w-2.5 self-end rounded-sm' style={{ background: look.accent }} />
-        </div>
-      ))}
-    </div>,
-  );
-}
 
 function navActive(t: Look, nav: NavStyle): CSSProperties {
   if (nav === 'pill') return { background: gradient(t), boxShadow: `0 3px 10px -4px ${alpha(t.accent, 0.7)}` };
@@ -1258,5 +1409,268 @@ export function TileColorsMock({ look, colors }: { look: Look; colors: TileColor
           <div key={tile.name} className='size-6' style={{ background: tile.background, borderRadius: radius }} />
         ))}
     </div>
+  );
+}
+
+/** The servers page in `layout`, drawn to fill the box it is put in (LayoutPresetMock's content area). */
+function homeBody(look: Look, layout: HomeLayout) {
+  const radius = Math.max(2, (look.radius ?? 16) / 6);
+  const edge = `1px solid ${alpha(look.text, 0.12)}`;
+  const surface = { borderRadius: radius, background: alpha(look.surface, 0.85), border: edge };
+  const line = (width: string, strength = 0.4) => (
+    <div className='h-1 shrink-0 rounded-sm' style={{ width, background: alpha(look.text, strength) }} />
+  );
+  const tile = (background: string, size = 'size-1.5') => (
+    <div className={`${size} shrink-0 rounded-[2px]`} style={{ background }} />
+  );
+  const usage = (filled: string) => (
+    <div className='h-[3px] w-full shrink-0 rounded-full' style={{ background: alpha(look.text, 0.12) }}>
+      <div className='h-full rounded-full' style={{ width: filled, background: look.accent }} />
+    </div>
+  );
+  const tiles = homeTiles(look);
+  if (layout === 'tiles') {
+    return (
+      <div className='grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-[3px]'>
+        {tiles.slice(0, 8).map((server) => (
+          <div key={server.name} style={{ borderRadius: radius, background: server.background }} />
+        ))}
+      </div>
+    );
+  }
+  if (layout === 'board') {
+    const columns = [
+      { state: '#22c55e', servers: tiles.slice(0, 2) },
+      { state: '#f59e0b', servers: tiles.slice(2, 3) },
+      { state: alpha(look.text, 0.4), servers: tiles.slice(3, 5) },
+    ];
+    return (
+      <div className='grid min-h-0 flex-1 grid-cols-3 gap-[3px]'>
+        {columns.map(({ state, servers }) => (
+          <div key={state} className='flex min-w-0 flex-col gap-[2px] rounded-[2px] p-[2px]' style={surface}>
+            <div className='h-1 w-2 shrink-0 rounded-full' style={{ background: state }} />
+            {servers.map((server) => (
+              <div
+                key={server.name}
+                className='flex shrink-0 items-center gap-[2px] rounded-[2px] p-[2px]'
+                style={{ background: alpha(look.text, 0.06) }}
+              >
+                {tile(server.background)}
+                {line('60%', 0.3)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (layout === 'table' || layout === 'list') {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col overflow-hidden' style={surface}>
+        {layout === 'table' && (
+          <div className='flex h-2 shrink-0 items-center gap-[3px] px-[3px]' style={{ borderBottom: edge }}>
+            {line('22%', 0.25)}
+            <div className='ml-auto' />
+            {line('16%', 0.25)}
+            {line('16%', 0.25)}
+          </div>
+        )}
+        {tiles.slice(0, 3).map((server, i) => (
+          <div
+            key={server.name}
+            className='flex min-h-0 flex-1 items-center gap-[3px] px-[3px]'
+            style={{ borderTop: i > 0 ? edge : undefined }}
+          >
+            {tile(server.background)}
+            {line('26%')}
+            <div className='ml-auto h-1 w-1.5 shrink-0 rounded-full' style={{ background: '#22c55e' }} />
+            {layout === 'table' ? (
+              <>
+                <div className='w-[16%]'>{usage(['60%', '25%', '80%'][i])}</div>
+                <div className='w-[16%]'>{usage(['35%', '50%', '20%'][i])}</div>
+              </>
+            ) : (
+              line('18%', 0.2)
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (layout === 'detailed') {
+    return (
+      <div className='grid min-h-0 flex-1 grid-cols-2 gap-[3px]'>
+        {tiles.slice(0, 2).map((server, i) => (
+          <div key={server.name} className='flex min-w-0 flex-col justify-between gap-[2px] p-[3px]' style={surface}>
+            <div className='flex items-center gap-[3px]'>
+              {tile(server.background, 'size-2')}
+              {line('55%')}
+            </div>
+            {usage(['62%', '30%'][i])}
+            {usage(['40%', '74%'][i])}
+            {usage(['18%', '45%'][i])}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  const compact = layout === 'compact';
+  return (
+    <div className={`grid min-h-0 flex-1 gap-[3px] ${compact ? 'grid-cols-3 grid-rows-3' : 'grid-cols-2 grid-rows-2'}`}>
+      {tiles.slice(0, compact ? 9 : 4).map((server) => (
+        <div key={server.name} className='flex min-w-0 items-center gap-[3px] p-[3px]' style={surface}>
+          {tile(server.background, compact ? 'size-1.5' : 'size-2')}
+          {line('50%')}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A layout preset at a glance (the Presets tab's Layouts group): its navigation (the rail and its side panel, the
+ * sidebar with its servers before or after the page links, the dock flush or floating, or the top bar in its style)
+ * beside or under the servers page in its layout, a section heading over it while the page is in sections.
+ */
+export function LayoutPresetMock({ look, layout }: { look: Look; layout: LayoutLook }) {
+  const edge = `1px solid ${alpha(look.text, 0.12)}`;
+  const quiet = alpha(look.text, 0.18);
+  const panel = alpha(look.surface, 0.7);
+  const tiles = homeTiles(look);
+  const square = (key: string | number, background: string) => (
+    <div key={key} className='size-2.5 shrink-0 rounded-[3px]' style={{ background }} />
+  );
+  const line = (key: string | number, width: string, strength = 0.18) => (
+    <div key={key} className='h-1.5 shrink-0 rounded-sm' style={{ width, background: alpha(look.text, strength) }} />
+  );
+  // the rail's column: Home current, then server tiles
+  const railColumn = (
+    <div className='absolute top-1.5 bottom-1.5 left-1 flex flex-col items-center gap-1'>
+      {square('home', gradient(look))}
+      {tiles.slice(0, 3).map((server) => square(server.name, server.background))}
+    </div>
+  );
+  let nav: ReactNode;
+  // where the servers page starts
+  let content: CSSProperties;
+  if (layout.sidebar === 'top') {
+    const rail = layout.topNavStyle === 'rail';
+    const floating = layout.topNavStyle === 'centred';
+    const tabs = layout.topNavStyle === 'tabs';
+    const height = tabs ? 20 : 12;
+    nav = (
+      <>
+        {rail && railColumn}
+        <div
+          className='absolute flex flex-col justify-center gap-1 px-1.5'
+          style={{
+            left: rail ? 18 : floating ? '14%' : 0,
+            right: floating ? '14%' : 0,
+            top: floating ? 4 : 0,
+            height,
+            borderRadius: floating ? 6 : 0,
+            background: panel,
+            border: floating ? edge : undefined,
+            borderBottom: edge,
+          }}
+        >
+          {tabs && (
+            <div className='flex items-center gap-1'>
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className='h-1 w-5 rounded-sm'
+                  style={{ background: i === 0 ? alpha(look.text, 0.45) : quiet }}
+                />
+              ))}
+            </div>
+          )}
+          <div className={`flex items-center gap-1 ${floating ? 'justify-center' : ''}`}>
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className='h-1.5 w-4 rounded-sm'
+                style={{ background: i === 0 ? gradient(look) : alpha(look.text, 0.22) }}
+              />
+            ))}
+          </div>
+        </div>
+      </>
+    );
+    content = { left: rail ? 22 : 6, top: height + (floating ? 9 : 5) };
+  } else if (layout.sidebar === 'dock') {
+    const floating = layout.navFrame === 'floating';
+    nav = (
+      <div
+        className='absolute flex flex-col items-center gap-1 py-1.5'
+        style={{
+          left: floating ? 5 : 0,
+          top: floating ? 5 : 0,
+          bottom: floating ? 5 : 0,
+          width: 16,
+          borderRadius: floating ? 6 : 0,
+          background: panel,
+          border: floating ? edge : undefined,
+          borderRight: edge,
+        }}
+      >
+        {square('home', gradient(look))}
+        {tiles.slice(0, 3).map((server) => square(server.name, server.background))}
+        {/* the server block with its power, at the foot while `serverBlock` is 'bottom' */}
+        <div
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${layout.serverBlock === 'bottom' ? 'mt-auto' : ''}`}
+          style={{ background: alpha(look.text, 0.3) }}
+        />
+      </div>
+    );
+    content = { left: floating ? 27 : 22, top: 5 };
+  } else if (layout.sidebar === 'sidebar') {
+    const servers = tiles.slice(0, 3).map((server) => (
+      <div key={server.name} className='flex items-center gap-1'>
+        <div className='size-2 shrink-0 rounded-[2px]' style={{ background: server.background }} />
+        {line(server.name, '55%')}
+      </div>
+    ));
+    const pages = [line('a', '70%', 0.3), line('b', '60%'), line('c', '50%')];
+    const first = layout.navOrder === 'servers' ? servers : pages;
+    const then = layout.navOrder === 'servers' ? pages : servers;
+    nav = (
+      <div
+        className='absolute top-0 bottom-0 left-0 flex flex-col gap-1 p-1.5'
+        style={{ width: '32%', background: panel, borderRight: edge }}
+      >
+        <div className='h-1.5 w-1/2 shrink-0 rounded-sm' style={{ background: gradient(look) }} />
+        {first}
+        <div className='h-px shrink-0' style={{ background: alpha(look.text, 0.12) }} />
+        {then}
+      </div>
+    );
+    content = { left: 'calc(32% + 5px)', top: 5 };
+  } else {
+    const width = layout.railPanelWidth === 'wide' ? '26%' : layout.railPanelWidth === 'narrow' ? '15%' : '20%';
+    nav = (
+      <>
+        {railColumn}
+        <div className='absolute top-2 bottom-2 flex flex-col gap-1' style={{ left: 18, width }}>
+          {line('a', '75%', 0.3)}
+          {line('b', '65%')}
+          {line('c', '50%')}
+        </div>
+      </>
+    );
+    content = { left: `calc(${width} + 24px)`, top: 5 };
+  }
+  return frame(
+    look,
+    'aurora',
+    <>
+      {nav}
+      <div className='absolute flex flex-col gap-[3px]' style={{ right: 5, bottom: 5, ...content }}>
+        {layout.homeGroups && (
+          <div className='h-1 w-1/4 shrink-0 rounded-sm' style={{ background: alpha(look.text, 0.45) }} />
+        )}
+        {homeBody(look, layout.homeLayout)}
+      </div>
+    </>,
   );
 }

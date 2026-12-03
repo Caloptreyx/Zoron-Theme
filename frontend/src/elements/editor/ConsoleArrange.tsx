@@ -304,7 +304,7 @@ function FigureChips({
             data-metric={metric}
             aria-label={t('consoleSection.figureMove', { figure: label })}
             title={t('consoleSection.figureMove', { figure: label })}
-            className={`h-4.5 touch-none rounded-[var(--zoron-control-radius)] border px-1 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${PIECE_LOOK} ${
+            className={`zoron-target-square h-[24px] min-w-[24px] touch-none rounded-[var(--zoron-control-radius)] border px-1.5 text-[10px] leading-none font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) pointer-coarse:h-[40px] pointer-coarse:min-w-[40px] ${PIECE_LOOK} ${
               sliding ? 'relative z-10 cursor-grabbing shadow-md' : 'cursor-ew-resize'
             }`}
             style={sliding ? { transform: `translate(${sliding.dx}px, ${sliding.dy}px)` } : undefined}
@@ -466,7 +466,7 @@ export function ConsoleArrange({
         <Menu.Target>
           <div
             data-arrange-piece={piece}
-            className={`flex min-w-0 max-w-full cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-1.5 py-1 text-[11px] font-medium select-none ${PIECE_LOOK} ${
+            className={`flex min-w-0 max-w-full cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-1.5 py-0.5 text-[11px] font-medium select-none ${PIECE_LOOK} ${
               drag?.piece === piece ? 'opacity-35' : ''
             } ${upright ? 'w-full flex-1 flex-col justify-center' : ''}`}
             style={onTerminal ? { color: ink.foreground } : undefined}
@@ -477,7 +477,7 @@ export function ConsoleArrange({
           >
             <button
               type='button'
-              className={`flex min-w-0 items-center gap-1 rounded-[var(--zoron-control-radius)] outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) ${
+              className={`zoron-target flex min-h-[24px] min-w-0 items-center gap-1 rounded-[var(--zoron-control-radius)] outline-none focus-visible:ring-2 focus-visible:ring-(--zoron-accent-ui) pointer-coarse:min-h-[40px] ${
                 upright ? 'flex-col' : ''
               }`}
               aria-label={t('consoleSection.pieceAt', { piece: label, place: t(ZONE_LABEL[zone], {}) })}

@@ -42,7 +42,7 @@ function BrandIdentity() {
             href='/admin/settings'
             target='_blank'
             rel='noopener'
-            className='inline-flex w-fit items-center gap-1 text-xs text-(--mantine-color-anchor) hover:underline'
+            className='zoron-target inline-flex min-h-[24px] w-fit items-center gap-1 text-xs text-(--mantine-color-anchor) hover:underline pointer-coarse:min-h-[40px]'
           >
             {t('colors.identityLink', {})}
             <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='text-[0.625rem]' />

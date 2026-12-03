@@ -12,6 +12,7 @@ const SCROLLERS = [
   '.zoron-chips',
   '.zoron-con-chips',
   '.zoron-con-term > .mantine-Card-root > :first-child > :last-child',
+  '.zoron-topnav-row[data-scroll]',
 ].join(', ');
 
 /** the edge fade's width in core.css: a tab brought into view clears it */

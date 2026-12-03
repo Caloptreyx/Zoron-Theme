@@ -346,6 +346,13 @@ export default function ThemeEditor() {
       });
   }, []);
 
+  // Studio covers the whole window: the navigation behind it (shell.css) leaves the tab order while it is open
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-zoron-studio', '');
+    return () => root.removeAttribute('data-zoron-studio');
+  }, []);
+
   // measured before the first paint, so the frame never shows at a placeholder size and jumps (a layout shift)
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -911,7 +918,7 @@ export default function ThemeEditor() {
                     }}
                     className={`relative flex shrink-0 cursor-pointer items-center font-medium transition-colors duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) ${
                       narrow
-                        ? 'gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap pointer-coarse:min-h-11'
+                        ? 'gap-1.5 rounded-full px-3 py-1.5 whitespace-nowrap pointer-coarse:min-h-[44px]'
                         : 'flex-col gap-1 rounded-[var(--zoron-radius)] px-0.5 py-2'
                     } ${
                       active

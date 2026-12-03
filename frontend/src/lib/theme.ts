@@ -31,7 +31,8 @@ export type Sidebar = (typeof SIDEBARS)[number];
 /** The layouts Zoron draws itself; core's own sidebar draws 'floating' and 'docked'. */
 export const ZORON_NAVS = ['rail', 'sidebar', 'dock', 'top'] as const satisfies readonly Sidebar[];
 export type ZoronNav = (typeof ZORON_NAVS)[number];
-export const isZoronNav = (sidebar: Sidebar): sidebar is ZoronNav => (ZORON_NAVS as readonly Sidebar[]).includes(sidebar);
+export const isZoronNav = (sidebar: Sidebar): sidebar is ZoronNav =>
+  (ZORON_NAVS as readonly Sidebar[]).includes(sidebar);
 /**
  * The top bar (`sidebar: 'top'`): one full width bar with the page links in it; a floating bar with the links centred;
  * a slim bar of areas over a second row of the page links; or the rail of servers beside a bar of the page links.
@@ -1128,6 +1129,94 @@ export function presetName(v: unknown): string | null {
 
 export const pickLook = (t: ZoronTheme): PresetLook =>
   Object.fromEntries(LOOK_KEYS.map((key) => [key, t[key]])) as PresetLook;
+
+/** The fields a layout preset sets: the navigation and the servers page, never the look. */
+export const LAYOUT_KEYS = [
+  'sidebar',
+  'topNavStyle',
+  'navCollapse',
+  'navGroups',
+  'navOrder',
+  'serverBlock',
+  'navFrame',
+  'railLabels',
+  'railPanelWidth',
+  'homeLayout',
+  'homeGroups',
+  'homeGroupBy',
+] as const satisfies readonly (keyof ZoronTheme)[];
+export type LayoutKey = (typeof LAYOUT_KEYS)[number];
+export type LayoutLook = Pick<ZoronTheme, LayoutKey>;
+
+export const LAYOUT_PRESET_IDS = ['classic', 'workspace', 'launcher', 'operations', 'dock'] as const;
+export type LayoutPresetId = (typeof LAYOUT_PRESET_IDS)[number];
+
+/** Today's layout: the rail and its side panel over the cards; every other preset starts from it. */
+const CLASSIC_LAYOUT: LayoutLook = {
+  sidebar: 'rail',
+  topNavStyle: 'bar',
+  navCollapse: 'toggle',
+  navGroups: 'flat',
+  navOrder: 'pages',
+  serverBlock: 'top',
+  navFrame: 'flush',
+  railLabels: false,
+  railPanelWidth: 'default',
+  homeLayout: 'cards',
+  homeGroups: false,
+  homeGroupBy: 'folder',
+};
+
+/**
+ * Studio's ready made layouts (the Presets tab's Layouts group), each a whole combination of LAYOUT_KEYS: Classic
+ * (today's rail and cards), Workspace (one wide sidebar, servers first, folding sections, a table in sections by
+ * folder), Launcher (a top bar with a row of areas over the page links, square tiles), Operations (the rail of servers
+ * beside a top bar, a board by state in sections by node) and Dock (an icon dock floating off the edge that opens under
+ * the pointer, the server block at its foot, large cards with live usage). Not stored: a layout reads as picked while
+ * the theme matches it. Fields a layout does not use keep their defaults, so picking one clears what another left.
+ */
+const LAYOUT_FIELDS: Record<LayoutPresetId, LayoutLook> = {
+  classic: CLASSIC_LAYOUT,
+  workspace: {
+    ...CLASSIC_LAYOUT,
+    sidebar: 'sidebar',
+    navGroups: 'collapsible',
+    navOrder: 'servers',
+    railPanelWidth: 'wide',
+    homeLayout: 'table',
+    homeGroups: true,
+  },
+  launcher: { ...CLASSIC_LAYOUT, sidebar: 'top', topNavStyle: 'tabs', homeLayout: 'tiles' },
+  operations: {
+    ...CLASSIC_LAYOUT,
+    sidebar: 'top',
+    topNavStyle: 'rail',
+    homeLayout: 'board',
+    homeGroups: true,
+    homeGroupBy: 'node',
+  },
+  dock: {
+    ...CLASSIC_LAYOUT,
+    sidebar: 'dock',
+    navCollapse: 'hover',
+    serverBlock: 'bottom',
+    navFrame: 'floating',
+    homeLayout: 'detailed',
+  },
+};
+
+export const LAYOUT_PRESETS: { id: LayoutPresetId; layout: LayoutLook }[] = LAYOUT_PRESET_IDS.map((id) => ({
+  id,
+  layout: LAYOUT_FIELDS[id],
+}));
+
+/** `base` laid out as layout preset `id`; the look and every other option stay. */
+export const applyLayoutPreset = (base: ZoronTheme, id: LayoutPresetId): ZoronTheme =>
+  normalizeTheme({ ...base, ...LAYOUT_FIELDS[id] }, base);
+
+/** The layout preset `theme` is laid out as, or null for a layout of its own. */
+export const layoutPresetOf = (theme: ZoronTheme): LayoutPresetId | null =>
+  LAYOUT_PRESET_IDS.find((id) => LAYOUT_KEYS.every((key) => LAYOUT_FIELDS[id][key] === theme[key])) ?? null;
 
 /** A site command as shown and sent: control characters dropped, trimmed; null when nothing or too much is left. */
 export function siteCommand(v: unknown): string | null {

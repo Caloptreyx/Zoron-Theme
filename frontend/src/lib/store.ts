@@ -397,10 +397,15 @@ const PICK_RULES: readonly (readonly [string, keyof ZoronTheme | ((theme: ZoronT
   ['.zoron-stats', 'overviewUsage'],
   ['.zoron-ov-cell', 'overviewGrid'],
   ['.zoron-home-views', 'homeLayoutChoice'],
-  ['.zoron-home-card, .zoron-home-row, .zoron-home-grid, .zoron-home-list', 'homeLayout'],
+  [
+    '.zoron-home-card, .zoron-home-row, .zoron-home-grid, .zoron-home-list, .zoron-home-tcard, .zoron-home-launch, .zoron-home-board',
+    'homeLayout',
+  ],
   ['.zoron-greeting-title', 'greeting'],
   ['.mantine-Title-root[data-order="1"]', (theme) => (theme.gradientTitles ? 'gradientTitles' : 'headingFont')],
   ['.zoron-phonebar', 'phoneNav'],
+  ['.zoron-topnav, .zoron-topnav-side', 'topNavStyle'],
+  ['.zoron-shell .zoron-panel-head, .zoron-block-target, .zoron-block-pop', 'serverBlock'],
   ['.zoron-shell, .zoron-topbar, #sidebar-desktop, #sidebar-content', 'sidebar'],
 ];
 

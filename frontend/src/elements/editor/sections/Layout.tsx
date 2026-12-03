@@ -4,15 +4,23 @@ import {
   BUTTON_STYLES,
   DENSITIES,
   type Density,
+  isZoronNav,
   LINK_STYLES,
   type LinkStyle,
   MAX_RAIL_SERVER_COUNT,
+  NAV_COLLAPSES,
+  NAV_FRAMES,
+  NAV_GROUPS,
+  NAV_ORDERS,
   NAV_STYLES,
+  type NavGroups,
+  type NavOrder,
   PHONE_NAVS,
   RAIL_PANEL_DEFAULTS,
   RAIL_PANEL_WIDTHS,
   RAIL_SERVERS,
   type RailPanelDefault,
+  SERVER_BLOCKS,
   SIDEBARS,
   TOUCH_SIZES,
   type TouchSize,
@@ -21,8 +29,54 @@ import {
 import { useExtTranslations } from '../../../translations.ts';
 import { ChoiceTiles, Group, Setting, SliderField, ToggleField } from '../controls.tsx';
 import { LinksField } from '../LinksField.tsx';
-import { ButtonMock, NavMock, PhoneNavMock, RailServersMock, RailWidthMock, SidebarMock } from '../mocks.tsx';
+import {
+  ButtonMock,
+  NavCollapseMock,
+  NavFrameMock,
+  NavMock,
+  PhoneNavMock,
+  RailServersMock,
+  RailWidthMock,
+  ServerBlockMock,
+  SidebarMock,
+  TopNavMock,
+} from '../mocks.tsx';
 import { TopNavGroup } from './TopNavGroup.tsx';
+
+const SIDEBAR_LABEL = {
+  rail: 'layout.rail',
+  sidebar: 'layout.navSidebar',
+  dock: 'layout.navDock',
+  top: 'layout.navTop',
+  floating: 'layout.floating',
+  docked: 'layout.docked',
+} as const satisfies Record<ZoronTheme['sidebar'], string>;
+
+const COLLAPSE_LABEL = {
+  toggle: 'layout.collapseToggle',
+  hover: 'layout.collapseHover',
+  never: 'layout.collapseNever',
+} as const satisfies Record<ZoronTheme['navCollapse'], string>;
+
+const GROUPS_LABEL = {
+  flat: 'layout.groupsFlat',
+  collapsible: 'layout.groupsCollapsible',
+} as const satisfies Record<NavGroups, string>;
+
+const ORDER_LABEL = {
+  pages: 'layout.orderPages',
+  servers: 'layout.orderServers',
+} as const satisfies Record<NavOrder, string>;
+
+const BLOCK_LABEL = {
+  top: 'layout.blockTop',
+  bottom: 'layout.blockBottom',
+} as const satisfies Record<ZoronTheme['serverBlock'], string>;
+
+const FRAME_LABEL = {
+  flush: 'layout.frameFlush',
+  floating: 'layout.frameFloating',
+} as const satisfies Record<ZoronTheme['navFrame'], string>;
 
 const BUTTON_LABEL = {
   gradient: 'layout.gradient',
@@ -65,22 +119,33 @@ const TOUCH_SIZE_LABEL = {
 
 export function LayoutSection({ draft, valid, set }: SectionProps) {
   const { t } = useExtTranslations();
-  const rail = valid.sidebar === 'rail';
+  const nav = valid.sidebar;
+  const zoron = isZoronNav(nav);
+  // what each option applies to: the rail's icons (rail, dock), the servers in the navigation and the side
+  // navigation's frame and server block (rail, sidebar, dock), folding (rail's panel, sidebar)
+  const icons = nav === 'rail' || nav === 'dock';
+  const side = icons || nav === 'sidebar';
+  const folds = nav === 'rail' || nav === 'sidebar';
   return (
     <div className='flex flex-col gap-7'>
       <Group title={t('layout.sidebar', {})}>
         <ChoiceTiles
           field='sidebar'
           columns={3}
-          value={valid.sidebar}
+          value={nav}
           onChange={(sidebar) => set({ sidebar })}
           options={SIDEBARS.map((sidebar) => ({
             value: sidebar,
-            label: t(`layout.${sidebar}`, {}),
-            preview: <SidebarMock look={valid} sidebar={sidebar} />,
+            label: t(SIDEBAR_LABEL[sidebar], {}),
+            preview:
+              sidebar === 'top' ? (
+                <TopNavMock look={valid} style={valid.topNavStyle} />
+              ) : (
+                <SidebarMock look={valid} sidebar={sidebar} />
+              ),
           }))}
         />
-        {!rail && <p className='text-xs text-(--mantine-color-placeholder)'>{t('layout.railOnly', {})}</p>}
+        {!zoron && <p className='text-xs text-(--mantine-color-placeholder)'>{t('layout.coreNavNote', {})}</p>}
       </Group>
 
       {valid.sidebar === 'top' && <TopNavGroup draft={draft} valid={valid} set={set} />}
@@ -90,54 +155,166 @@ export function LayoutSection({ draft, valid, set }: SectionProps) {
           field='navStyle'
           value={valid.navStyle}
           onChange={(navStyle) => set({ navStyle })}
-          options={NAV_STYLES.map((nav) => ({
-            value: nav,
-            label: t(`layout.${nav}`, {}),
-            preview: <NavMock look={valid} nav={nav} />,
+          options={NAV_STYLES.map((style) => ({
+            value: style,
+            label: t(`layout.${style}`, {}),
+            preview: <NavMock look={valid} nav={style} />,
           }))}
         />
       </Group>
 
-      {rail && (
-        <>
-          <Group title={t('layout.railGroup', {})} hint={t('layout.railHint', {})}>
-            <ToggleField
-              field='railFollowsNav'
-              label={t('layout.railFollowsNav', {})}
-              description={t('layout.railFollowsNavHint', {})}
-              checked={valid.railFollowsNav}
-              onChange={(railFollowsNav) => set({ railFollowsNav })}
+      {icons && (
+        <Group title={t(nav === 'dock' ? 'layout.dockGroup' : 'layout.railGroup', {})} hint={t('layout.railHint', {})}>
+          <ToggleField
+            field='railFollowsNav'
+            label={t('layout.railFollowsNav', {})}
+            description={t('layout.railFollowsNavHint', {})}
+            checked={valid.railFollowsNav}
+            onChange={(railFollowsNav) => set({ railFollowsNav })}
+          />
+          <ToggleField
+            field='railLabels'
+            label={t('layout.railLabels', {})}
+            description={t('layout.railLabelsHint', {})}
+            checked={valid.railLabels}
+            onChange={(railLabels) => set({ railLabels })}
+          />
+        </Group>
+      )}
+
+      {side && (
+        <Group title={t('layout.serversGroup', {})} hint={t('layout.serversHint', {})}>
+          <ChoiceTiles
+            field='railServers'
+            label={t('layout.railServers', {})}
+            columns={3}
+            value={valid.railServers}
+            onChange={(railServers) => set({ railServers })}
+            options={RAIL_SERVERS.map((servers) => ({
+              value: servers,
+              label: t(RAIL_SERVERS_LABEL[servers], {}),
+              preview: <RailServersMock look={valid} servers={servers} />,
+            }))}
+          />
+          {valid.railServers === 'all' && (
+            <SliderField
+              field='railServerCount'
+              label={t('layout.railServerCount', {})}
+              value={valid.railServerCount}
+              min={0}
+              max={MAX_RAIL_SERVER_COUNT}
+              format={(count) => (count === 0 ? t('layout.railServerCountNone', {}) : String(count))}
+              onChange={(railServerCount) => set({ railServerCount })}
             />
-            <ToggleField
-              field='railLabels'
-              label={t('layout.railLabels', {})}
-              description={t('layout.railLabelsHint', {})}
-              checked={valid.railLabels}
-              onChange={(railLabels) => set({ railLabels })}
-            />
-            <ChoiceTiles
-              field='railServers'
-              label={t('layout.railServers', {})}
-              columns={3}
-              value={valid.railServers}
-              onChange={(railServers) => set({ railServers })}
-              options={RAIL_SERVERS.map((servers) => ({
-                value: servers,
-                label: t(RAIL_SERVERS_LABEL[servers], {}),
-                preview: <RailServersMock look={valid} servers={servers} />,
-              }))}
-            />
-            {valid.railServers === 'all' && (
-              <SliderField
-                field='railServerCount'
-                label={t('layout.railServerCount', {})}
-                value={valid.railServerCount}
-                min={0}
-                max={MAX_RAIL_SERVER_COUNT}
-                format={(count) => (count === 0 ? t('layout.railServerCountNone', {}) : String(count))}
-                onChange={(railServerCount) => set({ railServerCount })}
+          )}
+          {nav === 'sidebar' && (
+            <Setting field='navOrder'>
+              <div className='flex flex-col gap-1.5'>
+                <span className='text-sm'>{t('search.navOrder', {})}</span>
+                <SegmentedControl
+                  fullWidth
+                  aria-label={t('search.navOrder', {})}
+                  value={valid.navOrder}
+                  onChange={(order) => set({ navOrder: order as NavOrder })}
+                  data={NAV_ORDERS.map((order) => ({ value: order, label: t(ORDER_LABEL[order], {}) }))}
+                />
+              </div>
+            </Setting>
+          )}
+        </Group>
+      )}
+
+      {side && (
+        <Group title={t('layout.sideGroup', {})} hint={t('layout.sideHint', {})}>
+          <ChoiceTiles
+            field='navFrame'
+            label={t('search.navFrame', {})}
+            value={valid.navFrame}
+            onChange={(navFrame) => set({ navFrame })}
+            options={NAV_FRAMES.map((frame) => ({
+              value: frame,
+              label: t(FRAME_LABEL[frame], {}),
+              preview: <NavFrameMock look={valid} frame={frame} />,
+            }))}
+          />
+          {folds && (
+            <>
+              <ChoiceTiles
+                field='navCollapse'
+                label={t('search.navCollapse', {})}
+                columns={3}
+                value={valid.navCollapse}
+                onChange={(navCollapse) => set({ navCollapse })}
+                options={NAV_COLLAPSES.map((collapse) => ({
+                  value: collapse,
+                  label: t(COLLAPSE_LABEL[collapse], {}),
+                  preview: <NavCollapseMock look={valid} collapse={collapse} />,
+                }))}
               />
-            )}
+              <p className='-mt-1.5 text-xs text-(--mantine-color-dimmed)'>{t('layout.collapseHint', {})}</p>
+              {valid.navCollapse === 'toggle' && (
+                <Setting field='railPanelDefault'>
+                  <div className='flex flex-col gap-1.5'>
+                    <span className='text-sm'>{t('search.railPanelDefault', {})}</span>
+                    <SegmentedControl
+                      fullWidth
+                      aria-label={t('search.railPanelDefault', {})}
+                      value={valid.railPanelDefault}
+                      onChange={(start) => set({ railPanelDefault: start as RailPanelDefault })}
+                      data={RAIL_PANEL_DEFAULTS.map((start) => ({
+                        value: start,
+                        label: t(PANEL_START_LABEL[start], {}),
+                      }))}
+                    />
+                    <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.panelHint', {})}</p>
+                  </div>
+                </Setting>
+              )}
+              <ChoiceTiles
+                field='railPanelWidth'
+                label={t('search.railPanelWidth', {})}
+                columns={3}
+                value={valid.railPanelWidth}
+                onChange={(railPanelWidth) => set({ railPanelWidth })}
+                options={RAIL_PANEL_WIDTHS.map((width) => ({
+                  value: width,
+                  label: t(PANEL_WIDTH_LABEL[width], {}),
+                  preview: <RailWidthMock look={valid} width={width} />,
+                }))}
+              />
+              <Setting field='navGroups'>
+                <div className='flex flex-col gap-1.5'>
+                  <span className='text-sm'>{t('search.navGroups', {})}</span>
+                  <SegmentedControl
+                    fullWidth
+                    aria-label={t('search.navGroups', {})}
+                    value={valid.navGroups}
+                    onChange={(groups) => set({ navGroups: groups as NavGroups })}
+                    data={NAV_GROUPS.map((groups) => ({ value: groups, label: t(GROUPS_LABEL[groups], {}) }))}
+                  />
+                  <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.groupsHint', {})}</p>
+                </div>
+              </Setting>
+            </>
+          )}
+          <ChoiceTiles
+            field='serverBlock'
+            label={t('search.serverBlock', {})}
+            value={valid.serverBlock}
+            onChange={(serverBlock) => set({ serverBlock })}
+            options={SERVER_BLOCKS.map((place) => ({
+              value: place,
+              label: t(BLOCK_LABEL[place], {}),
+              preview: <ServerBlockMock look={valid} place={place} />,
+            }))}
+          />
+          <p className='-mt-1.5 text-xs text-(--mantine-color-dimmed)'>{t('layout.blockHint', {})}</p>
+        </Group>
+      )}
+
+      {zoron && (
+        <>
+          <Group title={t('layout.navButtons', {})} hint={t('layout.navButtonsHint', {})}>
             <ToggleField
               field='railSearch'
               label={t('layout.railSearchButton', {})}
@@ -160,46 +337,19 @@ export function LayoutSection({ draft, valid, set }: SectionProps) {
             />
           </Group>
 
-          <Group title={t('layout.panel', {})} hint={t('layout.panelHint', {})}>
-            <Setting field='railPanelDefault'>
-              <div className='flex flex-col gap-1.5'>
-                <span className='text-sm'>{t('search.railPanelDefault', {})}</span>
-                <SegmentedControl
-                  fullWidth
-                  aria-label={t('search.railPanelDefault', {})}
-                  value={valid.railPanelDefault}
-                  onChange={(start) => set({ railPanelDefault: start as RailPanelDefault })}
-                  data={RAIL_PANEL_DEFAULTS.map((start) => ({ value: start, label: t(PANEL_START_LABEL[start], {}) }))}
-                />
-              </div>
-            </Setting>
-            <ChoiceTiles
-              field='railPanelWidth'
-              label={t('search.railPanelWidth', {})}
-              columns={3}
-              value={valid.railPanelWidth}
-              onChange={(railPanelWidth) => set({ railPanelWidth })}
-              options={RAIL_PANEL_WIDTHS.map((width) => ({
-                value: width,
-                label: t(PANEL_WIDTH_LABEL[width], {}),
-                preview: <RailWidthMock look={valid} width={width} />,
-              }))}
-            />
-          </Group>
-
           <Group title={t('layout.railLinks', {})} hint={t('layout.railLinksHint', {})}>
             <LinksField field='railLinks' links={draft.railLinks} onChange={(railLinks) => set({ railLinks })} />
           </Group>
 
-          <Group title={t('layout.phone', {})} hint={t('layout.railHint', {})}>
+          <Group title={t('layout.phone', {})} hint={t('layout.phoneHint', {})}>
             <ChoiceTiles
               field='phoneNav'
               value={valid.phoneNav}
               onChange={(phoneNav) => set({ phoneNav })}
-              options={PHONE_NAVS.map((nav) => ({
-                value: nav,
-                label: t(PHONE_NAV_LABEL[nav], {}),
-                preview: <PhoneNavMock look={valid} nav={nav} />,
+              options={PHONE_NAVS.map((phoneNav) => ({
+                value: phoneNav,
+                label: t(PHONE_NAV_LABEL[phoneNav], {}),
+                preview: <PhoneNavMock look={valid} nav={phoneNav} />,
               }))}
             />
           </Group>

@@ -1,7 +1,10 @@
 import type { SectionProps } from './types.ts';
+import { SegmentedControl } from '../../../lib/core.ts';
 import {
   CONTENT_WIDTHS,
+  HOME_GROUP_BY,
   HOME_LAYOUTS,
+  type HomeGroupBy,
   PAGE_TITLES,
   TAB_STYLES,
   TILE_COLORS,
@@ -11,8 +14,9 @@ import {
 import { serverTile, tileLook } from '../../../lib/tiles.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { TileSquare } from '../../tiles/TileFace.tsx';
-import { ChoiceTiles, Group, ToggleField } from '../controls.tsx';
-import { HomeLayoutMock, PageFrameMock, TileColorsMock } from '../mocks.tsx';
+import { ChoiceTiles, Group, Setting, ToggleField } from '../controls.tsx';
+import { HomeLayoutMock } from '../homeMocks.tsx';
+import { PageFrameMock, TileColorsMock } from '../mocks.tsx';
 
 /** Made up servers and their eggs, drawn as the tile settings draw them under their controls. */
 const SAMPLE_SERVERS = [
@@ -35,7 +39,17 @@ const HOME_LAYOUT_LABEL = {
   cards: 'layout.homeCards',
   compact: 'layout.homeCompact',
   list: 'layout.homeList',
+  table: 'layout.homeTable',
+  detailed: 'layout.homeDetailed',
+  tiles: 'layout.homeTiles',
+  board: 'layout.homeBoard',
 } as const satisfies Record<ZoronTheme['homeLayout'], string>;
+
+const HOME_GROUP_BY_LABEL = {
+  folder: 'layout.homeGroupByFolder',
+  node: 'layout.homeGroupByNode',
+  game: 'layout.homeGroupByGame',
+} as const satisfies Record<HomeGroupBy, string>;
 
 export function PagesSection({ valid, set }: SectionProps) {
   const { t } = useExtTranslations();
@@ -54,7 +68,7 @@ export function PagesSection({ valid, set }: SectionProps) {
             <ChoiceTiles
               field='homeLayout'
               label={t('layout.homeLayout', {})}
-              columns={3}
+              columns={4}
               value={valid.homeLayout}
               onChange={(homeLayout) => set({ homeLayout })}
               options={HOME_LAYOUTS.map((layout) => ({
@@ -70,6 +84,21 @@ export function PagesSection({ valid, set }: SectionProps) {
               checked={valid.homeGroups}
               onChange={(homeGroups) => set({ homeGroups })}
             />
+            {valid.homeGroups && (
+              <Setting field='homeGroupBy'>
+                <div className='flex flex-col gap-1.5'>
+                  <span className='text-sm'>{t('layout.homeGroupBy', {})}</span>
+                  <SegmentedControl
+                    fullWidth
+                    aria-label={t('layout.homeGroupBy', {})}
+                    value={valid.homeGroupBy}
+                    onChange={(homeGroupBy) => set({ homeGroupBy: homeGroupBy as HomeGroupBy })}
+                    data={HOME_GROUP_BY.map((by) => ({ value: by, label: t(HOME_GROUP_BY_LABEL[by], {}) }))}
+                  />
+                  <p className='text-xs text-(--mantine-color-dimmed)'>{t('layout.homeGroupByHint', {})}</p>
+                </div>
+              </Setting>
+            )}
             <ToggleField
               field='homeLayoutChoice'
               label={t('layout.homeLayoutChoice', {})}

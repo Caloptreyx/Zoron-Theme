@@ -1,2 +1,677 @@
 /* Zoron: the top bar layout (sidebar: 'top', elements/shell/TopNav.tsx) in its four designs; scoped like every rule
    in app.css to html[data-zoron…]. */
+
+/* ---------- the page under the bar (lg and up; below it the phone chrome of shell.css) ---------- */
+
+@container page (width >= 64rem) {
+  /* core's `lg:flex h-full` row around the navigation and the content column turns a column, the bar first; as tall
+     as the page, so the bar sticks all the way down */
+  html[data-zoron-sidebar='top'] div:has(> .zoron-topnav) {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* 'rail': the rail down the left at full height, the bar across the content column above the canvas */
+  html[data-zoron-sidebar='top'] div:has(> .zoron-topnav-side) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  html[data-zoron-sidebar='top'] .zoron-topnav-side {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  html[data-zoron-sidebar='top'] .zoron-topnav-side ~ .zoron-topnav {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* the canvas (shell.css's: hairline, frame radius, `--zoron-canvas`, clipped) with equal gutters under the bar,
+     down to the window's bottom */
+  html[data-zoron-sidebar='top'] .zoron-topnav ~ :is(#dashboard-root, #server-root, #admin-root) {
+    margin: 10px;
+    min-height: calc(100vh - var(--zoron-topnav-h, 57px) - 20px);
+    min-height: calc(100dvh - var(--zoron-topnav-h, 57px) - 20px);
+  }
+
+  html[data-zoron-sidebar='top'] .zoron-topnav-side ~ :is(#dashboard-root, #server-root, #admin-root) {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0 10px 10px 0;
+    min-height: calc(100vh - var(--zoron-topnav-h, 56px) - 10px);
+    min-height: calc(100dvh - var(--zoron-topnav-h, 56px) - 10px);
+  }
+
+  /* core's sticky page headers (the console's name and power) stick under the bar, not behind it */
+  html[data-zoron-sidebar='top']
+    :is(#dashboard-root, #server-root, #admin-root)
+    .sticky:is(.top-0, [class~='lg:top-0']) {
+    top: var(--zoron-topnav-h, 57px);
+  }
+}
+
+/*
+ * How far down the window the bar reaches while it sticks (`--zoron-topnav-h`): every row has a fixed height, so this
+ * is known from the first frame and nothing under the bar moves as its links, the server block or the More menu
+ * settle. 'bar' 56 + its hairline; 'centred' 10 + 54 + its edges; 'tabs' 52 + 52 + its hairline (60 for the second
+ * row under a coarse pointer, where power is 44px); 'rail' 56 (64 under a coarse pointer).
+ */
+html[data-zoron-sidebar='top'] {
+  --zoron-topnav-h: 57px;
+}
+
+html[data-zoron-sidebar='top']:has(.zoron-topnav[data-style='centred']) {
+  --zoron-topnav-h: 66px;
+}
+
+html[data-zoron-sidebar='top']:has(.zoron-topnav[data-style='tabs']) {
+  --zoron-topnav-h: 105px;
+}
+
+html[data-zoron-sidebar='top']:has(.zoron-topnav[data-style='rail']) {
+  --zoron-topnav-h: 56px;
+}
+
+@media (pointer: coarse) {
+  html[data-zoron-sidebar='top']:has(.zoron-topnav[data-style='tabs']) {
+    --zoron-topnav-h: 113px;
+  }
+
+  html[data-zoron-sidebar='top']:has(.zoron-topnav[data-style='rail']) {
+    --zoron-topnav-h: 64px;
+  }
+}
+
+/* a control focused by Tab or a link to an anchor scrolls clear of the bar */
+@media (min-width: 64rem) {
+  html[data-zoron-sidebar='top'] {
+    scroll-padding-top: calc(var(--zoron-topnav-h) + 8px);
+  }
+}
+
+/* ---------- the bar ---------- */
+
+/* navigation, as the sidebar's links: tints, never a step; `display` stays the markup's (`hidden lg:block`) */
+html[data-zoron] .zoron-topnav {
+  --zoron-step: none;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--zoron-hairline);
+  background-color: color-mix(in srgb, var(--mantine-color-body) 72%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  /* links the row has no room for wait, hidden, at its start: nothing they hold may widen the page */
+  overflow-x: clip;
+}
+
+/* 'centred': a floating card inset from the window's edges, on the frame radius, the canvas's shadow */
+html[data-zoron] .zoron-topnav[data-style='centred'] {
+  top: 10px;
+  margin: 10px 10px 0;
+  border: 1px solid var(--zoron-hairline);
+  border-radius: var(--zoron-frame-radius);
+  background-color: var(--zoron-card);
+  box-shadow:
+    var(--zoron-canvas-shadow, none),
+    inset 0 1px 0 var(--zoron-sheen);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* glass cards blur what is behind them; the floating bar is one */
+html[data-zoron-surface='glass'] .zoron-topnav[data-style='centred'] {
+  -webkit-backdrop-filter: blur(var(--zoron-blur)) saturate(150%);
+  backdrop-filter: blur(var(--zoron-blur)) saturate(150%);
+}
+
+/* 'rail': the bar is part of the backdrop the rail stands on, the canvas under it keeps its own edge */
+html[data-zoron] .zoron-topnav[data-style='rail'] {
+  border-bottom: 0;
+}
+
+html[data-zoron] .zoron-topnav {
+  --zoron-topnav-row: 56px;
+  --zoron-topnav-row2: 52px;
+}
+
+html[data-zoron] .zoron-topnav[data-style='centred'] {
+  --zoron-topnav-row: 54px;
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] {
+  --zoron-topnav-row: 52px;
+}
+
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-topnav[data-style='tabs'] {
+    --zoron-topnav-row2: 60px;
+  }
+
+  html[data-zoron] .zoron-topnav[data-style='rail'] {
+    --zoron-topnav-row: 64px;
+  }
+}
+
+/* every row one fixed height (`--zoron-topnav-h` above adds them up) */
+html[data-zoron] .zoron-topnav-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--zoron-topnav-row);
+  padding: 0 16px;
+}
+
+html[data-zoron] .zoron-topnav[data-style='rail'] .zoron-topnav-inner {
+  padding: 0 10px 0 0;
+}
+
+html[data-zoron] .zoron-topnav[data-style='centred'] .zoron-topnav-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 0 8px 0 12px;
+}
+
+/* 'tabs': a slim first row, then the page links as a tab row, its current tab marked along the bar's edge */
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-second {
+  align-items: stretch;
+  gap: 12px;
+  height: var(--zoron-topnav-row2);
+}
+
+/* `contentWidth` 'contained': the bar's content held to the page's width (core.css), centred as it is */
+html[data-zoron-width='contained'] .zoron-topnav-inner {
+  max-width: calc(80rem + 32px);
+  margin-inline: auto;
+}
+
+html[data-zoron-width='contained'] .zoron-topnav[data-style='centred'] {
+  width: calc(100% - 20px);
+  max-width: calc(80rem + 22px);
+  margin-inline: auto;
+}
+
+html[data-zoron-width='contained'] .zoron-topnav[data-style='centred'] .zoron-topnav-inner {
+  max-width: none;
+}
+
+/* the app's mark and name, the way home */
+html[data-zoron] .zoron-topnav-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 15rem;
+  min-height: var(--zoron-control-h, 36px);
+  padding-right: 6px;
+  border-radius: var(--zoron-control-radius, 8px);
+  color: var(--mantine-color-bright);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+html[data-zoron] .zoron-topnav[data-style='centred'] .zoron-topnav-brand {
+  justify-self: start;
+}
+
+/* the actions and the avatar at the end */
+html[data-zoron] .zoron-topnav-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+html[data-zoron] .zoron-topnav[data-style='centred'] .zoron-topnav-end {
+  justify-self: end;
+}
+
+/* ---------- the links ---------- */
+
+/* as tall as its row whatever it holds, so nothing in it moves the row's other pieces */
+html[data-zoron] .zoron-topnav-links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-topnav[data-style='centred'] .zoron-topnav-links {
+  justify-content: center;
+}
+
+html[data-zoron] :is(.zoron-topnav-group, .zoron-topnav-areas, .zoron-topnav-pages, .zoron-topnav-row) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-topnav-group {
+  gap: 6px;
+}
+
+html[data-zoron] .zoron-topnav-lead {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* 'centred': the areas and the page links as one pill */
+html[data-zoron] .zoron-topnav[data-style='centred'] .zoron-topnav-group {
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--zoron-well, color-mix(in srgb, var(--mantine-color-text) 4.5%, transparent));
+}
+
+html[data-zoron] .zoron-topnav-row {
+  position: relative;
+}
+
+html[data-zoron] .zoron-topnav-item {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+/* a link a permission wrapper left empty takes no room and no gap; nor does core's spinner while a server's pages
+   load, which would stand taller than the row */
+html[data-zoron] .zoron-topnav-item[data-kind='link']:is(:empty, :has(.spinner, .mantine-Loader)) {
+  display: none;
+}
+
+/* waiting in the More menu (and the More button while nothing waits): laid out to be measured, never seen or reached */
+html[data-zoron] :is(.zoron-topnav-item[data-over], .zoron-topnav-more-box[data-idle]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html[data-zoron] .zoron-topnav-more-box {
+  display: flex;
+  flex-shrink: 0;
+}
+
+html[data-zoron] .zoron-topnav-sep {
+  width: 1px;
+  height: 18px;
+  align-self: center;
+  margin-inline: 6px;
+  background-color: var(--zoron-hairline);
+}
+
+/* 'tabs': core's section labels as quiet group labels in the row */
+html[data-zoron] .zoron-topnav-label {
+  padding-inline: 14px 4px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--zoron-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* one link look: Zoron's area links and core's Sidebar.Link (a NavLink round a subtle Button), its icon left out */
+html[data-zoron] .zoron-topnav-link,
+html[data-zoron] .zoron-topnav-row a > .mantine-Button-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  min-height: var(--zoron-control-h, 36px);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--zoron-control-radius, 8px);
+  background: transparent;
+  color: color-mix(in srgb, var(--mantine-color-text) 78%, transparent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron]
+  .zoron-topnav[data-style='centred']
+  :is(.zoron-topnav-link, .zoron-topnav-row a > .mantine-Button-root) {
+  border-radius: 999px;
+}
+
+html[data-zoron] .zoron-topnav-row a > .mantine-Button-root .mantine-Button-label > * {
+  display: none;
+}
+
+html[data-zoron] .zoron-topnav-row a {
+  width: auto;
+  border-radius: var(--zoron-control-radius, 8px);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-topnav-link:not([data-active]):hover,
+  html[data-zoron] .zoron-topnav-row a > .mantine-Button-root:not(.active):hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+/* the current page: the theme's current link look (`navStyle`, html's data-zoron-nav), laid sideways */
+html[data-zoron] .zoron-topnav-link[data-active],
+html[data-zoron] .zoron-topnav-row a > .mantine-Button-root.active {
+  background: var(--zoron-current-bg, color-mix(in srgb, var(--mantine-color-text) 8%, transparent));
+  color: var(--zoron-current-fg, var(--mantine-color-bright));
+}
+
+html[data-zoron-nav='pill'] .zoron-topnav :is(.zoron-topnav-link[data-active], a > .mantine-Button-root.active) {
+  background: var(--zoron-gradient);
+  color: var(--zoron-accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-zoron-nav='glow'] .zoron-topnav :is(.zoron-topnav-link[data-active], a > .mantine-Button-root.active) {
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zoron-accent) 40%, transparent);
+}
+
+/* 'bar' runs along the link's bottom edge here, as the side panel's runs down its side */
+html[data-zoron-nav='bar'] .zoron-topnav :is(.zoron-topnav-link[data-active], a > .mantine-Button-root.active) {
+  background: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
+  color: var(--mantine-color-bright);
+  box-shadow: inset 0 -2px 0 var(--zoron-accent-ui);
+}
+
+/* 'tabs': the tab row's current tab is marked along the bar's edge, whatever the current link look */
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-second .zoron-topnav-row {
+  align-self: stretch;
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-second .zoron-topnav-item:not(.zoron-topnav-sep) {
+  align-self: stretch;
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-row a {
+  display: flex;
+  align-items: center;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: box-shadow var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-row a:has(> .mantine-Button-root.active) {
+  box-shadow: inset 0 -2px 0 var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-row a > .mantine-Button-root.active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--mantine-color-bright);
+}
+
+html[data-zoron] .zoron-topnav-caret {
+  width: 0.625rem;
+  height: 0.625rem;
+  opacity: 0.7;
+}
+
+/* the server a page is on: its tile, name and state */
+html[data-zoron] .zoron-topnav-server {
+  max-width: 15rem;
+  padding-left: 7px;
+}
+
+html[data-zoron] .zoron-topnav-server .zoron-server-tile {
+  flex-shrink: 0;
+}
+
+html[data-zoron] .zoron-topnav-server .zoron-status[data-bare] {
+  align-self: center;
+  margin-left: -2px;
+}
+
+/* the 'tabs' row's server tab is the area it names; the page's own link below it is the one lit */
+html[data-zoron] .zoron-topnav-areas .zoron-topnav-server:not(button)[data-active] {
+  color: var(--mantine-color-bright);
+}
+
+/* ---------- the buttons ---------- */
+
+html[data-zoron] .zoron-topnav-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--zoron-control-h, 36px);
+  height: var(--zoron-control-h, 36px);
+  border-radius: var(--zoron-control-radius, 8px);
+  background: transparent;
+  color: var(--mantine-color-dimmed);
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-topnav-icon:hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-topnav-icon:active {
+  transform: var(--zoron-press);
+  transition-duration: var(--zoron-m-press);
+}
+
+html[data-zoron] .zoron-topnav-icon[aria-expanded='true'] {
+  background-color: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
+  color: var(--mantine-color-text);
+}
+
+/* a switch that is on (Reduce motion): the accent tint, as the rail's */
+html[data-zoron] .zoron-topnav-icon[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
+  color: var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-topnav-avatar {
+  margin-left: 4px;
+  border-radius: 999px;
+}
+
+html[data-zoron] .zoron-topnav-avatar[data-active] .mantine-Avatar-root {
+  box-shadow: 0 0 0 2px var(--zoron-accent-ui);
+}
+
+html[data-zoron] :is(.zoron-topnav-link, .zoron-topnav-icon, .zoron-topnav-brand, .zoron-topnav-row a):focus-visible {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: 2px;
+}
+
+/* the tab row draws its ring inside the tab, as page tabs do, so the bar's edge never cuts it */
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-row a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- core's server block ---------- */
+
+/* the spacer core puts before it */
+html[data-zoron] .zoron-topnav-head > :empty {
+  display: none;
+}
+
+html[data-zoron] :is(.zoron-topnav-head, .zoron-topnav-pop) .mantine-Card-root.mantine-Card-root {
+  border-color: transparent;
+  background-color: var(--zoron-well, color-mix(in srgb, var(--mantine-color-text) 4.5%, transparent));
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* in a row ('tabs', 'rail'): the name over the state, power beside them */
+html[data-zoron] .zoron-topnav-inner > .zoron-topnav-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 18rem;
+  max-width: 30%;
+}
+
+html[data-zoron] .zoron-topnav-inner > .zoron-topnav-head > a {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-topnav-inner > .zoron-topnav-head .mantine-Card-root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 4px 4px 12px;
+}
+
+html[data-zoron] .zoron-topnav-inner > .zoron-topnav-head .mantine-Card-root > div:not(:has(.mantine-Button-root)) {
+  grid-column: 1;
+}
+
+html[data-zoron] .zoron-topnav-inner > .zoron-topnav-head .mantine-Card-root > div:has(.mantine-Button-root) {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-top: 0;
+}
+
+html[data-zoron] .zoron-topnav[data-style='tabs'] .zoron-topnav-second > .zoron-topnav-head {
+  padding-block: 4px;
+}
+
+html[data-zoron] .zoron-topnav-pop {
+  padding: 8px;
+}
+
+/* ---------- the menus ---------- */
+
+html[data-zoron] :is(.zoron-topnav-more, .zoron-topnav-jump) {
+  max-height: min(70vh, 34rem);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* core's links in the More menu, as the side panel lists them */
+html[data-zoron] .zoron-topnav-more a {
+  display: block;
+}
+
+html[data-zoron] .zoron-topnav-more a > .mantine-Button-root {
+  justify-content: flex-start;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--mantine-color-text) 78%, transparent);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-topnav-more a > .mantine-Button-root:not(.active):hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+    color: var(--mantine-color-text);
+  }
+}
+
+html[data-zoron] .zoron-topnav-more a > .mantine-Button-root.active {
+  background: var(--zoron-current-bg, color-mix(in srgb, var(--mantine-color-text) 8%, transparent));
+  color: var(--zoron-current-fg, var(--mantine-color-bright));
+}
+
+html[data-zoron] .zoron-topnav-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-zoron] .zoron-topnav-jump .mantine-Menu-item[data-here] {
+  background: var(--zoron-current-bg, color-mix(in srgb, var(--mantine-color-text) 8%, transparent));
+  color: var(--zoron-current-fg, var(--mantine-color-bright));
+}
+
+/* ---------- the tab row's sideways scrolling (lib/scrollers.ts; core.css's fade) ---------- */
+
+html[data-zoron] .zoron-topnav-row[data-scroll] {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+html[data-zoron] .zoron-topnav-row[data-scroll]::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-zoron]
+  .zoron-topnav[data-style='tabs']
+  .zoron-topnav-second
+  :is(.zoron-topnav-links, .zoron-topnav-group, .zoron-topnav-pages) {
+  align-self: stretch;
+}
+
+@supports (animation-timeline: scroll()) {
+  html[data-zoron] .zoron-topnav-row[data-scroll] {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--zoron-fade-start),
+      #000 calc(100% - var(--zoron-fade-end)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--zoron-fade-start),
+      #000 calc(100% - var(--zoron-fade-end)),
+      transparent
+    );
+    animation: zoron-scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+    scroll-padding-inline: 32px;
+  }
+}
+
+/* ---------- touch ---------- */
+
+/* a coarse pointer: every control in the bar 44px (pixels: phones scale the root font, so rem would fall short) */
+@media (pointer: coarse) {
+  html[data-zoron]
+    .zoron-topnav
+    :is(.zoron-topnav-link, .zoron-topnav-brand, .zoron-topnav-row a > .mantine-Button-root) {
+    min-height: 44px;
+  }
+
+  html[data-zoron] .zoron-topnav .zoron-topnav-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  html[data-zoron] .zoron-topnav-more a > .mantine-Button-root,
+  html[data-zoron] .zoron-topnav-jump .mantine-Menu-item {
+    min-height: 44px;
+  }
+}

@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Drawer } from '@mantine/core';
 import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import type { Area, PanelNodes } from './nav.ts';
 import {
   ActionIcon,
   useGlobalStore,
@@ -15,7 +16,6 @@ import { useResting, useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { TileSquare } from '../tiles/TileFace.tsx';
 import { type TileServer, useServerTile } from '../tiles/useTiles.ts';
-import type { Area, PanelNodes } from './nav.ts';
 import { phoneBarItems, serverOf } from './options.ts';
 import { Panel } from './Panel.tsx';
 import { AppMark, Rail } from './Rail.tsx';
@@ -104,7 +104,7 @@ export function PhoneChrome({
         )}
         <Link
           to='/'
-          className={`flex min-w-0 items-center gap-2 ${pageHeader ? 'shrink-0' : ''}`}
+          className={`zoron-topbar-brand flex min-w-0 items-center gap-2 ${pageHeader ? 'shrink-0' : ''}`}
           aria-label={pageHeader ? app.name : undefined}
         >
           <AppMark />

@@ -96,6 +96,11 @@ html[data-zoron] .zoron-home-grid[data-layout='compact'] {
   gap: 12px;
 }
 
+/* the detailed layout: large cards, room for the usage bars */
+html[data-zoron] .zoron-home-grid[data-layout='detailed'] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
 /* a server card: the name's link stretches over it, the controls sit above that */
 html[data-zoron] .zoron-home-card {
   display: flex;
@@ -131,6 +136,10 @@ html[data-zoron] .zoron-home-card[data-skeleton] {
 
 html[data-zoron] .zoron-home-card[data-skeleton][data-layout='compact'] {
   height: 82px;
+}
+
+html[data-zoron] .zoron-home-card[data-skeleton][data-layout='detailed'] {
+  height: 300px;
 }
 
 html[data-zoron] .zoron-home-card-link {
@@ -193,36 +202,10 @@ html[data-zoron] .zoron-home-stop:not(:disabled):active {
     gap: 8px;
   }
 
-  /* the chip row clips sideways, so it makes room above and below for the chips' taller targets */
-  html[data-zoron] .zoron-chips {
-    padding-block: 6px;
-  }
-
-  html[data-zoron] .zoron-chip {
-    position: relative;
-  }
-
-  html[data-zoron] .zoron-chip::after {
-    content: '';
-    position: absolute;
-    inset: -6px 0;
-  }
-
-  /* 50px with its padding and border, so each view is 44 by 44 inside */
-  html[data-zoron] .zoron-home-views {
-    height: 50px;
-  }
-
-  html[data-zoron] .zoron-home-view {
-    width: 44px;
-  }
-
-  html[data-zoron] .zoron-home-address {
-    min-height: 2.5rem;
-  }
-
-  html[data-zoron-touch='large'] .zoron-home-address {
-    min-height: 2.75rem;
+  /* the sort, the layout and the phone's View menu */
+  html[data-zoron] .zoron-home-viewbtn {
+    height: 44px;
+    min-height: 44px;
   }
 }
 
@@ -393,46 +376,18 @@ html[data-zoron] .zoron-home-section-count {
   font-variant-numeric: tabular-nums;
 }
 
-/* the visitor's layout switch: three icon buttons as one segmented control, as tall as the search beside it */
-html[data-zoron] .zoron-home-views {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 2px;
-  height: var(--zoron-control-h);
-  padding: 3px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--zoron-control-radius, 8px);
-  background-color: var(--mantine-color-default);
+/* the sort and layout menus: ten sorts and seven layouts, so a short window scrolls them */
+html[data-zoron] .zoron-home-viewmenu {
+  max-height: min(70dvh, 36rem);
+  overflow-y: auto;
 }
 
-html[data-zoron] .zoron-home-view {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 100%;
-  border-radius: max(0px, calc(var(--zoron-control-radius, 8px) - 3px));
+/* a section heading's node or game glyph */
+html[data-zoron] .zoron-home-section-icon {
+  flex-shrink: 0;
+  width: 1em;
   color: var(--mantine-color-dimmed);
   font-size: 0.8125rem;
-  cursor: pointer;
-  transition:
-    background-color var(--zoron-m-out) var(--zoron-ease-ui),
-    color var(--zoron-m-out) var(--zoron-ease-ui);
-}
-
-@media (hover: hover) {
-  html[data-zoron] .zoron-home-view:hover {
-    color: var(--mantine-color-text);
-  }
-}
-
-html[data-zoron] .zoron-home-view[aria-pressed='true'] {
-  background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
-  color: color-mix(in srgb, var(--zoron-accent-ui) 70%, var(--mantine-color-text));
-}
-
-html[data-zoron] .zoron-home-view:focus-visible {
-  outline: 2px solid var(--zoron-accent-ui);
-  outline-offset: 1px;
 }
 
 /* a server's tile on its own (the overview, the console's bar, the tile editor's preview), the user's look */
@@ -667,4 +622,701 @@ html[data-zoron] .zoron-home-empty-icon {
   background-color: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
   color: var(--zoron-accent-ui);
   font-size: 1.25rem;
+}
+
+/* a long press opens a server's menu (ServerCard's useHold), so iOS mustn't open its own link preview over it */
+html[data-zoron] :is(.zoron-home-card, .zoron-home-row, .zoron-home-trow, .zoron-home-launch-item) {
+  -webkit-touch-callout: none;
+}
+
+/* ---------- 'detailed': live usage bars (the overview's bar, pieces.css) ---------- */
+html[data-zoron] .zoron-home-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html[data-zoron] .zoron-home-usage-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 8px;
+}
+
+html[data-zoron] .zoron-home-usage-label {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--zoron-label);
+}
+
+html[data-zoron] .zoron-home-usage-value {
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--zoron-label);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-zoron] .zoron-home-usage-limit {
+  color: var(--mantine-color-dimmed);
+}
+
+html[data-zoron] .zoron-home-usage-row > .zoron-meter {
+  grid-column: 1 / -1;
+}
+
+/*
+ * ---------- 'table': a real table in one card ----------
+ * The card is a container, so a narrower table drops columns wherever the page puts it: the node, the game (then
+ * under the name), uptime, the address, disk, memory and power (the menu holds power), CPU, and last the status
+ * word (its dot stays).
+ */
+html[data-zoron] .zoron-home-tcard {
+  container: zoron-home-table / inline-size;
+  padding: 0;
+  overflow: clip;
+}
+
+html[data-zoron] .zoron-home-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--zoron-label);
+}
+
+html[data-zoron] .zoron-home-table :is(th, td) {
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+html[data-zoron] .zoron-home-table :is(th, td):first-child {
+  padding-inline-start: 10px;
+}
+
+html[data-zoron] .zoron-home-table :is(th, td):last-child {
+  padding-inline-end: 12px;
+}
+
+html[data-zoron] .zoron-home-table thead th {
+  height: 40px;
+  border-bottom: 1px solid var(--zoron-hairline);
+  color: var(--mantine-color-dimmed);
+  font-weight: 500;
+}
+
+/* the name takes what the other columns leave, truncating its text */
+html[data-zoron] .zoron-home-table [data-col='name'] {
+  width: 100%;
+  max-width: 0;
+}
+
+html[data-zoron]
+  .zoron-home-table
+  :is(th, td):is([data-col='cpu'], [data-col='memory'], [data-col='disk'], [data-col='uptime']) {
+  text-align: end;
+}
+
+html[data-zoron] .zoron-home-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-inline: -4px;
+  padding-inline: 4px;
+  border-radius: var(--zoron-control-radius);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-home-th-icon {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  opacity: 0;
+  transition: opacity var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-th:hover {
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+
+  html[data-zoron] .zoron-home-th:hover .zoron-home-th-icon {
+    opacity: 0.6;
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-home-th:focus-visible {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: -2px;
+}
+
+html[data-zoron] .zoron-home-th:focus-visible .zoron-home-th-icon {
+  opacity: 0.6;
+}
+
+html[data-zoron] .zoron-home-th[data-sorted] {
+  color: var(--mantine-color-text);
+}
+
+html[data-zoron] .zoron-home-th[data-sorted] .zoron-home-th-icon {
+  color: var(--zoron-accent-ui);
+  opacity: 1;
+}
+
+/* a check box's whole cell is its target */
+html[data-zoron] .zoron-home-check {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-block: -4px;
+  cursor: pointer;
+}
+
+html[data-zoron] .zoron-home-trow {
+  position: relative;
+  transition: background-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-home-trow > td {
+  border-top: 1px solid var(--zoron-hairline);
+}
+
+html[data-zoron] .zoron-home-table thead + tbody > .zoron-home-trow:first-child > td {
+  border-top: 0;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-trow:hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 4%, transparent);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-home-trow[data-selected] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 10%, transparent);
+}
+
+html[data-zoron] .zoron-home-tname {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-home-tname .zoron-home-card-link {
+  font-size: 0.9375rem;
+}
+
+html[data-zoron] .zoron-home-tsub {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+/* the game shows under the name once its column is gone */
+html[data-zoron] .zoron-home-tsub-game {
+  display: none;
+}
+
+html[data-zoron] .zoron-home-tsub-name + .zoron-home-tsub-game::before {
+  content: '· ';
+}
+
+html[data-zoron] .zoron-home-ttext {
+  display: block;
+  max-width: 10rem;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--mantine-color-text) 80%, transparent);
+  text-overflow: ellipsis;
+}
+
+html[data-zoron] .zoron-home-table .zoron-home-address {
+  max-width: 13rem;
+}
+
+html[data-zoron] .zoron-home-table .zoron-home-address > .truncate {
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-home-tfigure {
+  min-width: 5.5rem;
+}
+
+html[data-zoron] .zoron-home-tvalue {
+  font-family: var(--mantine-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-zoron] .zoron-home-tnone {
+  color: var(--mantine-color-dimmed);
+}
+
+html[data-zoron] .zoron-home-tfigure .zoron-meter-track {
+  height: 3px;
+  margin-top: 4px;
+}
+
+html[data-zoron] .zoron-home-table .zoron-home-row-power {
+  min-width: max-content;
+}
+
+/* a section of the table: a heading row */
+html[data-zoron] .zoron-home-table .zoron-home-tsection > th {
+  padding: 16px 12px 6px;
+  border-top: 1px solid var(--zoron-hairline);
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}
+
+html[data-zoron] .zoron-home-table thead + tbody > .zoron-home-tsection > th {
+  border-top: 0;
+}
+
+html[data-zoron] .zoron-home-tsection + .zoron-home-trow > td {
+  border-top: 0;
+}
+
+@container zoron-home-table (width < 86rem) {
+  html[data-zoron] .zoron-home-table [data-col='node'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 76rem) {
+  html[data-zoron] .zoron-home-table [data-col='game'] {
+    display: none;
+  }
+
+  html[data-zoron] .zoron-home-tsub-game {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@container zoron-home-table (width < 66rem) {
+  html[data-zoron] .zoron-home-table [data-col='uptime'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 60rem) {
+  html[data-zoron] .zoron-home-table [data-col='address'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 50rem) {
+  html[data-zoron] .zoron-home-table [data-col='disk'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 44rem) {
+  html[data-zoron] .zoron-home-table [data-col='power'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 38rem) {
+  html[data-zoron] .zoron-home-table [data-col='memory'] {
+    display: none;
+  }
+}
+
+@container zoron-home-table (width < 32rem) {
+  html[data-zoron] .zoron-home-table [data-col='cpu'] {
+    display: none;
+  }
+}
+
+/* the narrowest: the state is its dot, its header its sort icon (the word kept for readers), tighter edges */
+@container zoron-home-table (width < 25rem) {
+  html[data-zoron] .zoron-home-table .zoron-status {
+    padding: 0;
+    background-color: transparent;
+  }
+
+  html[data-zoron] .zoron-home-table :is(.zoron-status-text, [data-col='status'] .zoron-home-th-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html[data-zoron] .zoron-home-table :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  html[data-zoron] .zoron-home-tname {
+    gap: 8px;
+  }
+}
+
+/* ---------- 'tiles': a launcher grid of big server tiles ---------- */
+html[data-zoron] .zoron-home-launch {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+  gap: 8px;
+}
+
+html[data-zoron] .zoron-home-launch-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 8px 10px;
+  border-radius: var(--zoron-radius);
+  transition: background-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-launch-item:not([data-skeleton]):hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-home-launch-item[data-selected] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-home-launch-tile {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: calc(64px * var(--zoron-tile-ratio));
+  color: var(--zoron-tile-ink, #fff);
+  font-size: 1.375rem;
+  font-weight: 700;
+  transition: transform var(--zoron-m-press) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-home-launch-item:active .zoron-home-launch-tile {
+  transform: var(--zoron-press-tile);
+}
+
+html[data-zoron][data-mantine-color-scheme='light'] .zoron-home-launch-tile:has(.zoron-tile-logo) {
+  box-shadow: inset 0 0 0 1px var(--zoron-hairline);
+}
+
+html[data-zoron] .zoron-home-launch-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-home-launch-name > .zoron-status {
+  align-self: center;
+}
+
+html[data-zoron] .zoron-home-launch-name .zoron-home-card-link {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+html[data-zoron] .zoron-home-launch-item .zoron-home-card-link::after {
+  border-radius: var(--zoron-radius);
+}
+
+/* the check box and the menu are badges on the tile's top corners, ringed in the canvas colour; they show under the
+   pointer or focus, and the check box also while selecting, when it covers the whole tile, so a tap anywhere on it
+   selects. Each badge's target is 36px around it (44px under a coarse pointer) */
+html[data-zoron] :is(.zoron-home-launch-check, .zoron-home-launch-menu) {
+  position: absolute;
+  top: -2px;
+  z-index: 2;
+  visibility: hidden;
+}
+
+html[data-zoron] .zoron-home-launch-menu {
+  left: calc(50% + 12px);
+}
+
+html[data-zoron] .zoron-home-launch-menu .zoron-home-power {
+  --ai-hover: transparent;
+  isolation: isolate;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  background: transparent;
+  color: var(--mantine-color-text);
+  font-size: 0.75rem;
+}
+
+html[data-zoron] .zoron-home-launch-menu .zoron-home-power::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  border: 1px solid var(--zoron-secondary-edge, var(--zoron-hairline));
+  border-radius: 999px;
+  background-color: var(--zoron-secondary-bg);
+  box-shadow: 0 0 0 2px var(--zoron-canvas);
+  transition: background-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-launch-menu .zoron-home-power:hover::before {
+    background-color: var(--zoron-secondary-hover, var(--mantine-color-default-hover));
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-home-launch-check {
+  left: calc(50% - 48px);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--zoron-control-radius);
+  cursor: pointer;
+}
+
+html[data-zoron] .zoron-home-launch-item:is(:focus-within, [data-selecting], [data-selected]) .zoron-home-launch-check,
+html[data-zoron] .zoron-home-launch-item:focus-within .zoron-home-launch-menu {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-home-launch-item:hover :is(.zoron-home-launch-check, .zoron-home-launch-menu) {
+    visibility: visible;
+  }
+}
+
+/* selecting: the whole tile is the check box, its badge where it was (the tile's corner, 14px of padding down) */
+html[data-zoron] .zoron-home-launch-item[data-selecting] .zoron-home-launch-check {
+  inset: 0;
+  width: auto;
+  height: auto;
+  place-items: start;
+  padding: 6px 0 0 calc(50% - 40px);
+  border-radius: var(--zoron-radius);
+}
+
+html[data-zoron] .zoron-home-launch-box {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--zoron-control-edge, var(--mantine-color-default-border));
+  border-radius: 6px;
+  background-color: var(--mantine-color-body);
+  box-shadow: 0 0 0 2px var(--zoron-canvas);
+  color: transparent;
+  font-size: 0.6875rem;
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    border-color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-home-launch-check[aria-pressed='true'] .zoron-home-launch-box {
+  border-color: var(--zoron-accent-ui);
+  background-color: var(--zoron-accent-ui);
+  color: var(--zoron-accent-ink);
+}
+
+html[data-zoron] .zoron-home-launch-check:focus-visible {
+  outline: none;
+}
+
+html[data-zoron] .zoron-home-launch-check:focus-visible .zoron-home-launch-box {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: 2px;
+}
+
+/* ---------- 'board': a column per state of compact cards ---------- */
+html[data-zoron] .zoron-home-board {
+  display: grid;
+  grid-auto-columns: minmax(12rem, 1fr);
+  grid-auto-flow: column;
+  align-items: start;
+  gap: var(--zoron-gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+html[data-zoron] .zoron-home-board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--zoron-radius);
+  background-color: var(--zoron-well);
+}
+
+html[data-zoron] .zoron-home-board-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+  padding-inline: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+html[data-zoron] .zoron-home-board-head > .zoron-status {
+  align-self: center;
+}
+
+html[data-zoron] .zoron-home-board-empty {
+  padding: 12px 4px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--zoron-label);
+  text-align: center;
+}
+
+/* tablets and phones stack the columns */
+@media (width <= 820px) {
+  html[data-zoron] .zoron-home-board {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+}
+
+/* touch: the table's headers and check boxes and the launcher tiles' check box get 44px targets */
+@media (pointer: coarse) {
+  html[data-zoron] .zoron-home-th {
+    min-height: 44px;
+  }
+
+  html[data-zoron] .zoron-home-check {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* the launcher's badges keep their place, their targets grow around them */
+  html[data-zoron] .zoron-home-launch-item:not([data-selecting]) .zoron-home-launch-check {
+    top: -6px;
+    left: calc(50% - 52px);
+    width: 44px;
+    height: 44px;
+  }
+
+  html[data-zoron] .zoron-home-launch-menu {
+    top: -6px;
+    left: calc(50% + 8px);
+  }
+
+  html[data-zoron] .zoron-home-launch-menu .zoron-home-power {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  html[data-zoron] .zoron-home-launch-menu .zoron-home-power::before {
+    inset: 11px;
+  }
+
+  /* no hover to show them: the sort icons rest faint, so a header reads as a control */
+  html[data-zoron] .zoron-home-th-icon {
+    opacity: 0.45;
+  }
+}
+
+/*
+ * Touch, the rest (after the rules they lift, so they win): every control on the page at least 40px, 44px with
+ * `touchSize` 'large'. Floors in px, since rem follows `uiScale`. Chips keep their look and grow a hit area; the
+ * search, the address to copy, buttons, the switch, menu rows, small tiles and the table's headers grow themselves.
+ */
+@media (pointer: coarse) {
+  /* the chip row clips sideways, so it makes room above and below for the chips' taller hit areas */
+  html[data-zoron] .zoron-chips {
+    padding-block: 6px;
+  }
+
+  html[data-zoron-touch='large'] .zoron-chips {
+    padding-block: 8px;
+  }
+
+  html[data-zoron] .zoron-chip {
+    position: relative;
+  }
+
+  html[data-zoron] .zoron-chip::after {
+    content: '';
+    position: absolute;
+    inset: min(-6px, calc(50% - 20px)) 0;
+  }
+
+  html[data-zoron-touch='large'] .zoron-chip::after {
+    inset: min(-8px, calc(50% - 22px)) 0;
+  }
+
+  html[data-zoron] .zoron-home .mantine-Input-wrapper {
+    --input-height: max(2.5rem, 40px);
+    --input-height-sm: max(2.5rem, 40px);
+  }
+
+  html[data-zoron] :is(.zoron-home-address, .zoron-home .mantine-Switch-body) {
+    min-height: max(2.5rem, 40px);
+  }
+
+  html[data-zoron] .zoron-home .mantine-Switch-body {
+    align-items: center;
+  }
+
+  html[data-zoron] :is(.zoron-home .mantine-Button-root, .zoron-home-viewmenu .mantine-Menu-item) {
+    min-height: max(2.5rem, 40px);
+  }
+
+  /* the select tiles of compact cards, list rows and the board's cards */
+  html[data-zoron] :is(.zoron-home-card[data-layout='compact'], .zoron-home-row) .zoron-home-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: calc(40px * var(--zoron-tile-ratio));
+  }
+
+  html[data-zoron] .zoron-home-th {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  html[data-zoron-touch='large'] .zoron-home .mantine-Input-wrapper {
+    --input-height: max(2.75rem, 44px);
+    --input-height-sm: max(2.75rem, 44px);
+  }
+
+  html[data-zoron-touch='large']
+    :is(
+      .zoron-home-address,
+      .zoron-home .mantine-Switch-body,
+      .zoron-home .mantine-Button-root,
+      .zoron-home-viewmenu .mantine-Menu-item
+    ) {
+    min-height: max(2.75rem, 44px);
+  }
+
+  html[data-zoron-touch='large']
+    :is(.zoron-home-card, .zoron-home-card[data-layout='compact'], .zoron-home-row)
+    .zoron-home-tile {
+    width: 44px;
+    height: 44px;
+    border-radius: calc(44px * var(--zoron-tile-ratio));
+  }
 }

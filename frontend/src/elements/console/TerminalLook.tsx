@@ -146,7 +146,7 @@ export default function TerminalLook() {
       <Popover.Target>
         <Tooltip label={t('terminalLook.button', {})}>
           <ActionIcon
-            className='group zoron-look-button'
+            className='group zoron-term-button zoron-look-button'
             size='xs'
             radius={0}
             variant='transparent'

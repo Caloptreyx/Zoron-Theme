@@ -1,10 +1,13 @@
 import type { RailPanelWidth } from '../../lib/theme.ts';
-import { useExtTranslations } from '../../translations.ts';
 import type { Area, PanelNodes } from './nav.ts';
+import { useZoronTheme } from '../../lib/store.ts';
+import { useExtTranslations } from '../../translations.ts';
+import { NavMenu } from './Sections.tsx';
 
 /**
  * The context panel beside the rail (and in the phone drawer): the area's title, core's header (the server block on a
- * server's pages) pinned above core's scrolling menu.
+ * server's pages) pinned above core's scrolling menu, or at the panel's foot with `serverBlock: 'bottom'`; with
+ * `navGroups: 'collapsible'` the menu's labelled sections fold.
  */
 export function Panel({
   area,
@@ -22,6 +25,12 @@ export function Panel({
   width?: RailPanelWidth;
 }) {
   const { t } = useExtTranslations();
+  const theme = useZoronTheme();
+  const head = nodes.head.length > 0 && (
+    <div className='zoron-panel-head shrink-0' data-place={theme.serverBlock} data-page-power={ownsPower || undefined}>
+      {nodes.head}
+    </div>
+  );
   return (
     <aside
       id='sidebar-content'
@@ -32,17 +41,16 @@ export function Panel({
     >
       <div className='zoron-panel-body flex h-full flex-col py-3 pr-3 pl-1'>
         {/* a server page opens with core's server block, which names it */}
-        {area !== 'server' && (
+        {(area !== 'server' || theme.serverBlock === 'bottom') && (
           <h2 className='px-2 pt-2 pb-3 text-lg font-semibold tracking-tight'>
-            {t(area === 'admin' ? 'shell.adminTitle' : 'shell.homeTitle', {})}
+            {t(area === 'admin' ? 'shell.adminTitle' : area === 'server' ? 'shell.serverTitle' : 'shell.homeTitle', {})}
           </h2>
         )}
-        {nodes.head.length > 0 && (
-          <div className='zoron-panel-head shrink-0' data-page-power={ownsPower || undefined}>
-            {nodes.head}
-          </div>
-        )}
-        <div className='zoron-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto'>{nodes.menu}</div>
+        {theme.serverBlock === 'top' && head}
+        <div className='zoron-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto'>
+          <NavMenu area={area} menu={nodes.menu} collapsible={theme.navGroups === 'collapsible'} />
+        </div>
+        {theme.serverBlock === 'bottom' && head}
       </div>
     </aside>
   );

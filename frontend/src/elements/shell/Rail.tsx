@@ -19,6 +19,8 @@ import {
   faAnglesRight,
   faArrowDown,
   faArrowUp,
+  faChevronDown,
+  faChevronRight,
   faFolder,
   faFolderMinus,
   faFolderOpen,
@@ -47,7 +49,7 @@ import {
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
-import type { ZoronTheme } from '../../lib/theme.ts';
+import type { ServerBlock, ZoronTheme } from '../../lib/theme.ts';
 import type { Area } from './nav.ts';
 import {
   Avatar,
@@ -76,7 +78,7 @@ import { setMotionPref, useMotionPref, useZoronTheme } from '../../lib/store.ts'
 import { useExtTranslations } from '../../translations.ts';
 import { LOGIN_LINK_GLYPHS } from '../LoginLinks.tsx';
 import { TileEditor } from '../tiles/TileEditor.tsx';
-import { TileGlyph, tileStyle } from '../tiles/TileFace.tsx';
+import { TileGlyph, TileSquare, tileStyle } from '../tiles/TileFace.tsx';
 import { useFolderColor, useServerTile, useTileOf } from '../tiles/useTiles.ts';
 import {
   type DropPart,
@@ -108,11 +110,31 @@ export function AppMark() {
   return <img src={(light && app.iconLight) || app.icon} alt={app.name} className='size-9 shrink-0 object-contain' />;
 }
 
-/** A rail that names each entry under it (the phone drawer, where nothing hovers, or `railLabels`), not in a tooltip. */
-const LabelledContext = createContext(false);
+/**
+ * How the rail's entries draw: tiles (the rail and the dock), named under the tile while `labelled` (the phone drawer,
+ * or `railLabels`); or rows of an icon and a name (the sidebar). `tips` names an entry in Zoron's tooltip.
+ */
+type EntryLook = { rows: boolean; labelled: boolean; tips: boolean };
+const EntryContext = createContext<EntryLook>({ rows: false, labelled: false, tips: true });
 
-/** One rail entry: a tile on the tile ratio that changes tone when hovered or current, with core's tooltip naming it. */
-function RailButton({
+/** Draws the rail's entries inside as rows (the sidebar), named in a tooltip while `tips` (a folded sidebar). */
+export function RowEntries({ tips, children }: { tips: boolean; children: ReactNode }) {
+  return <EntryContext.Provider value={{ rows: true, labelled: false, tips }}>{children}</EntryContext.Provider>;
+}
+
+/** Draws the rail's entries inside as small icon buttons named in tooltips (the sidebar's account row). */
+export function IconEntries({ children }: { children: ReactNode }) {
+  return <EntryContext.Provider value={{ rows: false, labelled: false, tips: true }}>{children}</EntryContext.Provider>;
+}
+
+/** Whether the rail's entries draw as rows here (the sidebar). */
+export const useRowEntries = () => useContext(EntryContext).rows;
+
+/**
+ * One rail entry: a tile on the tile ratio that changes tone when hovered or current, with Zoron's tooltip naming it;
+ * or, as a row (the sidebar), the icon and its name.
+ */
+export function RailButton({
   label,
   caption = label,
   tip = label,
@@ -126,12 +148,13 @@ function RailButton({
   onClick,
   className = '',
   style,
+  trail,
   children,
 }: {
   label: string;
   /** the name under the entry in a labelled rail, where the label is too long for it */
   caption?: string;
-  /** the tooltip, where it differs from the label */
+  /** the tooltip, and a row's name, where it differs from the label */
   tip?: string;
   to?: string;
   /** an address outside the panel, opened in a new tab */
@@ -147,19 +170,36 @@ function RailButton({
   onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   className?: string;
   style?: CSSProperties;
+  /** a row's end: a folder's chevron */
+  trail?: ReactNode;
   children: ReactNode;
 }) {
-  const labelled = useContext(LabelledContext);
+  const { rows, labelled, tips } = useContext(EntryContext);
   const shared = {
     'aria-label': label,
     'data-active': active || undefined,
-    className: `zoron-rail-btn ${className}`,
+    className: `${rows ? 'zoron-side-row' : 'zoron-rail-btn'} ${className}`,
     style,
   };
-  const name = labelled && (
-    <span className='zoron-rail-name' aria-hidden>
-      {caption}
-    </span>
+  const body = rows ? (
+    <>
+      <span className='zoron-side-icon' aria-hidden>
+        {children}
+      </span>
+      <span className='zoron-side-label' aria-hidden>
+        {tip}
+      </span>
+      {trail}
+    </>
+  ) : (
+    <>
+      {children}
+      {labelled && (
+        <span className='zoron-rail-name' aria-hidden>
+          {caption}
+        </span>
+      )}
+    </>
   );
   return (
     <Tooltip
@@ -167,19 +207,19 @@ function RailButton({
       position='right'
       withArrow
       openDelay={150}
-      disabled={quiet || labelled}
+      disabled={quiet || !tips}
       classNames={{ tooltip: 'zoron-tip' }}
+      // a row fills the sidebar's width, so no inline wrapper round it
+      unwrapped={rows}
     >
       {href ? (
         <a href={href} target='_blank' rel='noopener noreferrer' draggable={false} {...shared}>
-          {children}
-          {name}
+          {body}
         </a>
       ) : to ? (
         // not natively draggable: the rail's own drag and drop moves servers
         <Link to={to} draggable={false} aria-current={active ? 'page' : undefined} {...shared}>
-          {children}
-          {name}
+          {body}
         </Link>
       ) : (
         <button
@@ -190,8 +230,7 @@ function RailButton({
           aria-pressed={pressed}
           {...shared}
         >
-          {children}
-          {name}
+          {body}
         </button>
       )}
     </Tooltip>
@@ -237,6 +276,7 @@ function ServerButton({
   edits: GroupEdits;
 }) {
   const { t } = useExtTranslations();
+  const { rows } = useContext(EntryContext);
   const tile = useServerTile(server);
   const groups = useUserStore((state) => state.serverGroups);
   const [dialog, setDialog] = useState<'tile' | 'move' | null>(null);
@@ -286,12 +326,16 @@ function ServerButton({
               // core's routes take a server's short or full uuid
               active={current === server.uuidShort || current === server.uuid}
               quiet={menu}
-              className={`zoron-rail-server${server.isSuspended ? ' opacity-50' : ''}`}
-              style={tileStyle(tile)}
+              className={`${rows ? 'zoron-side-server' : 'zoron-rail-server'}${server.isSuspended ? ' opacity-50' : ''}`}
+              style={rows ? undefined : tileStyle(tile)}
             >
-              <span className='zoron-rail-glyph text-sm font-semibold'>
-                <TileGlyph tile={tile} />
-              </span>
+              {rows ? (
+                <TileSquare tile={tile} size={24} />
+              ) : (
+                <span className='zoron-rail-glyph text-sm font-semibold'>
+                  <TileGlyph tile={tile} />
+                </span>
+              )}
             </RailButton>
           </div>
         </Menu.Target>
@@ -511,6 +555,7 @@ function RailFolder({
   edits: GroupEdits;
 }) {
   const { t } = useExtTranslations();
+  const { rows } = useContext(EntryContext);
   const [dialog, setDialog] = useState<'rename' | 'ungroup' | null>(null);
   const drop = useRailDrop(`folder:${group.uuid}`, { kind: 'folder', groupUuid: group.uuid });
   const data: DragData = { drag: { kind: 'folder', groupUuid: group.uuid }, name: group.name };
@@ -526,15 +571,42 @@ function RailFolder({
   const members = servers.map((server) => server.uuid);
 
   const color = folderColor(group.name);
+  const tint = `color-mix(in srgb, ${color} 28%, transparent)`;
+  const chevron = (icon: IconDefinition) => <FontAwesomeIcon icon={icon} className='zoron-side-chevron' />;
+  const preview =
+    servers.length > 0 ? (
+      <span
+        className={rows ? 'zoron-side-folder-grid' : 'zoron-rail-folder-grid'}
+        style={rows ? { background: tint } : undefined}
+      >
+        {servers.slice(0, FOLDER_PREVIEW).map((server) => {
+          const tile = tileOf(server);
+          return (
+            <span key={server.uuid} style={tileStyle(tile)}>
+              {!rows && <TileGlyph tile={tile} letters={1} />}
+            </span>
+          );
+        })}
+      </span>
+    ) : (
+      <FontAwesomeIcon icon={faFolderOpen} style={{ color }} />
+    );
   const folder = open ? (
-    <div ref={drop.ref} className='zoron-rail-folder-open' data-drop={drop.part}>
+    <div ref={drop.ref} className={rows ? 'zoron-side-folder-open' : 'zoron-rail-folder-open'} data-drop={drop.part}>
       <div
         ref={drag.setNodeRef}
         {...drag.listeners}
         className='zoron-rail-drag'
         data-dragging={drag.isDragging || undefined}
       >
-        <RailButton label={group.name} onClick={onToggle} expanded quiet={menu} className='zoron-rail-folder-head'>
+        <RailButton
+          label={group.name}
+          onClick={onToggle}
+          expanded
+          quiet={menu}
+          className='zoron-rail-folder-head'
+          trail={chevron(faChevronDown)}
+        >
           <FontAwesomeIcon icon={faFolderOpen} style={{ color }} />
         </RailButton>
       </div>
@@ -568,23 +640,11 @@ function RailFolder({
         expanded={false}
         quiet={menu}
         active={servers.some((server) => current === server.uuidShort || current === server.uuid)}
-        className='zoron-rail-folder'
-        style={{ background: `color-mix(in srgb, ${color} 28%, transparent)` }}
+        className={rows ? 'zoron-side-folder' : 'zoron-rail-folder'}
+        style={rows ? undefined : { background: tint }}
+        trail={chevron(faChevronRight)}
       >
-        {servers.length > 0 ? (
-          <span className='zoron-rail-folder-grid'>
-            {servers.slice(0, FOLDER_PREVIEW).map((server) => {
-              const tile = tileOf(server);
-              return (
-                <span key={server.uuid} style={tileStyle(tile)}>
-                  <TileGlyph tile={tile} letters={1} />
-                </span>
-              );
-            })}
-          </span>
-        ) : (
-          <FontAwesomeIcon icon={faFolderOpen} style={{ color }} />
-        )}
+        {preview}
       </RailButton>
     </div>
   );
@@ -603,7 +663,7 @@ function RailFolder({
       >
         <Menu.Target>
           <div
-            className='zoron-rail-folder-wrap flex shrink-0 justify-center'
+            className={`zoron-rail-folder-wrap flex shrink-0 ${rows ? 'flex-col' : 'justify-center'}`}
             onContextMenu={(event) => {
               event.preventDefault();
               onMenu(true);
@@ -761,16 +821,19 @@ function swallowNextClick() {
  * The folders and loose servers (as many as `list` asks for), with Discord's drag and drop: a server onto a loose one
  * makes a folder, onto a folder moves it in, between the servers of an open folder takes that place, onto free space
  * takes it out of its folder; a folder dragged between folders reorders them. A mouse drags after 6px; a finger after
- * a 250ms press, so a swipe still scrolls.
+ * a 250ms press, so a swipe still scrolls. `inline`: a part of a longer list that scrolls as a whole (the dock, the
+ * sidebar), rather than a scroller of its own.
  */
-function RailServers({
+export function RailServers({
   current,
   signedIn,
   list,
+  inline = false,
 }: {
   current: string | null;
   signedIn: boolean;
   list: Pick<ZoronTheme, 'railServers' | 'railServerCount'>;
+  inline?: boolean;
 }) {
   const { user } = useAuth();
   const groups = useUserStore((state) => state.serverGroups);
@@ -861,7 +924,7 @@ function RailServers({
       onDragCancel={onDragCancel}
     >
       <HoverContext.Provider value={hover}>
-        <LooseZone dragging={dragging !== null}>
+        <LooseZone dragging={dragging !== null} inline={inline}>
           {folders.map((group) => (
             <RailFolder
               key={group.uuid}
@@ -918,16 +981,15 @@ function RailServers({
   );
 }
 
-/** The scrolling list, which is also the free space a server leaves its folder through. */
-function LooseZone({ dragging, children }: { dragging: boolean; children: ReactNode }) {
+/** The scrolling list (or an `inline` part of one), which is also the free space a server leaves its folder through. */
+function LooseZone({ dragging, inline, children }: { dragging: boolean; inline: boolean; children: ReactNode }) {
+  const { rows } = useContext(EntryContext);
   const drop = useRailDrop(LOOSE_ID, { kind: 'loose' });
+  const look = rows
+    ? 'zoron-side-servers flex flex-col gap-0.5'
+    : `zoron-rail-servers flex w-full flex-col items-center gap-2 py-1 ${inline ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto'}`;
   return (
-    <div
-      ref={drop.ref}
-      className='zoron-rail-servers flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto py-1'
-      data-dragging={dragging || undefined}
-      data-drop={drop.part}
-    >
+    <div ref={drop.ref} className={look} data-dragging={dragging || undefined} data-drop={drop.part}>
       {children}
     </div>
   );
@@ -938,16 +1000,94 @@ const AREAS: { area: Area; to: string; icon: IconDefinition; label: 'shell.home'
   { area: 'admin', to: '/admin', icon: faShieldHalved, label: 'shell.admin', admin: true },
 ];
 
+/** The server a page is on (`/server/<id>/…`, as the URL has it), which the rail and the sidebar mark. */
+export const currentServer = (area: Area, pathname: string) =>
+  area === 'server' ? (pathname.split('/')[2] ?? null) : null;
+
 /**
- * `railSchemeToggle`: one press for the other scheme (from 'auto' too, which it then leaves), as core's account menu
- * sets it, the new scheme opening out from the button where the browser has view transitions and motion is on.
+ * The head of every side layout: search (`railSearch`, core's quick actions), Home and Admin (`railAdmin`, admins
+ * only). Home is not lit on `/account` pages; the avatar is.
  */
-function SchemeButton() {
+export function NavStart({ area }: { area: Area }) {
   const { t } = useExtTranslations();
+  const theme = useZoronTheme();
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
+  return (
+    <>
+      {theme.railSearch && (
+        <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
+          <FontAwesomeIcon icon={faMagnifyingGlass} />
+        </RailButton>
+      )}
+      {AREAS.filter((entry) => !entry.admin || (theme.railAdmin && isAdmin(user))).map((entry) => (
+        <RailButton
+          key={entry.area}
+          label={t(entry.label, {})}
+          to={entry.to}
+          // account pages belong to the dashboard, but the avatar at the bottom is the one lit for them
+          active={area === entry.area && !pathname.startsWith('/account')}
+        >
+          <FontAwesomeIcon icon={entry.icon} />
+        </RailButton>
+      ))}
+    </>
+  );
+}
+
+/** The site's pinned links (`railLinks`): root relative ones load in place, the rest open a new tab and say so. */
+export function NavLinks() {
+  const { t } = useExtTranslations();
+  const links = useZoronTheme().railLinks;
+  return links.map((link, index) => {
+    const external = opensNewTab(link.url);
+    return (
+      <RailButton
+        key={index}
+        label={external ? t('shell.newTab', { name: link.label }) : link.label}
+        tip={link.label}
+        caption={link.label}
+        to={external ? undefined : link.url}
+        href={external ? link.url : undefined}
+      >
+        <FontAwesomeIcon icon={LOGIN_LINK_GLYPHS[link.icon]} />
+      </RailButton>
+    );
+  });
+}
+
+/**
+ * Core's account menu (the account, colour scheme, address redaction, logging out), opened from core's own account
+ * card: `ref` goes on a hidden box holding it, `open` sends it the right click core opens the menu on, beside the
+ * button pressed. Without the card (a core that renamed it), `open` is a plain way to the account.
+ */
+export function useAccountMenu() {
+  const navigate = useNavigate();
+  const ref = useRef<HTMLDivElement>(null);
+  const open = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const card = ref.current?.querySelector('#sidebar-account-card');
+    if (!card) {
+      navigate('/account');
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    card.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.right + 8, clientY: box.top }),
+    );
+  };
+  return { ref, open };
+}
+
+/**
+ * `railSchemeToggle`'s switch, for every layout's button: `next` is the other scheme, `change` moves to it in one press
+ * (from 'auto' too, which it then leaves), as core's account menu sets it, the new scheme opening out from the pressed
+ * button where the browser has view transitions and motion is on.
+ */
+export function useSchemeSwitch() {
   const motion = useZoronTheme().motion;
   const { setColorScheme } = useMantineColorScheme();
   const next = otherScheme(useComputedColorScheme('dark'));
-  const label = t(next === 'light' ? 'shell.toLight' : 'shell.toDark', {});
 
   const change = (event: ReactMouseEvent<HTMLButtonElement>) => {
     const still = motion === 'none' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -967,8 +1107,19 @@ function SchemeButton() {
     );
   };
 
+  return { next, change };
+}
+
+/** The scheme switch as a rail entry. */
+export function SchemeButton() {
+  const { t } = useExtTranslations();
+  const { next, change } = useSchemeSwitch();
   return (
-    <RailButton label={label} caption={t(next === 'light' ? 'shell.light' : 'shell.dark', {})} onClick={change}>
+    <RailButton
+      label={t(next === 'light' ? 'shell.toLight' : 'shell.toDark', {})}
+      caption={t(next === 'light' ? 'shell.light' : 'shell.dark', {})}
+      onClick={change}
+    >
       <FontAwesomeIcon icon={next === 'light' ? faSun : faMoon} />
     </RailButton>
   );
@@ -978,7 +1129,7 @@ function SchemeButton() {
  * `railMotionToggle`: the visitor's own "Reduce motion", kept in this browser (lib/store.ts), which rests every
  * animation for them as `motion: 'none'` does.
  */
-function MotionButton() {
+export function MotionButton() {
   const { t } = useExtTranslations();
   const reduce = useMotionPref() === 'reduce';
   return (
@@ -995,10 +1146,13 @@ function MotionButton() {
 
 /**
  * The rail: the app, search, Home and Admin, the user's folders and servers, the site's pinned links, the scheme and
- * motion switches, the panel's toggle (`onToggle`, the desktop's) and the avatar, each part as the theme's rail options
- * ask. The avatar opens core's account menu (the account, colour scheme, address redaction, logging out) from core's
- * own account card, `account`, kept mounted but hidden here in place of the panel's footer. `labelled` (the phone
- * drawer) or `railLabels` names each entry under it.
+ * motion switches, the panel's toggle (`onToggle`, the desktop's with `navCollapse: 'toggle'`) and the avatar, each
+ * part as the theme's rail options ask. The avatar opens core's account menu from core's own account card, `account`,
+ * kept mounted but hidden here in place of the panel's footer. `labelled` (the phone drawer) or `railLabels` names
+ * each entry under it.
+ *
+ * The dock (`sidebar: 'dock'`) is this rail with the area's page links, `pages`, above the servers in one scrolling
+ * list, and `block` (the server block's button) at the head or the foot as `blockAt` says.
  */
 export function Rail({
   area,
@@ -1006,40 +1160,37 @@ export function Rail({
   labelled = false,
   collapsed,
   onToggle,
+  pages,
+  block,
+  blockAt = 'top',
 }: {
   area: Area;
   account: ReactNode[];
   labelled?: boolean;
   collapsed?: boolean;
   onToggle?: () => void;
+  pages?: ReactNode;
+  block?: ReactNode;
+  blockAt?: ServerBlock;
 }) {
   const { t } = useExtTranslations();
   const theme = useZoronTheme();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const setQuickActionsOpen = useQuickActionsStore((state) => state.setOpen);
-  const accountRef = useRef<HTMLDivElement>(null);
-  const current = area === 'server' ? (pathname.split('/')[2] ?? null) : null;
+  const accountMenu = useAccountMenu();
   const named = labelled || theme.railLabels;
   const look = railCurrent(theme);
-
-  // core opens the card's menu on a right click at the pointer: the same, beside the avatar; without the card (a
-  // core that renamed it), the avatar is a plain way to the account
-  const openAccount = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    const card = accountRef.current?.querySelector('#sidebar-account-card');
-    if (!card) {
-      navigate('/account');
-      return;
-    }
-    const box = event.currentTarget.getBoundingClientRect();
-    card.dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.right + 8, clientY: box.top }),
-    );
-  };
+  const servers = theme.railServers !== 'none' && (
+    <RailServers
+      current={currentServer(area, pathname)}
+      signedIn={!!user && !user.suspended}
+      list={theme}
+      inline={pages !== undefined}
+    />
+  );
 
   return (
-    <LabelledContext.Provider value={named}>
+    <EntryContext.Provider value={{ rows: false, labelled: named, tips: !named }}>
       <nav
         className='zoron-rail flex h-full w-[72px] shrink-0 flex-col items-center gap-2 py-3'
         aria-label={t('shell.menu', {})}
@@ -1049,50 +1200,34 @@ export function Rail({
         <Link to='/' className='mb-1 grid size-11 place-items-center' aria-label={t('shell.home', {})}>
           <AppMark />
         </Link>
-        {theme.railSearch && (
-          <RailButton label={t('shell.search', {})} onClick={() => setQuickActionsOpen(true)}>
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </RailButton>
-        )}
-        {AREAS.filter((entry) => !entry.admin || (theme.railAdmin && isAdmin(user))).map((entry) => (
-          <RailButton
-            key={entry.area}
-            label={t(entry.label, {})}
-            to={entry.to}
-            // account pages belong to the dashboard, but the avatar at the bottom is the one lit for them
-            active={area === entry.area && !pathname.startsWith('/account')}
-          >
-            <FontAwesomeIcon icon={entry.icon} />
-          </RailButton>
-        ))}
+        <NavStart area={area} />
+        {blockAt === 'top' && block}
 
-        {theme.railServers === 'none' ? (
-          <div className='flex-1' />
-        ) : (
+        {pages !== undefined ? (
+          <div className='zoron-dock-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto py-1'>
+            <div className='zoron-rail-sep' />
+            {pages}
+            {servers && (
+              <>
+                <div className='zoron-rail-sep' />
+                {servers}
+              </>
+            )}
+          </div>
+        ) : servers ? (
           <>
             <div className='zoron-rail-sep' />
-            <RailServers current={current} signedIn={!!user && !user.suspended} list={theme} />
+            {servers}
           </>
+        ) : (
+          <div className='flex-1' />
         )}
 
+        {blockAt === 'bottom' && block}
         {theme.railLinks.length > 0 && (
           <>
             <div className='zoron-rail-sep' />
-            {theme.railLinks.map((link, index) => {
-              const external = opensNewTab(link.url);
-              return (
-                <RailButton
-                  key={index}
-                  label={external ? t('shell.newTab', { name: link.label }) : link.label}
-                  tip={link.label}
-                  caption={link.label}
-                  to={external ? undefined : link.url}
-                  href={external ? link.url : undefined}
-                >
-                  <FontAwesomeIcon icon={LOGIN_LINK_GLYPHS[link.icon]} />
-                </RailButton>
-              );
-            })}
+            <NavLinks />
           </>
         )}
         {theme.railSchemeToggle && <SchemeButton />}
@@ -1109,7 +1244,7 @@ export function Rail({
         {user && (
           <RailButton
             label={t('shell.account', {})}
-            onClick={openAccount}
+            onClick={accountMenu.open}
             popup
             active={pathname.startsWith('/account')}
             className='zoron-rail-avatar'
@@ -1117,10 +1252,10 @@ export function Rail({
             <Avatar src={user.avatar} name={user.username} size={40} radius='xl' />
           </RailButton>
         )}
-        <div ref={accountRef} hidden>
+        <div ref={accountMenu.ref} hidden>
           {account}
         </div>
       </nav>
-    </LabelledContext.Provider>
+    </EntryContext.Provider>
   );
 }

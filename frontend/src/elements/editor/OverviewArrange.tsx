@@ -12,7 +12,8 @@ import {
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, gridRows, resizeItem, sortGrid } from '../../lib/grid.ts';
 import { useResting } from '../../lib/store.ts';
 import {
@@ -58,9 +59,12 @@ export const gridPatch = (overviewGrid: OverviewItem[]): Partial<ZoronTheme> => 
 
 /**
  * A canvas row's height in pixels in the settings column; the page's rows are as tall as their content, the canvas's
- * all alike. Studio's Arrange mode draws the canvas at the stage's width with taller rows (`rowHeight`).
+ * all alike. Studio's Arrange mode draws the canvas at the stage's width with taller rows (`rowHeight`). A one row
+ * block fits its hide button over its resize corner: 24px each to a mouse, 40px to a finger, 44 with `touchSize`
+ * 'large' (COARSE_ROW).
  */
-const ROW = 44;
+const ROW = 56;
+const COARSE_ROW = 100;
 /** How far a press moves before it becomes a drag, in pixels. */
 const THRESHOLD = 5;
 /** Where the pointer holds a block dragged out of the tray: near its top left corner. */
@@ -129,7 +133,7 @@ function outcome(grid: readonly OverviewItem[], gesture: Gesture | null): Overvi
 export function OverviewArrange({
   grid,
   onChange,
-  rowHeight = ROW,
+  rowHeight: baseRow = ROW,
 }: {
   grid: readonly OverviewItem[];
   onChange: (grid: OverviewItem[]) => void;
@@ -137,8 +141,12 @@ export function OverviewArrange({
 }) {
   const { t } = useExtTranslations();
   const keysId = useId();
+  const coarse = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
+  const rowHeight = coarse ? Math.max(baseRow, COARSE_ROW) : baseRow;
   // the other blocks glide to their new cells as one moves, unless motion rests (the setting, reduced motion)
   const resting = useResting();
+  // each block's cell as last drawn, so a block that moves glides from where it showed (FLIP, below)
+  const drawnRef = useRef<Map<OverviewSection, OverviewItem> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -301,6 +309,36 @@ export function OverviewArrange({
     return from ? [{ item: from, gone: true }] : [];
   });
 
+  // a moved block is drawn at its new cell at once, then shifted back by a transform to where it showed (its old cell,
+  // plus whatever is left of a glide it was in) and let go, so only the transform transitions and no layout property
+  // ever animates; a block whose size changed takes its new cell as it is, as does everything while motion rests
+  useLayoutEffect(() => {
+    const canvas = gridRef.current;
+    if (!canvas) return;
+    const cell = canvas.clientWidth / GRID_COLUMNS;
+    const before = drawnRef.current;
+    const drawn = new Map<OverviewSection, OverviewItem>();
+    for (const el of canvas.querySelectorAll<HTMLElement>('[data-cell]')) {
+      const block = el.dataset.block as OverviewSection;
+      const [x, y, w, h] = (el.dataset.cell ?? '').split(',').map(Number);
+      drawn.set(block, { block, x, y, w, h });
+      const was = before?.get(block);
+      if (!was || (was.x === x && was.y === y && was.w === w && was.h === h)) continue;
+      if (resting || was.w !== w || was.h !== h) {
+        el.style.transform = '';
+        continue;
+      }
+      const { e, f } = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+      el.style.transition = 'none';
+      el.style.transform = `translate(${(was.x - x) * cell + e}px,${(was.y - y) * rowHeight + f}px)`;
+      // reading layout commits the shifted place, so the transition below plays from it
+      el.getBoundingClientRect();
+      el.style.transition = '';
+      el.style.transform = '';
+    }
+    drawnRef.current = drawn;
+  });
+
   return (
     <div ref={rootRef} className='relative flex flex-col gap-4 select-none'>
       <div className='overflow-hidden rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default)'>
@@ -340,7 +378,8 @@ export function OverviewArrange({
               <div
                 key={item.block}
                 data-block={item.block}
-                className={`absolute p-[3px] ${resting ? '' : 'transition-[left,top,width,height] duration-(--zoron-m-in) ease-(--zoron-ease-ui)'} ${gone ? 'invisible' : ''}`}
+                data-cell={`${item.x},${item.y},${item.w},${item.h}`}
+                className={`absolute p-[3px] ${resting ? '' : 'transition-transform duration-(--zoron-m-in) ease-(--zoron-ease-ui)'} ${gone ? 'invisible' : ''}`}
                 style={{
                   left: `${(item.x / GRID_COLUMNS) * 100}%`,
                   top: item.y * rowHeight,
@@ -372,7 +411,7 @@ export function OverviewArrange({
                     {...pointer('move', item.block, 'grid')}
                   >
                     <span
-                      className={`flex w-full min-w-0 items-center gap-1.5 pr-5 text-xs font-medium ${ghost ? 'invisible' : ''}`}
+                      className={`flex w-full min-w-0 items-center gap-1.5 pr-[20px] text-xs font-medium pointer-coarse:pr-[36px] ${ghost ? 'invisible' : ''}`}
                     >
                       <FontAwesomeIcon icon={ICONS[item.block]} className='shrink-0 text-[0.625rem] opacity-70' />
                       <span className='truncate'>{name}</span>
@@ -387,7 +426,7 @@ export function OverviewArrange({
                     <>
                       <button
                         type='button'
-                        className='absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-[var(--zoron-control-radius)] text-[0.625rem] text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text)'
+                        className='zoron-target-square absolute top-0 right-0 grid size-[24px] cursor-pointer place-items-center rounded-[var(--zoron-control-radius)] text-[0.625rem] text-(--mantine-color-dimmed) hover:bg-(--mantine-color-default-hover) hover:text-(--mantine-color-text) pointer-coarse:size-[40px]'
                         aria-label={t('overviewSection.hide', { name })}
                         onClick={() => hide(item.block)}
                       >
@@ -396,7 +435,7 @@ export function OverviewArrange({
                       <span
                         aria-hidden
                         title={t('overviewSection.resize', { name })}
-                        className='absolute right-0 bottom-0 size-5 cursor-nwse-resize touch-none'
+                        className='zoron-target-square absolute right-0 bottom-0 size-[24px] cursor-nwse-resize touch-none pointer-coarse:size-[40px]'
                         {...pointer('resize', item.block, 'grid')}
                       >
                         <span className='absolute right-1 bottom-1 size-1.5 rounded-br-[2px] border-r-2 border-b-2 border-(--zoron-accent-ui) opacity-70' />
@@ -430,7 +469,7 @@ export function OverviewArrange({
                   key={block}
                   type='button'
                   aria-label={t('overviewSection.add', { name })}
-                  className={`flex cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-2 py-1 text-xs font-medium ${TINT} ${EDGE} ${
+                  className={`zoron-target flex min-h-[24px] cursor-grab touch-none items-center gap-1.5 rounded-[var(--zoron-control-radius)] border px-2 py-1 text-xs font-medium pointer-coarse:min-h-[40px] ${TINT} ${EDGE} ${
                     moving?.block === block ? 'opacity-40' : ''
                   }`}
                   onClick={(e) => {

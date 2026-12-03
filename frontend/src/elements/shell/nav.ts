@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { NavLink } from 'react-router';
+import { matchPath, NavLink } from 'react-router';
 import type { ZoronTheme } from '../../lib/theme.ts';
 import { AppIcon, QuickActionsTrigger, Sidebar } from '../../lib/core.ts';
 
@@ -23,7 +23,7 @@ export function areaOf(pathname: string): Area {
 }
 
 /** The props Zoron reads off core's sidebar nodes: a link's target, a divider's label, a wrapper's content. */
-type NodeProps = { to?: unknown; label?: unknown; children?: ReactNode };
+type NodeProps = { to?: unknown; end?: unknown; activeMatches?: unknown; label?: unknown; children?: ReactNode };
 
 /**
  * The routers wrap menus in fragments, which Children.toArray keeps as single nodes. Children of a nested fragment
@@ -40,6 +40,32 @@ function flatten(children: ReactNode, prefix: string): ReactNode[] {
 
 function isDivider(node: ReactNode): node is ReactElement<NodeProps> {
   return isValidElement(node) && node.type === Sidebar.Divider;
+}
+
+/** A labelled divider's label (the heading of one of core's menu sections), null for any other node. */
+export function dividerLabel(node: ReactNode): string | null {
+  return isDivider(node) && typeof node.props.label === 'string' && node.props.label !== '' ? node.props.label : null;
+}
+
+/** Whether a link of core's (`Sidebar.Link`'s props) is lit on `pathname`, as core decides it. */
+function linkCurrent({ to, end, activeMatches }: NodeProps, pathname: string): boolean {
+  if (typeof to !== 'string') return false;
+  const path = to.endsWith('/*') ? to.slice(0, -2) : to;
+  if (matchPath({ path, end: !!end }, pathname)) return true;
+  return (
+    Array.isArray(activeMatches) &&
+    activeMatches.some((pattern) => typeof pattern === 'string' && matchPath({ path: pattern, end: false }, pathname))
+  );
+}
+
+/** Whether `nodes` hold one of core's links (inside its wrappers too, ServerCan, AdminCan) lit on `pathname`. */
+export function holdsCurrent(nodes: ReactNode, pathname: string): boolean {
+  return Children.toArray(nodes).some((node) => {
+    if (!isValidElement<NodeProps>(node)) return false;
+    if (node.type === Sidebar.Link) return linkCurrent(node.props, pathname);
+    // a render prop is no content to search
+    return typeof node.props.children !== 'function' && holdsCurrent(node.props.children, pathname);
+  });
 }
 
 /** The rail has the logo, search, Home and Admin, so the panel leaves out core's copies of them. */

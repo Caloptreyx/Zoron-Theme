@@ -8,6 +8,8 @@ import { ActionIcon, Button, Menu, Modal, ModalFooter, TextInput } from '../../.
 import {
   type CustomPreset,
   generatePalette,
+  LAYOUT_PRESETS,
+  layoutPresetOf,
   LOOK_KEYS,
   MAX_CUSTOM_PRESETS,
   MAX_PRESET_NAME,
@@ -18,8 +20,13 @@ import {
 } from '../../../lib/theme.ts';
 import { useExtTranslations } from '../../../translations.ts';
 import { Group, Setting } from '../controls.tsx';
-import { PresetMock } from '../mocks.tsx';
-import { useApplyPreset } from '../useApplyPreset.ts';
+import { LayoutPresetMock, PresetMock } from '../mocks.tsx';
+import { useApplyLayout, useApplyPreset } from '../useApplyPreset.ts';
+
+const TILE =
+  'zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-[var(--zoron-radius)] border p-1.5 text-left transition-[border-color,box-shadow,translate] duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) pointer-fine:hover:-translate-y-0.5 motion-reduce:hover:translate-y-0';
+const PICKED = 'border-(--zoron-accent-ui) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]';
+const UNPICKED = 'border-(--mantine-color-default-border) hover:border-(--mantine-color-placeholder)';
 
 /**
  * A preset's drawing and name; picking it lays its look over the draft (with a toast naming the tabs it changed, and
@@ -34,11 +41,7 @@ function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook
       type='button'
       aria-pressed={selected}
       onClick={() => apply(name, look)}
-      className={`zoron-tile group flex w-full cursor-pointer flex-col gap-1.5 rounded-[var(--zoron-radius)] border p-1.5 text-left transition-[border-color,box-shadow,translate] duration-(--zoron-m-out) ease-(--zoron-ease-ui) hover:duration-(--zoron-m-in) pointer-fine:hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 ${
-        selected
-          ? 'border-(--zoron-accent-ui) shadow-[0_0_0_3px_color-mix(in_srgb,var(--zoron-accent)_22%,transparent)]'
-          : 'border-(--mantine-color-default-border) hover:border-(--mantine-color-placeholder)'
-      }`}
+      className={`${TILE} ${selected ? PICKED : UNPICKED}`}
     >
       <div className='h-20 overflow-hidden rounded-[calc(var(--zoron-radius)-6px)]'>
         <PresetMock look={look} />
@@ -51,6 +54,45 @@ function PresetTile({ name, look, valid, set }: { name: string; look: PresetLook
         <span className='truncate'>{name}</span>
       </span>
     </button>
+  );
+}
+
+/**
+ * The layout presets (LAYOUT_PRESETS): the navigation and the servers page drawn together in the draft's colours;
+ * picking one lays its layout over the draft in one change (a toast naming the settings it changed, and Undo), and the
+ * one the draft matches reads as picked.
+ */
+function LayoutPresets({ valid, set }: Omit<SectionProps, 'draft'>) {
+  const { t } = useExtTranslations();
+  const apply = useApplyLayout(valid, set);
+  const current = layoutPresetOf(valid);
+  return (
+    <Group title={t('presets.layouts', {})} hint={t('presets.layoutsHint', {})}>
+      <div className='grid grid-cols-2 gap-2.5'>
+        {LAYOUT_PRESETS.map(({ id, layout }) => {
+          const name = t(`presets.layout.${id}`, {});
+          return (
+            <button
+              key={id}
+              type='button'
+              aria-pressed={current === id}
+              onClick={() => apply(name, id)}
+              className={`${TILE} ${current === id ? PICKED : UNPICKED}`}
+            >
+              <div className='h-20 overflow-hidden rounded-[calc(var(--zoron-radius)-6px)]'>
+                <LayoutPresetMock look={valid} layout={layout} />
+              </div>
+              <span className='flex min-w-0 flex-col px-1 pb-0.5'>
+                <span className='truncate text-sm font-medium'>{name}</span>
+                <span className='truncate text-xs text-(--mantine-color-dimmed)'>
+                  {t(`presets.layoutNote.${id}`, {})}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Group>
   );
 }
 
@@ -127,7 +169,7 @@ function CustomPresets({ draft, valid, set }: SectionProps) {
                   <div className='absolute top-2.5 right-2.5'>
                     <Menu position='bottom-end' zIndex={400}>
                       <Menu.Target>
-                        <ActionIcon size='sm' variant='default' aria-label={t('presets.options', {})}>
+                        <ActionIcon size='md' variant='default' aria-label={t('presets.options', {})}>
                           <FontAwesomeIcon icon={faEllipsis} />
                         </ActionIcon>
                       </Menu.Target>
@@ -226,6 +268,8 @@ export function PresetsSection({ draft, valid, set }: SectionProps) {
       ))}
 
       <CustomPresets draft={draft} valid={valid} set={set} />
+
+      <LayoutPresets valid={valid} set={set} />
 
       <Group title={t('presets.generate', {})} hint={t('presets.generateHint', {})}>
         <div className='flex flex-col gap-3 rounded-[var(--zoron-radius)] border border-(--mantine-color-default-border) bg-(--mantine-color-default) p-3'>

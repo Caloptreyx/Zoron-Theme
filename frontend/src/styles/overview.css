@@ -137,7 +137,7 @@ html[data-zoron] .zoron-ov-foot > .zoron-ov-link {
 
 @media (pointer: coarse) {
   html[data-zoron] .zoron-ov-foot > .zoron-ov-link {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -220,6 +220,18 @@ html[data-zoron] .zoron-ov-copy:active {
   transition-duration: var(--zoron-m-press);
 }
 
+/* a coarse pointer: the header's shortcuts and the copy rows (here and in the console's inspector) 40px, 44 with
+   `touchSize: 'large'`; in pixels, since phones scale the root font and 2.5rem falls short there */
+@media (pointer: coarse) {
+  html[data-zoron] :is(.zoron-ov-shortcut, .zoron-ov-copy) {
+    min-height: 40px;
+  }
+
+  html[data-zoron-touch='large'] :is(.zoron-ov-shortcut, .zoron-ov-copy) {
+    min-height: 44px;
+  }
+}
+
 /* the 'compact' head: one line of the tile, name, state and address, the shortcuts and power at its end; it wraps
    only where the page is too narrow for it */
 html[data-zoron] .zoron-ov-compact {
@@ -271,11 +283,11 @@ html[data-zoron] :is(.zoron-ov-compact-address, .zoron-strip-copy):focus-visible
 
 @media (pointer: coarse) {
   html[data-zoron] :is(.zoron-ov-compact-address, .zoron-strip-copy) {
-    min-height: 2.5rem;
+    min-height: max(2.5rem, 40px);
   }
 
   html[data-zoron-touch='large'] :is(.zoron-ov-compact-address, .zoron-strip-copy) {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -486,7 +498,7 @@ html[data-zoron] .zoron-ov-command-cue {
 
 @media (pointer: coarse) {
   html[data-zoron] .zoron-ov-command {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -539,11 +551,11 @@ html[data-zoron] .zoron-strip-power {
 /* power is 44px under a coarse pointer, as everywhere (shell.css) */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-strip-name {
-    min-height: 2.5rem;
+    min-height: max(2.5rem, 40px);
   }
 
   html[data-zoron-touch='large'] .zoron-strip-name {
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 

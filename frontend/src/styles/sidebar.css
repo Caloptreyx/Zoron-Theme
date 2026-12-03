@@ -1,2 +1,764 @@
 /* Zoron: Zoron's own side layouts beside the rail ('sidebar', 'dock') and the side navigation options; scoped like
    every rule in app.css to html[data-zoron…]. */
+
+/* ---------- `navFrame: 'floating'`: the navigation as one card inset from the window's edges ---------- */
+
+/* the rail and panel, the sidebar or the dock on the card surface, 10px from the window as the canvas is, so the three
+   gutters (window, navigation, canvas, window) are equal; no shadow unless the theme's */
+html[data-zoron] .zoron-shell[data-frame='floating'] {
+  top: 10px;
+  height: calc(100vh - 20px);
+  height: calc(100dvh - 20px);
+  margin: 10px 0 10px 10px;
+  border: 1px solid var(--zoron-hairline);
+  border-radius: var(--zoron-frame-radius);
+  background-color: var(--zoron-card);
+  box-shadow:
+    var(--zoron-canvas-shadow, none),
+    inset 0 1px 0 var(--zoron-sheen);
+}
+
+/* from lg up only: below it the shell is hidden and the phone chrome's canvas margins hold */
+@container page (width >= 64rem) {
+  html[data-zoron] .zoron-shell[data-frame='floating'] ~ :is(#dashboard-root, #server-root, #admin-root) {
+    margin-left: 10px;
+  }
+}
+
+/* ---------- `navCollapse: 'hover'`: rests folded, opens over the page (never moving the canvas) ---------- */
+
+/* the rail's panel leaves the flow and opens beside the rail as a sheet over the canvas; it slides and fades in, by
+   transform and opacity only */
+html[data-zoron] .zoron-shell[data-nav='rail'][data-collapse='hover'] .zoron-panel,
+html[data-zoron] .zoron-shell[data-nav='rail'][data-collapse='hover'] .zoron-panel[data-collapsed] {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 100%;
+  z-index: 1;
+  width: var(--zoron-panel-width);
+  border: 1px solid var(--zoron-hairline);
+  border-radius: var(--zoron-frame-radius);
+  background-color: var(--zoron-overlay);
+  box-shadow: var(--zoron-shadow);
+  transition:
+    transform var(--zoron-m-panel) var(--zoron-ease),
+    opacity var(--zoron-m-panel) var(--zoron-ease),
+    visibility 0s;
+}
+
+html[data-zoron] .zoron-shell[data-nav='rail'][data-collapse='hover'] .zoron-panel-body {
+  padding-left: 12px;
+  transform: none;
+  opacity: 1;
+}
+
+/* the floating frame's sheet keeps the gutter to the card */
+html[data-zoron] .zoron-shell[data-nav='rail'][data-frame='floating'][data-collapse='hover'] .zoron-panel {
+  top: -1px;
+  bottom: -1px;
+  left: calc(100% + 10px);
+}
+
+html[data-zoron] .zoron-shell[data-nav='rail'][data-collapse='hover'] .zoron-panel[data-collapsed] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(-12px);
+  transition-delay: 0s, 0s, var(--zoron-m-panel);
+}
+
+/* the sidebar keeps its folded column's room; unfolded, it lies over the page from the same edge */
+html[data-zoron] .zoron-shell[data-nav='sidebar'][data-collapse='hover'] {
+  width: 72px;
+}
+
+html[data-zoron] .zoron-shell[data-nav='sidebar'][data-collapse='hover'] .zoron-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+}
+
+html[data-zoron] .zoron-shell[data-nav='sidebar'][data-frame='floating'][data-collapse='hover'] .zoron-side {
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+}
+
+html[data-zoron] .zoron-shell[data-nav='sidebar'][data-collapse='hover'] .zoron-side:not([data-folded]) {
+  border: 1px solid var(--zoron-hairline);
+  border-radius: 0 var(--zoron-frame-radius) var(--zoron-frame-radius) 0;
+  background-color: var(--zoron-overlay);
+  box-shadow: var(--zoron-shadow);
+}
+
+html[data-zoron] .zoron-shell[data-nav='sidebar'][data-frame='floating'][data-collapse='hover'] .zoron-side {
+  border-radius: var(--zoron-frame-radius);
+}
+
+@keyframes zoron-side-open {
+  from {
+    opacity: 0.4;
+    transform: translateX(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-zoron]:not([data-zoron-motion='none'])
+    .zoron-shell[data-nav='sidebar'][data-collapse='hover']
+    .zoron-side:not([data-folded]) {
+    animation: zoron-side-open var(--zoron-m-panel) var(--zoron-ease);
+  }
+}
+
+/* resting motion: the sheet is there and gone at once */
+html[data-zoron][data-zoron-motion='none'] .zoron-shell[data-collapse='hover'] .zoron-panel {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-zoron] .zoron-shell[data-collapse='hover'] .zoron-panel {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* ---------- `sidebar: 'sidebar'`: one labelled column (elements/shell/Side.tsx) ---------- */
+
+/* `railPanelWidth`: 232, 264 or 304px; folded, the icon column (the width changes in one step, never animated) */
+html[data-zoron] .zoron-side {
+  --zoron-side-width: 264px;
+  width: var(--zoron-side-width);
+  padding: 12px 10px;
+}
+
+html[data-zoron] .zoron-side[data-width='narrow'] {
+  --zoron-side-width: 232px;
+}
+
+html[data-zoron] .zoron-side[data-width='wide'] {
+  --zoron-side-width: 304px;
+}
+
+html[data-zoron] .zoron-side[data-folded] {
+  width: 72px;
+}
+
+html[data-zoron] .zoron-side-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 0 4px;
+  border-radius: var(--zoron-control-radius, 8px);
+  color: var(--mantine-color-bright);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+html[data-zoron] .zoron-side-start,
+html[data-zoron] .zoron-side-foot,
+html[data-zoron] .zoron-side-pages,
+html[data-zoron] .zoron-side-servers {
+  gap: 2px;
+}
+
+/* the page links and the servers scroll as one list; its scrollbar sits in the column's padding */
+html[data-zoron] .zoron-side-scroll {
+  margin: 8px -10px 0;
+  padding: 0 10px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mantine-color-text) 18%, transparent) transparent;
+}
+
+html[data-zoron] .zoron-side-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--zoron-hairline);
+}
+
+/* the servers' heading, as core's section labels (page.css) */
+html[data-zoron] .zoron-side-heading {
+  margin: 14px 0 4px;
+  padding-inline: var(--mantine-spacing-xs);
+  color: var(--mantine-color-dimmed);
+  font-size: var(--zoron-label);
+  font-weight: 600;
+}
+
+html[data-zoron] .zoron-side-group:first-child .zoron-side-heading {
+  margin-top: 4px;
+}
+
+/* a row: icon and name, the look of core's links beside it (page.css), "you are here" as `navStyle` draws it */
+html[data-zoron] .zoron-side-row {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--zoron-control-h, 36px);
+  padding: 0 0.625rem 0 calc(1.125rem - 4px);
+  border-radius: var(--zoron-control-radius, 8px);
+  color: color-mix(in srgb, var(--mantine-color-text) 78%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui),
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-side-icon {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+html[data-zoron] .zoron-side-icon > svg {
+  opacity: 0.8;
+}
+
+html[data-zoron] .zoron-side-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-zoron] .zoron-side-chevron {
+  flex-shrink: 0;
+  font-size: 0.625rem;
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-side-row:not([data-active]):hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-side-row:active {
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
+}
+
+html[data-zoron] .zoron-side-row:focus-visible {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: -2px;
+}
+
+html[data-zoron] .zoron-side-row[data-active] .zoron-side-icon > svg {
+  opacity: 1;
+}
+
+html[data-zoron] .zoron-side-row[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
+  color: var(--zoron-accent-ui);
+}
+
+html[data-zoron-nav='pill'] .zoron-side-row[data-active] {
+  background: var(--zoron-gradient);
+  color: var(--zoron-accent-ink);
+  box-shadow:
+    0 8px 22px -10px var(--zoron-glow-color),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-zoron-nav='glow'] .zoron-side-row[data-active] {
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--zoron-accent) 40%, transparent),
+    0 0 26px -6px var(--zoron-glow-color);
+}
+
+html[data-zoron-nav='bar'] .zoron-side-row[data-active] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: color-mix(in srgb, var(--mantine-color-text) 7%, transparent);
+  color: var(--mantine-color-bright);
+  box-shadow: inset 3px 0 0 var(--zoron-accent-ui);
+}
+
+html[data-zoron-nav='subtle'] .zoron-side-row[data-active] {
+  background: color-mix(in srgb, var(--mantine-color-text) 8%, transparent);
+  color: var(--mantine-color-bright);
+}
+
+/* the servers and groups: rows round the rail's drag and drop */
+html[data-zoron] .zoron-side .zoron-rail-drag {
+  justify-content: stretch;
+}
+
+html[data-zoron] .zoron-side-servers {
+  position: relative;
+  border-radius: var(--zoron-control-radius, 8px);
+}
+
+html[data-zoron] .zoron-side-servers[data-drop='onto'] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 8%, transparent);
+}
+
+/* a closed group: its first four tiles in the row's icon, on the folder's colour */
+html[data-zoron] .zoron-side-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 10px);
+  grid-auto-rows: 10px;
+  gap: 2px;
+  padding: 1px;
+  border-radius: calc(24px * var(--zoron-tile-ratio));
+}
+
+html[data-zoron] .zoron-side-folder-grid > span {
+  border-radius: calc(10px * var(--zoron-tile-ratio));
+}
+
+/* an open group: its head and servers, indented, on one tinted block */
+html[data-zoron] .zoron-side-folder-open {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-radius: var(--zoron-control-radius, 8px);
+  background-color: color-mix(in srgb, var(--mantine-color-text) 4%, transparent);
+}
+
+html[data-zoron] .zoron-side-folder-open > .zoron-rail-drag + .zoron-rail-drag .zoron-side-row {
+  padding-left: calc(1.125rem + 8px);
+}
+
+html[data-zoron] .zoron-side-folder-open[data-drop='onto'] {
+  background-color: color-mix(in srgb, var(--zoron-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--zoron-accent-ui);
+}
+
+/* a drop's bar sits in the 2px gap */
+html[data-zoron] .zoron-side :is(.zoron-rail-drag, .zoron-side-folder-open)[data-drop='before']::after {
+  top: -2.5px;
+}
+
+html[data-zoron] .zoron-side :is(.zoron-rail-drag, .zoron-side-folder-open)[data-drop='after']::after {
+  bottom: -2.5px;
+}
+
+html[data-zoron] .zoron-side .zoron-rail-drag[data-drop='onto'] .zoron-side-row {
+  box-shadow: inset 0 0 0 2px var(--zoron-accent-ui);
+}
+
+/* the account row: the avatar and name, then the switches as small icon buttons */
+html[data-zoron] .zoron-side-account {
+  gap: 4px;
+}
+
+html[data-zoron] .zoron-side-account > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-zoron] .zoron-side-avatar[data-active] .mantine-Avatar-root {
+  box-shadow: 0 0 0 2px var(--zoron-accent-ui);
+}
+
+html[data-zoron] .zoron-side-tools {
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+html[data-zoron] .zoron-side .zoron-rail-btn {
+  width: var(--zoron-control-h, 36px);
+  height: var(--zoron-control-h, 36px);
+  border-radius: var(--zoron-control-radius, 8px);
+  background-color: transparent;
+  font-size: 0.9375rem;
+}
+
+html[data-zoron] .zoron-side .zoron-rail-btn::before {
+  display: none;
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-side .zoron-rail-btn:hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+  }
+}
+
+/* the server block pinned at the head of the list or the foot */
+html[data-zoron] .zoron-side-block[data-place='top'] {
+  margin-top: 8px;
+}
+
+html[data-zoron] .zoron-side-block[data-place='bottom'] {
+  margin-bottom: 8px;
+}
+
+html[data-zoron] .zoron-panel-head[data-place='bottom'] {
+  margin-top: 8px;
+}
+
+/* folded: icons centred in the 72px column, names in tooltips, section labels as short rules */
+html[data-zoron] .zoron-side[data-folded] :is(.zoron-side-label, .zoron-side-chevron) {
+  display: none;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-brand {
+  justify-content: center;
+  padding: 0;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-row {
+  justify-content: center;
+  padding: 0;
+}
+
+html[data-zoron] .zoron-side[data-folded] :is(.zoron-side-account, .zoron-side-tools) {
+  flex-direction: column;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-account > :first-child {
+  flex: none;
+  width: 100%;
+}
+
+html[data-zoron]
+  .zoron-side[data-folded]
+  .zoron-side-folder-open
+  > .zoron-rail-drag
+  + .zoron-rail-drag
+  .zoron-side-row {
+  padding-left: 0;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-pages a > .mantine-Button-root {
+  padding: 0;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-pages a > .mantine-Button-root .mantine-Button-label {
+  justify-content: center;
+  font-size: 0;
+}
+
+html[data-zoron]
+  .zoron-side[data-folded]
+  .zoron-side-pages
+  a
+  > .mantine-Button-root
+  .mantine-Button-label
+  > :first-child {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-heading,
+html[data-zoron] :is(.zoron-side[data-folded], .zoron-dock-pages) .mantine-Divider-root {
+  flex-shrink: 0;
+  width: 28px;
+  height: 2px;
+  margin: 8px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--mantine-color-text) 12%, transparent);
+}
+
+html[data-zoron] .zoron-side[data-folded] .zoron-side-heading > span,
+html[data-zoron] :is(.zoron-side[data-folded], .zoron-dock-pages) .mantine-Divider-label {
+  display: none;
+}
+
+html[data-zoron] .zoron-side-blockbtn {
+  margin-block: 6px;
+}
+
+/* ---------- `navGroups: 'collapsible'`: core's section labels as headings that fold their links ---------- */
+
+html[data-zoron] .zoron-nav-section {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-zoron] .zoron-nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 0 var(--mantine-spacing-xs);
+  border-radius: var(--zoron-control-radius, 8px);
+  color: var(--mantine-color-dimmed);
+  font-size: var(--zoron-label);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-nav-heading:hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-nav-heading:focus-visible {
+  outline: 2px solid var(--zoron-accent-ui);
+  outline-offset: -2px;
+}
+
+html[data-zoron] .zoron-nav-chevron {
+  font-size: 0.625rem;
+  transition: transform var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-nav-heading[aria-expanded='false'] .zoron-nav-chevron {
+  transform: rotate(-90deg);
+}
+
+/* ---------- the server block's button (the dock, a folded sidebar): its tile, a dot for its state ---------- */
+
+html[data-zoron] .zoron-block-target {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 100%;
+}
+
+html[data-zoron] .zoron-block-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--mantine-color-body);
+  border-radius: 50%;
+  background-color: var(--mantine-color-dimmed);
+}
+
+html[data-zoron] .zoron-block-dot[data-state='running'] {
+  background-color: var(--color-server-status-running, var(--mantine-color-green-filled));
+}
+
+html[data-zoron] .zoron-block-dot:is([data-state='starting'], [data-state='stopping']) {
+  background-color: var(--color-server-status-starting, var(--mantine-color-yellow-filled));
+}
+
+html[data-zoron] .zoron-block-pop {
+  padding: 8px;
+  border-color: var(--zoron-hairline);
+  background-color: var(--zoron-overlay);
+}
+
+/* ---------- `sidebar: 'dock'`: the rail with the area's page links as icons (elements/shell/Rail.tsx) ---------- */
+
+html[data-zoron] .zoron-dock-scroll {
+  scrollbar-width: none;
+}
+
+html[data-zoron] .zoron-dock-pages {
+  gap: 8px;
+}
+
+html[data-zoron] .zoron-dock-pages > a,
+html[data-zoron] .zoron-dock-pages > * > a {
+  width: auto;
+}
+
+/* core's links (a Button with an icon and a name) as rail tiles: the icon alone, the name its accessible name and the
+   tooltip's (Side.tsx's LinkTips) */
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: calc(44px * var(--zoron-tile-ratio));
+  background: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
+  color: var(--mantine-color-dimmed);
+  transition:
+    background-color var(--zoron-m-out) var(--zoron-ease-ui),
+    color var(--zoron-m-out) var(--zoron-ease-ui),
+    box-shadow var(--zoron-m-out) var(--zoron-ease-ui),
+    transform var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root .mantine-Button-inner {
+  justify-content: center;
+}
+
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root .mantine-Button-label {
+  justify-content: center;
+  overflow: visible;
+  font-size: 0;
+}
+
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root .mantine-Button-label > :first-child {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* the edge pill, as the rail's: shown by scale */
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 4px;
+  height: 28px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--mantine-color-text);
+  transform: translateY(-50%) scaleY(0);
+  transition: transform var(--zoron-m-out) var(--zoron-ease-ui);
+}
+
+@media (hover: hover) {
+  html[data-zoron] .zoron-dock-pages a > .mantine-Button-root:not(.active):hover {
+    background-color: color-mix(in srgb, var(--mantine-color-text) 11%, transparent);
+    color: var(--mantine-color-text);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-zoron] .zoron-dock-pages a > .mantine-Button-root:hover::before {
+    transform: translateY(-50%) scaleY(0.43);
+    transition-duration: var(--zoron-m-in);
+  }
+}
+
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root:active {
+  transform: var(--zoron-press-tile);
+  transition-duration: var(--zoron-m-press);
+}
+
+/* current: the rail's looks, the gradient square while `railFollowsNav` is off, else `navStyle`'s */
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root.active {
+  background: var(--zoron-gradient);
+  color: var(--zoron-accent-ink);
+  box-shadow: 0 8px 22px -10px var(--zoron-glow-color);
+}
+
+html[data-zoron] .zoron-dock-pages a > .mantine-Button-root.active::before {
+  transform: translateY(-50%) scaleY(1);
+}
+
+html[data-zoron] .zoron-rail:is([data-current='bar'], [data-current='subtle']) .zoron-dock-pages a > .active {
+  background: var(--zoron-current-bg, color-mix(in srgb, var(--mantine-color-text) 10%, transparent));
+  color: var(--zoron-current-fg, var(--mantine-color-bright));
+  box-shadow: none;
+}
+
+html[data-zoron] .zoron-rail[data-current='pill'] .zoron-dock-pages a > .active {
+  box-shadow:
+    0 8px 22px -10px var(--zoron-glow-color),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-zoron] .zoron-rail[data-current='glow'] .zoron-dock-pages a > .active {
+  background: var(--mantine-color-blue-light);
+  color: var(--mantine-color-blue-light-color);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--zoron-accent) 40%, transparent),
+    0 0 26px -6px var(--zoron-glow-color);
+}
+
+html[data-zoron] .zoron-rail[data-current='bar'] .zoron-dock-pages a > .active::before {
+  background-color: var(--zoron-accent-ui);
+}
+
+/* `railLabels`: the name hangs under the tile, as the rail's captions */
+html[data-zoron] .zoron-rail[data-labelled] .zoron-dock-pages a > .mantine-Button-root {
+  margin-bottom: 15px;
+}
+
+html[data-zoron] .zoron-rail[data-labelled] .zoron-dock-pages a > .mantine-Button-root .mantine-Button-label {
+  position: absolute;
+  top: calc((44px - 1.05rem) / 2);
+  left: 50%;
+  display: block;
+  width: 68px;
+  overflow: hidden;
+  color: var(--mantine-color-text);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+html[data-zoron]
+  .zoron-rail[data-labelled]
+  .zoron-dock-pages
+  a
+  > .mantine-Button-root
+  .mantine-Button-label
+  > :first-child {
+  display: block;
+  height: 1.05rem;
+  margin: 0 auto calc((44px - 1.05rem) / 2 + 2px);
+}
+
+/* the one tooltip naming the icon under the pointer or focus */
+html[data-zoron] .zoron-tip-anchor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+/* ---------- touch ---------- */
+
+/* px, not rem, so a smaller interface size (`uiScale`) never takes a target under 40 (44 with `touchSize: 'large'`);
+   core's links in the sidebar and the side panel too, and the sidebar's brand */
+@media (pointer: coarse) {
+  html[data-zoron]
+    :is(
+      .zoron-side-row,
+      .zoron-nav-heading,
+      .zoron-side-brand,
+      :is(.zoron-side, .zoron-panel) a > .mantine-Button-root
+    ) {
+    min-height: 40px;
+  }
+
+  html[data-zoron] .zoron-side .zoron-rail-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* past core.css's `#sidebar-content` rule, which is in rem */
+  html[data-zoron][data-zoron-touch='large']
+    #sidebar-content
+    :is(.zoron-side-row, .zoron-nav-heading, .zoron-side-brand, a > .mantine-Button-root) {
+    min-height: 44px;
+  }
+
+  html[data-zoron][data-zoron-touch='large'] .zoron-side .zoron-rail-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
