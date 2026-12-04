@@ -183,6 +183,11 @@ html[data-zoron] .zoron-term-button {
     min-width: max(2.5rem, 40px);
     min-height: max(2.5rem, 40px);
   }
+
+  html[data-zoron][data-zoron-touch='large'] .mantine-Card-root:has(.xterm) > :first-child .mantine-ActionIcon-root {
+    min-width: max(2.75rem, 44px);
+    min-height: max(2.75rem, 44px);
+  }
 }
 
 /* the look picker: the text size row, then a switch between the two lists, each option a drawing or swatch with its

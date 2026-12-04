@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { matchPath, NavLink } from 'react-router';
 import type { ZoronTheme } from '../../lib/theme.ts';
-import { AppIcon, QuickActionsTrigger, Sidebar } from '../../lib/core.ts';
+import { AppIcon, QuickActionsTrigger, Sidebar, Spinner } from '../../lib/core.ts';
 
 export type SidebarProps = ComponentProps<typeof Sidebar>;
 
@@ -67,6 +67,13 @@ export function holdsCurrent(nodes: ReactNode, pathname: string): boolean {
     return typeof node.props.children !== 'function' && holdsCurrent(node.props.children, pathname);
   });
 }
+
+/**
+ * Whether core's menu is still loading: a server's router shows its spinner in place of the server's links until the
+ * server has loaded. A list under the links waits for them, so they never push it down.
+ */
+export const menuWaiting = (menu: readonly ReactNode[]) =>
+  menu.some((node) => isValidElement(node) && node.type === Spinner.Centered);
 
 /** The rail has the logo, search, Home and Admin, so the panel leaves out core's copies of them. */
 function railCovers(node: ReactNode): boolean {

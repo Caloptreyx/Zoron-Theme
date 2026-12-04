@@ -72,8 +72,9 @@ html[data-zoron] .zoron-con[data-density='spacious'] {
 }
 
 /* a coarse pointer (a tablet, or a touch screen at desktop width; phones have their own sizes below): the bar's
-   controls, the chips and the prompt at least 40px to the touch at every density, power 44px; `touchSize` 'large'
-   makes the controls, chips and the inspector's rows 44px */
+   controls, the details toggle, the chips and the prompt at least 40px to the touch at every density and interface
+   size (px floors: `uiScale` scales rem), power 44px; `touchSize` 'large' makes the controls, the toggle, chips, prompt
+   and the inspector's rows 44px */
 @media (pointer: coarse) {
   html[data-zoron] .zoron-con,
   html[data-zoron] .zoron-con[data-density] {
@@ -82,13 +83,24 @@ html[data-zoron] .zoron-con[data-density='spacious'] {
     --zoron-con-tool: max(2.75rem, 44px);
     --zoron-con-chips-y: 6px;
     --zoron-con-chip: max(2.5rem, 40px);
-    --zoron-con-prompt: 3rem;
+    --zoron-con-prompt: max(3rem, 48px);
   }
 
   html[data-zoron-touch='large'] .zoron-con,
   html[data-zoron-touch='large'] .zoron-con[data-density] {
     --zoron-con-control: max(2.75rem, 44px);
     --zoron-con-chip: max(2.75rem, 44px);
+    --zoron-con-prompt: max(3.25rem, 52px);
+  }
+
+  html[data-zoron] .zoron-con-toggle {
+    min-width: max(2.5rem, 40px);
+    min-height: max(2.5rem, 40px);
+  }
+
+  html[data-zoron-touch='large'] .zoron-con-toggle {
+    min-width: max(2.75rem, 44px);
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -870,9 +882,13 @@ html[data-zoron] .zoron-con-command:disabled {
     min-height: max(2.5rem, 40px);
   }
 
-  /* as wide as core lets its section be (an inline width), as tall as the prompt's field */
+  /* core's prefix button, as tall as the prompt's field; its section (an inline width core sets) widened with it */
+  html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-wrapper {
+    --input-left-section-width: max(2.25rem, 40px) !important;
+  }
+
   html[data-zoron] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-section .mantine-ActionIcon-root {
-    min-width: 2.25rem;
+    min-width: max(2.25rem, 40px);
     min-height: max(2.5rem, 40px);
   }
 
@@ -881,6 +897,20 @@ html[data-zoron] .zoron-con-command:disabled {
   }
 
   html[data-zoron-touch='large'] .zoron-con-commands .mantine-ActionIcon-root {
+    min-width: max(2.75rem, 44px);
+    min-height: max(2.75rem, 44px);
+  }
+
+  html[data-zoron-touch='large'] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-wrapper {
+    --input-left-section-width: max(2.75rem, 44px) !important;
+  }
+
+  html[data-zoron-touch='large']
+    .zoron-con-term
+    > .mantine-Card-root
+    > :last-child
+    .mantine-Input-section
+    .mantine-ActionIcon-root {
     min-width: max(2.75rem, 44px);
     min-height: max(2.75rem, 44px);
   }
@@ -982,6 +1012,15 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-history > a {
   height: max(2.5rem, 40px);
 }
 
+/* `touchSize: 'large'` under a coarse pointer: 44px, as every target then (in pixels: phones scale the root font) */
+@media (pointer: coarse) {
+  html[data-zoron-touch='large'] .zoron-con .zoron-con-history > a,
+  html[data-zoron-touch='large'] .zoron-con[data-phone] .zoron-con-history > a {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 html[data-zoron] .zoron-con[data-phone][data-keyboard] :is(.zoron-con-power, .zoron-con-meters) {
   display: none;
 }
@@ -1001,9 +1040,9 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :first-child .mantine-ActionIcon-root {
   flex-shrink: 0;
-  width: max(2.5rem, 40px);
-  min-width: max(2.5rem, 40px);
-  height: max(2.5rem, 40px);
+  width: max(2.5rem, 40px, var(--zoron-con-control));
+  min-width: max(2.5rem, 40px, var(--zoron-con-control));
+  height: max(2.5rem, 40px, var(--zoron-con-control));
   margin: 0;
 }
 
@@ -1028,25 +1067,25 @@ html[data-zoron] .zoron-con[data-phone] .zoron-con-chips {
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-chip {
-  height: max(2.5rem, 40px);
+  height: max(2.5rem, 40px, var(--zoron-con-chip));
   padding: 0 14px;
   font-size: 0.8125rem;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-chip[data-edit]:not(:has(span)) {
   justify-content: center;
-  width: max(2.5rem, 40px);
+  width: max(2.5rem, 40px, var(--zoron-con-chip));
   padding: 0;
 }
 
 /* at 16px the phone's browser doesn't zoom in on the prompt */
 html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :last-child {
-  min-height: 3rem;
+  min-height: max(3rem, var(--zoron-con-prompt));
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom)) 16px;
 }
 
 html[data-zoron] .zoron-con[data-phone] .zoron-con-term > .mantine-Card-root > :last-child .mantine-Input-input {
-  height: max(2.5rem, 40px);
+  height: max(2.5rem, 40px, calc(var(--zoron-con-prompt) - 0.5rem));
   font-size: 1rem;
 }
 

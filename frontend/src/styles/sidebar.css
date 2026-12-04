@@ -730,6 +730,20 @@ html[data-zoron] .zoron-tip-anchor {
   pointer-events: none;
 }
 
+/* core's spinner, where a permission wrapper waits for a server's pages to load, takes no room in the lists: the
+   links arrive in place of nothing rather than of a taller spinner */
+html[data-zoron]
+  :is(.zoron-side-pages, .zoron-panel-scroll, .zoron-dock-pages)
+  :is(div:has(> .spinner), .spinner, .mantine-Loader) {
+  display: none;
+}
+
+/* a server page's block and links until its server loads (`data-waiting`): their room kept, out of sight, so they show
+   at once in place rather than growing and pushing the list */
+html[data-zoron] :is(.zoron-side, .zoron-panel, .zoron-rail) [data-waiting] {
+  visibility: hidden;
+}
+
 /* ---------- touch ---------- */
 
 /* px, not rem, so a smaller interface size (`uiScale`) never takes a target under 40 (44 with `touchSize: 'large'`);

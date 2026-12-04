@@ -9,6 +9,7 @@ import {
   railCurrent,
   railList,
   serverOf,
+  shownParts,
   sidebarParts,
   splitSections,
   storedPanel,
@@ -160,6 +161,16 @@ describe('side navigation options', () => {
   test('the sidebar lists pages or servers first', () => {
     assert.deepEqual(sidebarParts('pages'), ['pages', 'servers']);
     assert.deepEqual(sidebarParts('servers'), ['servers', 'pages']);
+  });
+
+  test('the second list waits until the first has everything, so it is never pushed down', () => {
+    const all = { pages: true, servers: true };
+    assert.deepEqual(shownParts('pages', all), ['pages', 'servers']);
+    assert.deepEqual(shownParts('servers', all), ['servers', 'pages']);
+    // only the first list's state matters: the second may still be loading, nothing is under it
+    assert.deepEqual(shownParts('pages', { pages: false, servers: true }), ['pages']);
+    assert.deepEqual(shownParts('pages', { pages: true, servers: false }), ['pages', 'servers']);
+    assert.deepEqual(shownParts('servers', { pages: true, servers: false }), ['servers']);
   });
 
   test('the menu splits at its labelled dividers, links before the first one leading', () => {

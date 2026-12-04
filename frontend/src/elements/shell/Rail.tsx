@@ -815,6 +815,30 @@ function swallowNextClick() {
   setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
 }
 
+/** The first page of the user's servers, for the ones in no group (only while `list` shows them). */
+function useLooseServers(signedIn: boolean, list: Pick<ZoronTheme, 'railServers' | 'railServerCount'>) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['zoron', 'rail-servers', user?.uuid],
+    queryFn: () => getServers(1),
+    // folders fetch their own servers: the list is only for the loose ones
+    enabled: signedIn && list.railServers === 'all' && list.railServerCount > 0,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Whether `RailServers` has what it lists (the groups, and the loose servers where they show), so a list placed above
+ * other content (the sidebar's) can hold that content back rather than push it down as the servers arrive.
+ */
+export function useRailServersSettled(signedIn: boolean, list: Pick<ZoronTheme, 'railServers' | 'railServerCount'>) {
+  const groupsLoaded = useLoadServerGroups();
+  const loose = useLooseServers(signedIn, list);
+  if (!signedIn || list.railServers === 'none') return true;
+  const looseShown = list.railServers === 'all' && list.railServerCount > 0;
+  return groupsLoaded && (!looseShown || loose.status !== 'pending');
+}
+
 /**
  * The folders and loose servers (as many as `list` asks for), with Discord's drag and drop: a server onto a loose one
  * makes a folder, onto a folder moves it in, between the servers of an open folder takes that place, onto free space
@@ -833,7 +857,7 @@ export function RailServers({
   list: Pick<ZoronTheme, 'railServers' | 'railServerCount'>;
   inline?: boolean;
 }) {
-  const { user } = useAuth();
+  const servers = useLooseServers(signedIn, list);
   const groups = useUserStore((state) => state.serverGroups);
   const groupsLoaded = useLoadServerGroups();
   const edits = useGroupEdits();
@@ -847,13 +871,6 @@ export function RailServers({
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
   );
-  const servers = useQuery({
-    queryKey: ['zoron', 'rail-servers', user?.uuid],
-    queryFn: () => getServers(1),
-    // folders fetch their own servers: the list is only for the loose ones
-    enabled: signedIn && list.railServers === 'all' && list.railServerCount > 0,
-    staleTime: 60_000,
-  });
   const [openFolders, setOpenFolders] = useState(() => {
     try {
       return parseOpenFolders(localStorage.getItem(FOLDERS_KEY));
@@ -1150,7 +1167,8 @@ export function MotionButton() {
  * each entry under it.
  *
  * The dock (`sidebar: 'dock'`) is this rail with the area's page links, `pages`, above the servers in one scrolling
- * list, and `block` (the server block's button) at the head or the foot as `blockAt` says.
+ * list, and `block` (the server block's button) at the head or the foot as `blockAt` says. While `pagesWaiting` (core's
+ * menu still loading, `menuWaiting`) the servers wait too, so the links arriving never push them down.
  */
 export function Rail({
   area,
@@ -1161,6 +1179,7 @@ export function Rail({
   pages,
   block,
   blockAt = 'top',
+  pagesWaiting = false,
 }: {
   area: Area;
   account: ReactNode[];
@@ -1170,6 +1189,7 @@ export function Rail({
   pages?: ReactNode;
   block?: ReactNode;
   blockAt?: ServerBlock;
+  pagesWaiting?: boolean;
 }) {
   const { t } = useExtTranslations();
   const theme = useZoronTheme();
@@ -1178,7 +1198,7 @@ export function Rail({
   const accountMenu = useAccountMenu();
   const named = labelled || theme.railLabels;
   const look = railCurrent(theme);
-  const servers = theme.railServers !== 'none' && (
+  const servers = theme.railServers !== 'none' && !(pages !== undefined && pagesWaiting) && (
     <RailServers
       current={currentServer(area, pathname)}
       signedIn={!!user && !user.suspended}
@@ -1202,7 +1222,10 @@ export function Rail({
         {blockAt === 'top' && block}
 
         {pages !== undefined ? (
-          <div className='zoron-dock-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto py-1'>
+          <div
+            className='zoron-dock-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto py-1'
+            data-waiting={pagesWaiting || undefined}
+          >
             <div className='zoron-rail-sep' />
             {pages}
             {servers && (

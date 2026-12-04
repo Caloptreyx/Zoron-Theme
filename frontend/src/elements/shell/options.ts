@@ -46,6 +46,15 @@ export const sidebarParts = (order: NavOrder): readonly ['pages', 'servers'] | r
   order === 'servers' ? (['servers', 'pages'] as const) : (['pages', 'servers'] as const);
 
 /**
+ * The sidebar's lists it renders now: the second only once the first has what it lists (`settled`), so nothing that
+ * arrives late (a server page's links come with the server, the servers with their query) pushes the other down.
+ */
+export function shownParts(order: NavOrder, settled: Record<'pages' | 'servers', boolean>): ('pages' | 'servers')[] {
+  const [first, second] = sidebarParts(order);
+  return settled[first] ? [first, second] : [first];
+}
+
+/**
  * `navGroups: 'collapsible'`: the labelled sections folded per browser, a JSON object of each area's folded labels.
  * Studio's preview frame neither reads nor writes it.
  */

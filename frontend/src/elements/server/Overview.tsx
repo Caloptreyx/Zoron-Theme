@@ -306,14 +306,21 @@ function Overview() {
         }
       >
         {activity.isLoading ? (
-          <div className='flex flex-col gap-2'>
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className='zoron-skeleton h-9 rounded-(--zoron-control-radius) bg-(--mantine-color-default)'
-              />
+          // as many rows as the theme shows, each built as a real one (its line heights), so the block keeps its
+          // height when they arrive; it only shrinks for a server with fewer entries
+          <ul className='zoron-ov-activity' aria-hidden>
+            {Array.from({ length: theme.overviewActivityCount }, (_, i) => (
+              <li key={i}>
+                <span className='zoron-skeleton size-7 shrink-0 rounded-md bg-(--mantine-color-default)' />
+                <div className='min-w-0 flex-1'>
+                  <span className='zoron-skeleton block w-2/5 rounded-sm bg-(--mantine-color-default) text-sm'>
+                    {'\u00a0'}
+                  </span>
+                  <span className='block text-(length:--zoron-label)'>{'\u00a0'}</span>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (activity.data?.data.length ?? 0) === 0 ? (
           <p className='py-6 text-center text-sm text-(--mantine-color-dimmed)'>{t('overview.noActivity', {})}</p>
         ) : (

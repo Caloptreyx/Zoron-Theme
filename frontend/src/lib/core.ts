@@ -69,6 +69,7 @@ export { default as Menu } from '@/elements/overlays/Menu.tsx';
 export { default as Popover } from '@/elements/overlays/Popover.tsx';
 export { default as Tooltip } from '@/elements/overlays/Tooltip.tsx';
 export { default as QuickActionsTrigger } from '@/elements/quickActions/QuickActionsTrigger.tsx';
+export { default as Spinner } from '@/elements/Spinner.tsx';
 export { default as UserSettingScopeMenu } from '@/elements/UserSettingScopeMenu.tsx';
 export { isAdmin } from '@/lib/auth/permissions.ts';
 export { isConflictingState } from '@/lib/domain/server.ts';

@@ -3,12 +3,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Tooltip as MantineTooltip } from '@mantine/core';
 import { type FocusEvent, type PointerEvent, type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { Area, PanelNodes } from './nav.ts';
 import { Avatar, useAuth, useGlobalStore } from '../../lib/core.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
 import { ServerBlockButton } from './Block.tsx';
-import { sidebarParts } from './options.ts';
+import { type Area, menuWaiting, type PanelNodes } from './nav.ts';
+import { shownParts } from './options.ts';
 import {
   AppMark,
   currentServer,
@@ -21,6 +21,7 @@ import {
   RowEntries,
   SchemeButton,
   useAccountMenu,
+  useRailServersSettled,
 } from './Rail.tsx';
 import { NavMenu } from './Sections.tsx';
 
@@ -110,11 +111,17 @@ export function SideNav({
   const { user } = useAuth();
   const app = useGlobalStore((state) => state.settings.app);
   const accountMenu = useAccountMenu();
+  const signedIn = !!user && !user.suspended;
+  // what arrives late: a server page's links come with the server, the servers with their queries
+  const settled = { pages: !menuWaiting(nodes.menu), servers: useRailServersSettled(signedIn, theme) };
+  // until a server page's server loads, its block is a placeholder that grows and its links are spinners: both are
+  // held out of sight (keeping their room), then shown together, so nothing in the list moves
+  const waiting = !settled.pages || undefined;
 
   const block =
     nodes.head.length > 0 &&
     (folded ? (
-      <div className='zoron-side-blockbtn shrink-0'>
+      <div className='zoron-side-blockbtn shrink-0' data-waiting={waiting}>
         <ServerBlockButton head={nodes.head} ownsPower={ownsPower} />
       </div>
     ) : (
@@ -122,6 +129,7 @@ export function SideNav({
         className='zoron-panel-head zoron-side-block shrink-0'
         data-place={theme.serverBlock}
         data-page-power={ownsPower || undefined}
+        data-waiting={waiting}
       >
         {nodes.head}
       </div>
@@ -137,7 +145,7 @@ export function SideNav({
         <h2 className='zoron-side-heading' aria-hidden>
           <span>{t('shell.servers', {})}</span>
         </h2>
-        <RailServers current={currentServer(area, pathname)} signedIn={!!user && !user.suspended} list={theme} inline />
+        <RailServers current={currentServer(area, pathname)} signedIn={signedIn} list={theme} inline />
       </section>
     ),
   };
@@ -159,8 +167,8 @@ export function SideNav({
           <NavStart area={area} />
         </div>
         {theme.serverBlock === 'top' && block}
-        <div className='zoron-side-scroll flex min-h-0 flex-1 flex-col'>
-          {sidebarParts(theme.navOrder).map((part) => parts[part])}
+        <div className='zoron-side-scroll flex min-h-0 flex-1 flex-col' data-waiting={waiting}>
+          {shownParts(theme.navOrder, settled).map((part) => parts[part])}
         </div>
         {theme.serverBlock === 'bottom' && block}
         <div className='zoron-side-foot flex shrink-0 flex-col'>

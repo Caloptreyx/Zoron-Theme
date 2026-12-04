@@ -220,14 +220,27 @@ html[data-zoron] .zoron-ov-copy:active {
   transition-duration: var(--zoron-m-press);
 }
 
-/* a coarse pointer: the header's shortcuts and the copy rows (here and in the console's inspector) 40px, 44 with
-   `touchSize: 'large'`; in pixels, since phones scale the root font and 2.5rem falls short there */
+/* a coarse pointer: the header's shortcuts, its tile button (the compact head's 32px tile gets a larger hit area
+   round it) and the copy rows (here and in the console's inspector) 40px, 44 with `touchSize: 'large'`; in pixels,
+   since phones scale the root font and 2.5rem falls short there */
 @media (pointer: coarse) {
   html[data-zoron] :is(.zoron-ov-shortcut, .zoron-ov-copy) {
     min-height: 40px;
   }
 
+  html[data-zoron] .zoron-ov-head .zoron-server-tile-button {
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
   html[data-zoron-touch='large'] :is(.zoron-ov-shortcut, .zoron-ov-copy) {
+    min-height: 44px;
+  }
+
+  html[data-zoron-touch='large'] .zoron-ov-head .zoron-server-tile-button {
+    min-width: 44px;
     min-height: 44px;
   }
 }

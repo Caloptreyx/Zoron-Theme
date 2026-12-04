@@ -11,7 +11,7 @@ import { inPreviewFrame, useZoronTheme } from '../../lib/store.ts';
 import { isZoronNav } from '../../lib/theme.ts';
 import { ServerBlockButton } from './Block.tsx';
 import { PhoneChrome, SkipLink } from './Chrome.tsx';
-import { accountCards, areaOf, pageOwnsPower, panelNodes, type SidebarProps } from './nav.ts';
+import { accountCards, areaOf, menuWaiting, pageOwnsPower, panelNodes, type SidebarProps } from './nav.ts';
 import { navFolded, PANEL_KEY, storedPanel } from './options.ts';
 import { Panel } from './Panel.tsx';
 import { Rail } from './Rail.tsx';
@@ -191,6 +191,7 @@ function SideShell({ header, footer, children }: SidebarProps) {
             }
             block={<ServerBlockButton head={nodes.head} ownsPower={ownsPower} />}
             blockAt={theme.serverBlock}
+            pagesWaiting={menuWaiting(nodes.menu)}
           />
         )}
       </div>

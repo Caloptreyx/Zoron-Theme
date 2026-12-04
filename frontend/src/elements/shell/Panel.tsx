@@ -1,7 +1,7 @@
 import type { RailPanelWidth } from '../../lib/theme.ts';
-import type { Area, PanelNodes } from './nav.ts';
 import { useZoronTheme } from '../../lib/store.ts';
 import { useExtTranslations } from '../../translations.ts';
+import { type Area, menuWaiting, type PanelNodes } from './nav.ts';
 import { NavMenu } from './Sections.tsx';
 
 /**
@@ -26,8 +26,15 @@ export function Panel({
 }) {
   const { t } = useExtTranslations();
   const theme = useZoronTheme();
+  // a server page's block and links are placeholders until its server loads: out of sight till then (Side.tsx)
+  const waiting = menuWaiting(nodes.menu) || undefined;
   const head = nodes.head.length > 0 && (
-    <div className='zoron-panel-head shrink-0' data-place={theme.serverBlock} data-page-power={ownsPower || undefined}>
+    <div
+      className='zoron-panel-head shrink-0'
+      data-place={theme.serverBlock}
+      data-page-power={ownsPower || undefined}
+      data-waiting={waiting}
+    >
       {nodes.head}
     </div>
   );
@@ -47,7 +54,7 @@ export function Panel({
           </h2>
         )}
         {theme.serverBlock === 'top' && head}
-        <div className='zoron-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto'>
+        <div className='zoron-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto' data-waiting={waiting}>
           <NavMenu area={area} menu={nodes.menu} collapsible={theme.navGroups === 'collapsible'} />
         </div>
         {theme.serverBlock === 'bottom' && head}
