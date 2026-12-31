@@ -93,7 +93,7 @@ export { default as CoreTerminal } from '@/pages/server/console/terminal/Console
 export { useRedactAddresses, useRedactedAddress } from '@/plugins/privacy/useRedactAddresses.ts';
 export { useKeyboardShortcuts } from '@/plugins/quick-actions/useKeyboardShortcuts.ts';
 export { useBulkPowerActions } from '@/plugins/server/useBulkPowerActions.ts';
-export { useServerSelectShowOthers as useServerListShowOthers } from '@/plugins/server/useServerSelectShowOthers.ts';
+export { useServerListShowOthers } from './serverListHooks.ts';
 export { useBlocker } from '@/plugins/useBlocker.ts';
 export { useAdminCan, useServerCan } from '@/plugins/usePermissions.ts';
 export { useVisualViewportBottomInset } from '@/plugins/viewport/useVisualViewport.ts';
