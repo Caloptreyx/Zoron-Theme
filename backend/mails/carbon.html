@@ -30,6 +30,8 @@
             {% set action_url = verification_link %}
           {% elif kind == 'added_to_server' or kind == 'server_installed' or kind == 'server_restored' %}
             {% set action_url = server_link %}
+          {% elif kind == 'invited_to_team' %}
+            {% set action_url = teams_link %}
           {% endif %}
           {% if vars.instruction %}<p>{{ vars.instruction }}</p>{% endif %}
           {% if action_url and vars.button %}
