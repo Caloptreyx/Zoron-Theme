@@ -69,7 +69,7 @@ export { default as Menu } from '@/elements/overlays/Menu.tsx';
 export { default as Popover } from '@/elements/overlays/Popover.tsx';
 export { default as Tooltip } from '@/elements/overlays/Tooltip.tsx';
 export { default as QuickActionsTrigger } from '@/elements/quickActions/QuickActionsTrigger.tsx';
-export { default as Spinner } from '@/elements/Spinner.tsx';
+export { default as Spinner } from '@/elements/feedback/Spinner.tsx';
 export { default as UserSettingScopeMenu } from '@/elements/UserSettingScopeMenu.tsx';
 export { isAdmin } from '@/lib/auth/permissions.ts';
 export { isConflictingState } from '@/lib/domain/server.ts';
@@ -86,14 +86,14 @@ export {
   useUserSettingsLoaded,
 } from '@/lib/userSettings.ts';
 export { default as AuthWrapper } from '@/pages/auth/AuthWrapper.tsx';
-export { default as BulkActionBar } from '@/pages/dashboard/home/BulkActionBar.tsx';
-export { default as ServerAddGroupModal } from '@/pages/dashboard/home/modals/ServerAddGroupModal.tsx';
+export { default as BulkActionBar } from '../elements/BulkActionBar.tsx';
+export { default as ServerAddGroupModal } from '../elements/ServerAddGroupModal.tsx';
 export { default as ServerPowerControls } from '@/pages/server/console/stats/ServerPowerControls.tsx';
 export { default as CoreTerminal } from '@/pages/server/console/terminal/Console.tsx';
 export { useRedactAddresses, useRedactedAddress } from '@/plugins/privacy/useRedactAddresses.ts';
 export { useKeyboardShortcuts } from '@/plugins/quick-actions/useKeyboardShortcuts.ts';
 export { useBulkPowerActions } from '@/plugins/server/useBulkPowerActions.ts';
-export { useServerListShowOthers } from '@/plugins/server/useServerListShowOthers.ts';
+export { useServerListShowOthers } from './serverListHooks.ts';
 export { useBlocker } from '@/plugins/useBlocker.ts';
 export { useAdminCan, useServerCan } from '@/plugins/usePermissions.ts';
 export { useVisualViewportBottomInset } from '@/plugins/viewport/useVisualViewport.ts';
