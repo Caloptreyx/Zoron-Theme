@@ -767,7 +767,8 @@ a scroller sized to the viewport (`--auth-page-height`). Zoron never replaces it
 
 `emailTemplates` ("Use Zoron email templates", Studio's Sign-in & email tab) is off by default: the panel sends its own emails.
 backend/src/mail.rs never changes a template's default; `sync_current()` (every boot, every theme save) stores the
-layout as the content of each of the ten core templates while it is on, and clears it while it is off. A template is
+layout as the content of each core template while it is on, and clears it while it is off (`account_deleted`,
+`invited_to_team` and `removed_from_team` from panel 1.3.0 included; a kind core does not know is skipped). A template is
 Zoron's only while its stored content is exactly a layout Zoron wrote (`ours()`: the `MARKER` comment, the kind, one of
 `LAYOUTS`; 1.0.8's unmarked default counts), so one an operator edited or wrote is never touched. When the layout
 changes, put the new file first in `LAYOUTS` and keep the old ones. The `zoron_email_*` global variables (colours,

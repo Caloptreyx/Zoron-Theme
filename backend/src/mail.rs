@@ -1,4 +1,4 @@
-//! Zoron's Carbon layout for the panel's ten emails, used only while the theme's `emailTemplates` ("Use Zoron
+//! Zoron's Carbon layout for the panel's emails, used only while the theme's `emailTemplates` ("Use Zoron
 //! email templates" in Studio) is on; off, the default, the panel sends its own.
 //!
 //! The layout is written into each template's stored content (what Admin → Mail Templates saves), so turning
@@ -36,6 +36,7 @@ const DEFAULTS: &[(&str, &str)] = &[
 /// The panel's templates the layout covers.
 const KINDS: &[&str] = &[
     "account_created",
+    "account_deleted",
     "password_reset",
     "email_verification",
     "two_factor_code",
@@ -43,13 +44,18 @@ const KINDS: &[&str] = &[
     "connection_test",
     "added_to_server",
     "removed_from_server",
+    "invited_to_team",
+    "removed_from_team",
     "server_installed",
     "server_restored",
 ];
 
 /// Every layout a released Zoron wrote, newest first. When the layout changes, add the new file in front and keep
 /// the old ones, so templates still holding an old one are recognised as Zoron's.
-const LAYOUTS: &[&str] = &[include_str!("../mails/carbon.html")];
+const LAYOUTS: &[&str] = &[
+    include_str!("../mails/carbon.html"),
+    include_str!("../mails/carbon-2.0.1.html"),
+];
 
 /// Heads the content Zoron writes (a template comment, not part of the email), for operators reading it in Admin →
 /// Mail Templates. Absent from what 1.0.8 used.
